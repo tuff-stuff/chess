@@ -14,6 +14,8 @@ Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts
 - Draw offers, resign, abort, rematch, first-move timer, timeout and every draw rule (stalemate, repetition, 50 moves, insufficient material)
 - In-game chat with quick replies (players type, spectators read) and a lobby chat, with a school-appropriate word filter
 - Watch anyone's live game, pass-and-play on one device, light and dark mode, board sounds made with ElevenLabs (`sounds/`)
+- Seven bots from 250 to about 2000 (Pebble, Sprout, Clover, Fern, Willow, Oak, Redwood), with hints, takebacks and an optional clock. They run in the browser, so they work signed out and offline. Wins against each bot show on your profile.
+- Customize page: avatar as a letter, emoji, chess piece or uploaded photo (cropped and shrunk in the browser), avatar colour, unlockable frames (earned by games played, wins, streaks and beating bots), profile banner and bio, 9 board themes, 6 accent colours, and gameplay settings (legal-move dots, coordinates, premoves, auto-queen, animation speed). Settings sync to your account.
 
 ## Firebase setup (one time)
 
@@ -39,11 +41,15 @@ Any static file server works, e.g. `npx serve .`, then open the printed address.
 - `js/board.js`: the interactive board
 - `js/online.js`: everything that reads or writes Firebase
 - `js/logic.js`: time controls, clocks, ratings (tested in `test/`)
+- `js/engine.js`: the bots' chess engine, run as a Web Worker (tested in `test/`)
+- `js/bots.js`: bot characters and strength settings
+- `js/customize.js`, `js/prefs.js`: the Customize page and saved settings
 - `database.rules.json`: Realtime Database security rules
 
 ## Known limits (prototype)
 
 - Results and ratings are written by the players' own browsers. The rules stop anyone from editing someone else's profile, but a determined student could fake their own stats from the browser console. Moving result checks into Firebase Cloud Functions (Blaze plan) closes this.
+- Profile photos are stored as small images in the database (`photos/`). Anyone signed in can see them; remove one from the Firebase console if needed.
 - Chat filtering is a client-side word list; it stops casual swearing, not someone determined. Messages are kept in the database (`chat/`), so they can be reviewed or deleted from the Firebase console.
 
 ## Credits

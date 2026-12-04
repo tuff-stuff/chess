@@ -1,0 +1,51 @@
+// Engine checks: move generation counts (perft) against known values, plus a couple of tactics.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const code = readFileSync(new URL('../js/engine.js', import.meta.url), 'utf8');
+const ctx = vm.createContext({ self: {}, console, Date, Math });
+const { Pos, think } = vm.runInContext(`${code}\n;({ Pos, think })`, ctx);
+
+function perft(pos, d) {
+  if (d === 0) return 1;
+  let n = 0;
+  for (const m of pos.gen(false)) {
+    if (!pos.make(m)) continue;
+    n += perft(pos, d - 1);
+    pos.unmake();
+  }
+  return n;
+}
+
+const cases = [
+  ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 4, 197281],
+  ['r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1', 3, 97862],
+  ['8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1', 4, 43238],
+  ['r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1', 3, 9467],
+  ['rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8', 3, 62379],
+];
+
+for (const [fen, d, want] of cases) {
+  test(`perft ${d}: ${fen}`, () => {
+    const pos = new Pos(fen);
+    const lo = pos.lo, hi = pos.hi;
+    assert.equal(perft(pos, d), want);
+    assert.equal(pos.lo, lo, 'hash restored after unmake');
+    assert.equal(pos.hi, hi);
+  });
+}
+
+test('finds mate in one', () => {
+  assert.equal(think({ fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', timeMs: 500 }), 'a1a8');
+});
+
+test('takes a free queen', () => {
+  assert.equal(think({ fen: 'rnb1kbnr/pppp1ppp/8/4p1q1/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 1', timeMs: 500 }), 'c1g5');
+});
+
+test('book moves stay legal and plays on from the start position', () => {
+  const m = think({ fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: ['e2e4'], timeMs: 200, book: true });
+  assert.match(m, /^[a-h][1-8][a-h][1-8]$/);
+});

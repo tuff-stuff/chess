@@ -67,6 +67,27 @@ export function watchChat(room, n, cb) {
 
 export const sendChat = (room, text) => set(push(ref(db, `chat/${room}`)), { uid: me.uid, name: me.name, text, at: serverTimestamp() });
 
+// ---- Customization ----
+
+export const saveLook = look => set(ref(db, `users/${me.uid}/look`), look);
+export const saveCustom = custom => update(ref(db, `users/${me.uid}/custom`), custom);
+export const savePrefs = prefs => set(ref(db, `users/${me.uid}/prefs`), prefs);
+export const savePhoto = (d, v) => set(ref(db, `photos/${me.uid}`), { d, v });
+export const removePhoto = () => remove(ref(db, `photos/${me.uid}`));
+
+// Bot record: users/{uid}/bots/{botId} = { w, l, d }. Resolves true on the first win against that bot.
+export async function recordBot(botId, r) {
+  let first = false;
+  await runTransaction(ref(db, `users/${me.uid}/bots/${botId}`), b => {
+    b = b || { w: 0, l: 0, d: 0 };
+    first = r === 'w' && !b.w;
+    b[r] = (b[r] || 0) + 1;
+    b.at = Date.now();
+    return b;
+  });
+  return first;
+}
+
 // ---- Creating and joining games ----
 
 function seat(color, uid, name, profile, cat) {

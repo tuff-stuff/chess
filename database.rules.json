@@ -5,7 +5,15 @@
       ".indexOn": ["ratings/bullet", "ratings/blitz", "ratings/rapid", "ratings/daily", "stats/wins"],
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
-        "name": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{3,16}$/) && (!data.exists() || data.val() === newData.val())" }
+        "name": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{3,16}$/) && (!data.exists() || data.val() === newData.val())" },
+        "custom": { "bio": { ".validate": "newData.isString() && newData.val().length <= 80" } }
+      }
+    },
+    "photos": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['d', 'v']) && newData.child('d').isString() && newData.child('d').val().beginsWith('data:image/') && newData.child('d').val().length < 60000"
       }
     },
     "h2h": {

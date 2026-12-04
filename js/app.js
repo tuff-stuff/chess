@@ -1,7 +1,10 @@
 // App shell: routing, sign-in, home/lobby, leaderboard, profiles.
 import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS } from './logic.js';
 import { sound } from './sound.js';
-import { esc, avatar, toast, icon, timeAgo, SITE } from './ui.js';
+import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg } from './ui.js';
+import { BOTS, BOT_TCS, bot as botById } from './bots.js';
+import { syncPrefs, stopSync } from './prefs.js';
+import { customizeView } from './customize.js';
 import { GameView, canMateAfter } from './game.js';
 import { mountChat } from './chat.js';
 import { Board } from './board.js';
@@ -41,6 +44,7 @@ async function boot() {
     fb = await import('./fb.js');
     online = await import('./online.js');
     online.setCanMate(canMateAfter);
+    setAvatarSource({ look: uid => online.getOnce(`users/${uid}/look`), photo: uid => online.getOnce(`photos/${uid}`) });
   } catch (e) {
     console.error(e);
     toast('Could not reach the game server. Pass and play still works.', { timeout: 6000 });
@@ -51,6 +55,7 @@ async function boot() {
   fb.onAuthStateChanged(fb.auth, async u => {
     stopSession?.();
     stopSession = null;
+    stopSync();
     user = u;
     authReady = true;
     document.body.classList.toggle('signed-in', !!u);
@@ -58,7 +63,9 @@ async function boot() {
       let first = true;
       try {
         stopSession = await online.startSession(u, p => {
+          if (p) primeLook(online.me.uid, p.look);
           paintUser(p);
+          if (first && p) syncPrefs(p.prefs, online.savePrefs);
           if (first) { first = false; route(); }
         });
       } catch (e) {
@@ -74,7 +81,7 @@ async function boot() {
 function paintUser(p) {
   const chip = document.getElementById('user-chip');
   if (!p) { chip.innerHTML = ''; return; }
-  chip.innerHTML = `${avatar(p.name, 32)}<div><b>${esc(p.name)}</b><span>${p.ratings?.blitz ?? START_RATING} blitz</span></div>`;
+  chip.innerHTML = `${avatar(p.name, 32, online.me.uid)}<div><b>${esc(p.name)}</b><span>${p.ratings?.blitz ?? START_RATING} blitz</span></div>`;
   chip.href = `#/profile/${online.me.uid}`;
 }
 
@@ -82,6 +89,9 @@ function paintUser(p) {
 
 const routes = [
   [/^#\/local\/([^?]+)/, m => localGame(decodeURIComponent(m[1]))],
+  [/^#\/bots/, () => botsView()],
+  [/^#\/bot\/(\w+)/, m => botGame(m[1])],
+  [/^#\/customize/, () => needAuth(() => customizeView(view, { online, cleanups }))],
   [/^#\/game\/([\w-]+)/, m => needAuth(() => gameView(m[1]))],
   [/^#\/leaderboard/, () => needAuth(leaderboard)],
   [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profile(m[1] || online.me.uid))],
@@ -135,7 +145,7 @@ function authView() {
         <button class="btn btn-primary btn-lg" type="submit">Sign in</button>
       </form>
       <div class="or"><span>or</span></div>
-      <a class="btn btn-ghost" href="#/local/10+0">Pass and play on this device</a>
+      <div class="auth-alt"><a class="btn" href="#/bots">${icon('bot')}Play the bots</a><a class="btn btn-ghost" href="#/local/10+0">Pass and play</a></div>
     </div>
   </section>`;
   let mode = 'in';
@@ -222,6 +232,7 @@ function home() {
           <button class="btn btn-primary btn-xl" data-act="seek"><span>Play</span><small class="tc-now"></small></button>
           <div class="play-secondary">
             <button class="btn" data-act="friend">${svgUsers()}Challenge a friend</button>
+            <button class="btn" data-act="bots">${icon('bot')}Play a bot</button>
             <button class="btn" data-act="local">${svgDevice()}Pass and play</button>
           </div>
         </div>
@@ -287,6 +298,7 @@ function home() {
     if (a === 'seek') startSeek(selected);
     if (a === 'friend') challengeDialog(selected);
     if (a === 'local') nav(`#/local/${selected}`);
+    if (a === 'bots') nav('#/bots');
   };
 
   const seekParam = new URLSearchParams(location.hash.split('?')[1]).get('seek');
@@ -298,7 +310,7 @@ function home() {
     const rows = Object.entries(s || {}).filter(([uid]) => uid !== online.me.uid).sort((a, b) => (b[1].rating || 0) - (a[1].rating || 0));
     view.querySelector('#online-count').textContent = rows.length + 1;
     list.innerHTML = rows.length
-      ? rows.map(([uid, r]) => `<li>${avatar(r.name, 32)}<a class="person" href="#/profile/${uid}"><b>${esc(r.name)}</b><span>${r.rating ?? START_RATING}</span></a>
+      ? rows.map(([uid, r]) => `<li>${avatar(r.name, 32, uid)}<a class="person" href="#/profile/${uid}"><b>${esc(r.name)}</b><span>${r.rating ?? START_RATING}</span></a>
           ${r.playing ? `<a class="btn btn-sm btn-ghost" href="#/game/${r.playing}"><span class="live-dot"></span>Watch</a>` : `<button class="btn btn-sm" data-challenge="${uid}" data-name="${esc(r.name)}">Challenge</button>`}</li>`).join('')
       : '<li class="hint">No one else is online right now. Send a friend a challenge link.</li>';
   }));
@@ -312,7 +324,7 @@ function home() {
     const active = Object.entries(list || {}).filter(([, e]) => e.active).sort((a, b) => b[1].at - a[1].at);
     const card2 = view.querySelector('#my-games-card');
     card2.hidden = !active.length;
-    view.querySelector('#my-games').innerHTML = active.map(([gid, e]) => `<li><a href="#/game/${gid}">${avatar(e.oppName, 28)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${e.color === 'w' ? 'White' : 'Black'}</small></span><em>Open</em></a></li>`).join('');
+    view.querySelector('#my-games').innerHTML = active.map(([gid, e]) => `<li><a href="#/game/${gid}">${avatar(e.oppName, 28, e.opp)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${e.color === 'w' ? 'White' : 'Black'}</small></span><em>Open</em></a></li>`).join('');
   }));
 
   feed(view.querySelector('#feed'), 8);
@@ -385,7 +397,7 @@ function listenChallenges() {
       if (shown.has(from)) continue;
       if (Date.now() - (c.at || 0) > 10 * 60000) { online.clearChallenge(from); continue; }
       sound.play('notify');
-      shown.set(from, toast(`${avatar(c.name, 36)}<div><b>${esc(c.name)}</b> (${c.rating}) challenges you<small>${label(tc(c.tc))} · ${category(tc(c.tc))}</small></div>`, {
+      shown.set(from, toast(`${avatar(c.name, 36, from)}<div><b>${esc(c.name)}</b> (${c.rating}) challenges you<small>${label(tc(c.tc))} · ${category(tc(c.tc))}</small></div>`, {
         html: true, timeout: 0, cls: 'challenge',
         actions: [
           { label: 'Decline', onClick: () => online.declineChallenge(from, c.gid) },
@@ -407,6 +419,73 @@ function gameView(gid) {
 
 function localGame(tcId) {
   const g = new GameView(view, { mode: 'local', tcId, nav });
+  cleanups.push(() => g.destroy());
+}
+
+// ---------- bots ----------
+
+function botsView() {
+  const rec = () => online?.me.profile?.bots || {};
+  let sel = botById(localStorage.getItem('bot') || 'clover').id;
+  let color = localStorage.getItem('botColor') || 'w';
+  let tcSel = localStorage.getItem('botTc') || 'none';
+  const signedIn = !!online?.me.profile;
+  view.innerHTML = `
+  <section class="bots-page">
+    <header class="page-head"><h1>${icon('bot')}Play a bot</h1><p class="muted">Practice any time, even offline. Bot games never touch your rating${signedIn ? ', but every bot you beat goes on your profile' : ''}.</p></header>
+    <div class="bots-layout">
+      <div class="bot-list"></div>
+      <aside class="card bot-setup"></aside>
+    </div>
+  </section>`;
+  const list = view.querySelector('.bot-list'), setup = view.querySelector('.bot-setup');
+  const paintList = () => {
+    list.innerHTML = BOTS.map(b => {
+      const r = rec()[b.id];
+      return `<button class="bot-card ${b.id === sel ? 'on' : ''}" data-bot="${b.id}">
+        ${avatar(b.name, 52, b.look)}
+        <span class="bc-main"><b>${esc(b.name)}</b><small>${b.rating}</small></span>
+        ${r?.w ? '<span class="beaten" title="Beaten">✓</span>' : ''}
+      </button>`;
+    }).join('');
+  };
+  const paintSetup = () => {
+    const b = botById(sel), r = rec()[b.id];
+    setup.innerHTML = `
+      <div class="bs-head">${avatar(b.name, 84, b.look)}<div><h2>${esc(b.name)}</h2><span class="bs-rating">${b.rating}</span></div></div>
+      <p class="bs-blurb">${esc(b.blurb)}</p>
+      ${r ? `<p class="bs-rec">You: <span class="w">${r.w || 0}W</span> <span class="l">${r.l || 0}L</span> <span class="d">${r.d || 0}D</span></p>` : ''}
+      <label class="field-label">I play</label>
+      <div class="color-pick" role="radiogroup">
+        <button type="button" data-c="w" role="radio" aria-label="White" class="${color === 'w' ? 'on' : ''}"><i class="p-wK"></i></button>
+        <button type="button" data-c="random" role="radio" aria-label="Random" class="${color === 'random' ? 'on' : ''}"><i class="half-king"></i></button>
+        <button type="button" data-c="b" role="radio" aria-label="Black" class="${color === 'b' ? 'on' : ''}"><i class="p-bK"></i></button>
+      </div>
+      <label class="field-label">Clock</label>
+      <div class="bs-tcs">${BOT_TCS.map(t => `<button class="tc ${t === tcSel ? 'on' : ''}" data-tc="${t}">${t === 'none' ? 'No clock' : label(tc(t))}</button>`).join('')}</div>
+      <button class="btn btn-primary btn-xl" data-act="play"><span>Play ${esc(b.name)}</span></button>`;
+  };
+  paintList(); paintSetup();
+  view.querySelector('.bots-layout').onclick = e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.bot) { sel = t.dataset.bot; localStorage.setItem('bot', sel); sound.play('premove'); paintList(); paintSetup(); }
+    else if (t.dataset.c) { color = t.dataset.c; localStorage.setItem('botColor', color); paintSetup(); }
+    else if (t.dataset.tc) { tcSel = t.dataset.tc; localStorage.setItem('botTc', tcSel); paintSetup(); }
+    else if (t.dataset.act === 'play') {
+      const c = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
+      nav(`#/bot/${sel}?c=${c}&tc=${encodeURIComponent(tcSel)}`);
+    }
+  };
+}
+
+function botGame(id) {
+  const q = new URLSearchParams(location.hash.split('?')[1]);
+  const b = BOTS.find(x => x.id === id);
+  if (!b) { nav('#/bots'); return; }
+  const tcId = BOT_TCS.includes(q.get('tc')) ? q.get('tc') : 'none';
+  sound.play('start');
+  const g = new GameView(view, { mode: 'bot', bot: b, color: q.get('c') === 'b' ? 'b' : 'w', tcId, online: online?.me.profile ? online : null, nav });
   cleanups.push(() => g.destroy());
 }
 
@@ -433,13 +512,14 @@ function leaderboard() {
     const field = cat === 'wins' ? 'stats/wins' : `ratings/${cat}`;
     view.querySelector('thead').innerHTML = `<tr><th>#</th><th>Player</th><th>${cat === 'wins' ? 'Wins' : 'Rating'}</th><th class="hide-sm">W / L / D</th><th class="hide-sm">${cat === 'wins' ? 'Best streak' : 'Games'}</th></tr>`;
     unsub = online.watchQuery('users', field, 100, rows => {
+      rows.forEach(u => primeLook(u.id, u.look));
       const list = rows.filter(u => (cat === 'wins' ? (u.stats?.wins || 0) > 0 : (u.games?.[cat] || 0) > 0));
       const me = online.me.uid;
       view.querySelector('tbody').innerHTML = list.length ? list.map((u, i) => {
         const s = u.stats || {};
         return `<tr class="${u.id === me ? 'me' : ''} ${i < 3 ? `top top${i + 1}` : ''}">
           <td class="rank">${i < 3 ? `<span class="medal">${i + 1}</span>` : i + 1}</td>
-          <td><a class="person" href="#/profile/${u.id}">${avatar(u.name, 32)}<b>${esc(u.name)}</b>${(s.streak || 0) >= 3 ? `<span class="flame" title="${s.streak} win streak">${icon('flame')}${s.streak}</span>` : ''}</a></td>
+          <td><a class="person" href="#/profile/${u.id}">${avatar(u.name, 32, u.id)}<b>${esc(u.name)}</b>${(s.streak || 0) >= 3 ? `<span class="flame" title="${s.streak} win streak">${icon('flame')}${s.streak}</span>` : ''}</a></td>
           <td class="num"><b>${cat === 'wins' ? s.wins || 0 : u.ratings[cat]}</b></td>
           <td class="num hide-sm"><span class="w">${s.wins || 0}</span> / <span class="l">${s.losses || 0}</span> / <span class="d">${s.draws || 0}</span></td>
           <td class="num hide-sm">${cat === 'wins' ? s.bestStreak || 0 : u.games[cat]}</td></tr>`;
@@ -459,6 +539,7 @@ async function profile(uid) {
   const mine = uid === online.me.uid;
   cleanups.push(online.watch(`users/${uid}`, async u => {
     if (!u) { view.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
+    primeLook(uid, u.look);
     const [h2h, games] = await Promise.all([online.getOnce(`h2h/${uid}`), online.getOnce(`userGames/${uid}`)]);
     const s = u.stats || {};
     const rivals = Object.entries(h2h || {}).map(([id, r]) => ({ id, ...r, n: r.w + r.l + r.d })).sort((a, b) => b.n - a.n);
@@ -468,13 +549,17 @@ async function profile(uid) {
     view.innerHTML = `
     <section class="profile">
       <header class="card prof-head">
-        ${avatar(u.name, 88)}
-        <div class="prof-id">
-          <h1>${esc(u.name)}${mine ? '<span class="tag">You</span>' : ''}</h1>
-          <p class="muted">Joined ${u.createdAt ? new Date(u.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'recently'} · ${s.played || 0} games</p>
+        <div class="prof-banner" style="background:${bannerBg(u.custom?.banner)}"></div>
+        <div class="prof-row">
+          ${avatar(u.name, 104, uid)}
+          <div class="prof-id">
+            <h1>${esc(u.name)}${mine ? '<span class="tag">You</span>' : ''}</h1>
+            ${u.custom?.bio ? `<p class="prof-bio">${esc(u.custom.bio)}</p>` : ''}
+            <p class="muted">Joined ${u.createdAt ? new Date(u.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'recently'} · ${s.played || 0} games</p>
+          </div>
+          <div class="prof-streak">${icon('flame')}<b>${s.streak || 0}</b><span>streak<br>best ${s.bestStreak || 0}</span></div>
+          ${mine ? `<a class="btn" href="#/customize">${icon('brush')}Customize</a>` : `<button class="btn btn-primary" data-challenge>Challenge</button>`}
         </div>
-        <div class="prof-streak">${icon('flame')}<b>${s.streak || 0}</b><span>streak<br>best ${s.bestStreak || 0}</span></div>
-        ${mine ? '' : `<button class="btn btn-primary" data-challenge>Challenge</button>`}
       </header>
       <div class="rating-cards">
         ${CATEGORIES.map(c => `<div class="card rc">${icon(c)}<span>${c}</span><b>${u.ratings?.[c] ?? START_RATING}</b><small>${u.games?.[c] || 0} games</small></div>`).join('')}
@@ -484,14 +569,21 @@ async function profile(uid) {
           <h2>Results</h2>
           <div class="wld"><div><b class="w">${s.wins || 0}</b><span>Wins</span></div><div><b class="l">${s.losses || 0}</b><span>Losses</span></div><div><b class="d">${s.draws || 0}</b><span>Draws</span></div></div>
           <div class="wld-bar"><i class="w" style="width:${((s.wins || 0) / total) * 100}%"></i><i class="d" style="width:${((s.draws || 0) / total) * 100}%"></i><i class="l" style="width:${((s.losses || 0) / total) * 100}%"></i></div>
-          ${rival && rival.n >= 2 ? `<div class="rival"><span class="muted">Biggest rival</span><a href="#/profile/${rival.id}">${avatar(rival.name, 28)}<b>${esc(rival.name)}</b></a><span>${rival.w > rival.l ? `${mine ? 'You lead' : 'Leads'} ${rival.w}–${rival.l}` : rival.w < rival.l ? `${mine ? 'You trail' : 'Trails'} ${rival.w}–${rival.l}` : `Tied ${rival.w}–${rival.l}`}${rival.d ? `, ${rival.d} drawn` : ''}</span></div>` : ''}
+          ${rival && rival.n >= 2 ? `<div class="rival"><span class="muted">Biggest rival</span><a href="#/profile/${rival.id}">${avatar(rival.name, 28, rival.id)}<b>${esc(rival.name)}</b></a><span>${rival.w > rival.l ? `${mine ? 'You lead' : 'Leads'} ${rival.w}–${rival.l}` : rival.w < rival.l ? `${mine ? 'You trail' : 'Trails'} ${rival.w}–${rival.l}` : `Tied ${rival.w}–${rival.l}`}${rival.d ? `, ${rival.d} drawn` : ''}</span></div>` : ''}
         </div>
         <div class="card">
           <h2>Head to head</h2>
           ${rivals.length ? `<table class="h2h"><thead><tr><th>Opponent</th><th>W</th><th>L</th><th>D</th><th class="hide-sm">Last game</th></tr></thead><tbody>
-            ${rivals.map(r => `<tr><td><a class="person" href="#/profile/${r.id}">${avatar(r.name, 26)}<b>${esc(r.name)}</b></a></td><td class="w">${r.w}</td><td class="l">${r.l}</td><td class="d">${r.d}</td><td class="hide-sm muted">${r.last ? `${r.last.result === 'win' ? 'Won' : r.last.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[r.last.reason] || r.last.reason)} · ${timeAgo(r.last.at)}` : ''}</td></tr>`).join('')}
+            ${rivals.map(r => `<tr><td><a class="person" href="#/profile/${r.id}">${avatar(r.name, 26, r.id)}<b>${esc(r.name)}</b></a></td><td class="w">${r.w}</td><td class="l">${r.l}</td><td class="d">${r.d}</td><td class="hide-sm muted">${r.last ? `${r.last.result === 'win' ? 'Won' : r.last.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[r.last.reason] || r.last.reason)} · ${timeAgo(r.last.at)}` : ''}</td></tr>`).join('')}
           </tbody></table>` : '<p class="hint">No games against anyone yet.</p>'}
         </div>
+      </div>
+      <div class="card">
+        <h2>Bots beaten <span class="count">${BOTS.filter(b => u.bots?.[b.id]?.w).length} / ${BOTS.length}</span></h2>
+        <div class="bot-trophies">${BOTS.map(b => {
+          const r = u.bots?.[b.id];
+          return `<a class="trophy ${r?.w ? 'won' : ''}" href="#/bots" title="${r ? `${r.w || 0} wins, ${r.l || 0} losses, ${r.d || 0} draws` : 'Not played yet'}">${avatar(b.name, 44, b.look)}<b>${esc(b.name)}</b><small>${r?.w ? `Beaten${r.w > 1 ? ` ×${r.w}` : ''}` : r ? 'Not yet' : b.rating}</small></a>`;
+        }).join('')}</div>
       </div>
       <div class="card">
         <h2>Recent games</h2>

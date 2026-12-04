@@ -1,4 +1,6 @@
 // Interactive chessboard: drag or click to move, premoves, right-click arrows, promotion picker.
+import { prefs } from './prefs.js';
+
 const FILES = 'abcdefgh';
 
 const sqXY = sq => [FILES.indexOf(sq[0]), +sq[1] - 1];
@@ -236,7 +238,8 @@ export class Board {
       return;
     }
     let promo;
-    if (needsPromo) {
+    if (needsPromo && prefs.autoQueen) promo = 'q';
+    else if (needsPromo) {
       if (this.dropped) this.place(el, to);
       promo = await this.askPromotion(to, el.dataset.p[0]);
       if (!promo) { this.dropped = null; this.snap(el, from); this.renderHighlights(); return; }
@@ -311,7 +314,17 @@ export class Board {
     this.hlEl.replaceChildren(frag);
   }
 
+  // A green arrow suggesting a move (cleared by the next click like any arrow).
+  hint(from, to) {
+    this.marks.clear();
+    this.arrows = new Set([from + to]);
+    this.hintArrow = from + to;
+    this.renderArrows();
+    this.renderHighlights();
+  }
+
   renderArrows() {
+    this.el.classList.toggle('hinting', !!this.hintArrow && this.arrows.has(this.hintArrow));
     let html = '';
     for (const a of this.arrows) {
       const [x1, y1] = this.xy(a.slice(0, 2)), [x2, y2] = this.xy(a.slice(2));

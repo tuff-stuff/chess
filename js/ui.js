@@ -4,13 +4,131 @@ export const SITE = 'TGS Chess';
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ESC[c]);
 
-const AVATAR_COLORS = ['#4f8a55', '#3d7a6c', '#7f8f3f', '#b7824a', '#4c88a0', '#ad5f52', '#638a36', '#2f6b5b', '#8b7a4f'];
-export function avatar(name, size = 32) {
-  const n = String(name || '?');
+// ---------- avatars ----------
+// A look is { k: 'letter'|'emoji'|'piece'|'photo', e: emoji, p: piece code, c: colour id, f: frame id, v: photo version }.
+// Profiles keep it at users/{uid}/look; photos live at photos/{uid} so lists stay light.
+
+export const AV_COLORS = [
+  { id: 'forest', bg: '#4f8a55' }, { id: 'pine', bg: '#2f6b5b' }, { id: 'olive', bg: '#7f8f3f' }, { id: 'teal', bg: '#2f8a86' },
+  { id: 'sky', bg: '#4c88a0' }, { id: 'blue', bg: '#3f6fc4' }, { id: 'indigo', bg: '#5a55b8' }, { id: 'purple', bg: '#8a55b8' },
+  { id: 'pink', bg: '#c4507a' }, { id: 'red', bg: '#c4483d' }, { id: 'orange', bg: '#d0752f' }, { id: 'gold', bg: '#c9a227' },
+  { id: 'brown', bg: '#8b6a4f' }, { id: 'slate', bg: '#56606e' }, { id: 'ink', bg: '#24292e' },
+  { id: 'sunset', bg: 'linear-gradient(135deg, #f59e5b, #d9467a)' }, { id: 'ocean', bg: 'linear-gradient(135deg, #3fb4c4, #3f5fc4)' },
+  { id: 'aurora', bg: 'linear-gradient(135deg, #5ad19a, #6a5ad1)' }, { id: 'lime', bg: 'linear-gradient(135deg, #b5d94a, #3f9a55)' },
+  { id: 'berry', bg: 'linear-gradient(135deg, #b84ad9, #d94a6a)' }, { id: 'fire', bg: 'linear-gradient(135deg, #f7c548, #e2513c)' },
+];
+const HASH_COLORS = ['forest', 'pine', 'olive', 'teal', 'sky', 'brown', 'red', 'indigo', 'orange'];
+const colorBg = id => (AV_COLORS.find(c => c.id === id) || AV_COLORS[0]).bg;
+
+export const AV_EMOJI = ['🦊', '🐸', '🐢', '🦉', '🐱', '🐶', '🐼', '🦁', '🐯', '🐙', '🦈', '🐧', '🦄', '🐉', '🦖', '🐝',
+  '🔥', '⚡', '🌙', '⭐', '🍀', '🌵', '🌊', '❄️', '💎', '👑', '🎯', '🚀', '🧠', '👾', '🎮', '🎸', '🏀', '⚽', '🍕', '🧋', '😎', '🤓', '🗿', '💀'];
+export const AV_PIECES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
+const PHOTO_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/;
+
+const looks = new Map();   // uid -> look (null = default)
+const photos = new Map();  // uid -> { v, url }
+const pending = new Map(); // uid -> Promise, so each profile is fetched once
+let source = null;         // { look(uid), photo(uid) } -> Promise
+
+function hashColor(n) {
   let h = 0;
   for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `<span class="av" style="--s:${size}px;background:${AVATAR_COLORS[h % AVATAR_COLORS.length]}" aria-hidden="true">${esc(n[0].toUpperCase())}</span>`;
+  return HASH_COLORS[h % HASH_COLORS.length];
 }
+
+// src: a uid (look loaded and cached on demand) or a look object (bots, previews).
+export function avatar(name, size = 32, src = null) {
+  const uid = typeof src === 'string' ? src : null;
+  const look = uid ? looks.get(uid) : src;
+  return avHtml(String(name || '?'), size, look, uid);
+}
+
+function avHtml(n, size, look, uid) {
+  let inner = esc([...n][0].toUpperCase());
+  let ready = !uid || looks.has(uid);
+  if (look?.k === 'emoji' && look.e) inner = `<span class="av-e">${esc(look.e)}</span>`;
+  else if (look?.k === 'piece' && AV_PIECES.includes(look.p)) inner = `<i class="av-p p-${look.p}"></i>`;
+  else if (look?.k === 'photo') {
+    const url = look.url || (uid && photos.get(uid)?.v === look.v ? photos.get(uid).url : null);
+    if (url && PHOTO_RE.test(url)) inner = `<img src="${url}" alt="" draggable="false">`;
+    else if (uid) ready = false;
+  }
+  const bg = colorBg(look?.c || hashColor(n));
+  const frame = look?.f && look.f !== 'none' ? ` data-frame="${esc(look.f)}"` : '';
+  const data = uid ? ` data-uid="${esc(uid)}" data-n="${esc(n)}" data-s="${size}"${ready ? ' data-h' : ''}` : '';
+  return `<span class="av" style="--s:${size}px;--av:${bg}"${frame}${data} aria-hidden="true">${inner}</span>`;
+}
+
+export function setAvatarSource(s) {
+  source = s;
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    setTimeout(() => { queued = false; hydrate(); }, 30);
+  }).observe(document.body, { childList: true, subtree: true });
+  hydrate();
+}
+
+// Seeds the cache from data already loaded (profiles, leaderboard rows) and repaints that player.
+export function primeLook(uid, look) {
+  look = look || null;
+  if (looks.has(uid) && JSON.stringify(looks.get(uid)) === JSON.stringify(look)) return;
+  looks.set(uid, look);
+  repaint(uid);
+}
+
+export function primePhoto(uid, v, url) { photos.set(uid, { v, url }); repaint(uid); }
+
+function repaint(uid) {
+  for (const el of document.querySelectorAll(`.av[data-uid="${CSS.escape(uid)}"]`)) {
+    el.outerHTML = avHtml(el.dataset.n, +el.dataset.s, looks.get(uid), uid);
+  }
+}
+
+function hydrate() {
+  if (!source) return;
+  const uids = new Set([...document.querySelectorAll('.av[data-uid]:not([data-h])')].map(el => el.dataset.uid));
+  for (const uid of uids) {
+    if (pending.has(uid)) continue;
+    const p = (async () => {
+      if (!looks.has(uid)) looks.set(uid, (await source.look(uid).catch(() => null)) || null);
+      const look = looks.get(uid);
+      if (look?.k === 'photo' && photos.get(uid)?.v !== look.v) {
+        const ph = await source.photo(uid).catch(() => null);
+        photos.set(uid, { v: look.v, url: ph?.d && PHOTO_RE.test(ph.d) ? ph.d : null });
+        if (!ph?.d) looks.set(uid, { ...look, k: 'letter' });
+      }
+      repaint(uid);
+    })().finally(() => pending.delete(uid));
+    pending.set(uid, p);
+  }
+}
+
+// Frames unlock from your record and the bots you've beaten.
+export const FRAMES = [
+  { id: 'none', name: 'None', test: () => true, hint: '' },
+  { id: 'mint', name: 'Mint', test: () => true, hint: '' },
+  { id: 'silver', name: 'Silver', test: u => (u.stats?.played || 0) >= 10, hint: 'Play 10 games' },
+  { id: 'gold', name: 'Gold', test: u => (u.stats?.wins || 0) >= 25, hint: 'Win 25 games' },
+  { id: 'flame', name: 'Flame', test: u => (u.stats?.bestStreak || 0) >= 5, hint: 'Win 5 in a row' },
+  { id: 'leaf', name: 'Leaf', test: u => !!u.bots?.fern?.w, hint: 'Beat Fern' },
+  { id: 'oak', name: 'Oak', test: u => !!u.bots?.oak?.w, hint: 'Beat Oak' },
+  { id: 'redwood', name: 'Redwood', test: u => !!u.bots?.redwood?.w, hint: 'Beat Redwood' },
+];
+
+export const BANNERS = [
+  { id: 'meadow', name: 'Meadow', bg: 'linear-gradient(120deg, #a8d5a2, #4f8a55)' },
+  { id: 'forest', name: 'Forest', bg: 'linear-gradient(120deg, #2f6b5b, #1c3a2c)' },
+  { id: 'ocean', name: 'Ocean', bg: 'linear-gradient(120deg, #7fd3e0, #3f5fc4)' },
+  { id: 'sunset', name: 'Sunset', bg: 'linear-gradient(120deg, #f7c548, #e2513c 55%, #8a3fa8)' },
+  { id: 'aurora', name: 'Aurora', bg: 'linear-gradient(120deg, #5ad19a, #3fb4c4 45%, #6a5ad1)' },
+  { id: 'candy', name: 'Candy', bg: 'linear-gradient(120deg, #ffc3d8, #b98cf0)' },
+  { id: 'night', name: 'Night', bg: 'radial-gradient(circle at 80% 20%, #4a5a8a, #141a2e 60%)' },
+  { id: 'board', name: 'Chessboard', bg: 'conic-gradient(#739552 90deg, #ebecd0 90deg 180deg, #739552 180deg 270deg, #ebecd0 270deg) 0 0 / 48px 48px' },
+  { id: 'gold', name: 'Gold', bg: 'linear-gradient(120deg, #f6e3a1, #c9a227 50%, #8b6a1f)' },
+];
+export const bannerBg = id => (BANNERS.find(b => b.id === id) || BANNERS[0]).bg;
 
 export function toast(msg, { html = false, actions = [], timeout = 3500, cls = '' } = {}) {
   const box = document.getElementById('toasts');
@@ -42,6 +160,8 @@ const ICONS = {
   rapid: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/>',
   daily: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   trophy: '<path d="M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4m10-4h3a3 3 0 0 1-3 4"/>',
+  bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9.5 13v1M14.5 13v1M9 17h6M2 13v2M22 13v2"/>',
+  brush: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L11 15.8 8.2 13z"/><path d="M7 14.5c-2 0-3.5 1.6-3.5 3.5 0 1.2-.6 2-1.5 2.5 1 .6 2.4 1 3.5 1 2.5 0 4.5-2 4.5-4.5z"/>',
   flame: '<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-5 5-5 8-1-1-2-2-2-3-1 2-2 4-2 7 0 4 3 7 7 7z"/>',
 };
 export const icon = (name, cls = 'i') => `<svg class="${cls} ic-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
