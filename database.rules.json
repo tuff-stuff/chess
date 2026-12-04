@@ -1,0 +1,45 @@
+{
+  "rules": {
+    "users": {
+      ".read": "auth != null",
+      ".indexOn": ["ratings/bullet", "ratings/blitz", "ratings/rapid", "ratings/daily", "stats/wins"],
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "name": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{3,16}$/) && (!data.exists() || data.val() === newData.val())" }
+      }
+    },
+    "h2h": {
+      "$uid": { ".read": "auth != null", ".write": "auth != null && auth.uid === $uid" }
+    },
+    "userGames": {
+      "$uid": {
+        ".read": "auth != null",
+        ".indexOn": ["endedAt"],
+        "$gid": { ".write": "auth != null" }
+      }
+    },
+    "status": {
+      ".read": "auth != null",
+      "$uid": { ".write": "auth != null && auth.uid === $uid" }
+    },
+    "queue": {
+      "$tc": { ".read": "auth != null", ".write": "auth != null" }
+    },
+    "pairings": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null" }
+    },
+    "challenges": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$from": { ".write": "auth != null && (auth.uid === $from || auth.uid === $uid)" }
+      }
+    },
+    "games": {
+      ".read": "auth != null",
+      ".indexOn": ["endedAt"],
+      "$gid": {
+        ".write": "auth != null && (!data.exists() || data.child('white').val() === auth.uid || data.child('black').val() === auth.uid || data.child('status').val() === 'open')"
+      }
+    }
+  }
+}

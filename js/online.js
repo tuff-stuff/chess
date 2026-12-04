@@ -1,0 +1,340 @@
+// Everything that reads or writes the Realtime Database.
+import {
+  db, auth, signupName, ref, get, set, update, push, remove, onValue, runTransaction, onDisconnect,
+  serverTimestamp, query, orderByChild, limitToLast, serverNow,
+} from './fb.js';
+import { START_RATING, CATEGORIES, tc, category, baseMs, plyCount, clocks, newRating } from './logic.js';
+
+export const me = { uid: null, name: null, profile: null };
+
+const blankProfile = name => ({
+  name,
+  createdAt: serverTimestamp(),
+  ratings: Object.fromEntries(CATEGORIES.map(c => [c, START_RATING])),
+  games: Object.fromEntries(CATEGORIES.map(c => [c, 0])),
+  stats: { wins: 0, losses: 0, draws: 0, played: 0, streak: 0, bestStreak: 0 },
+});
+
+// Creates the profile on first sign-in and keeps me.profile live.
+export async function startSession(user, onProfile) {
+  me.uid = user.uid;
+  // displayName is set just after sign-up, so a brand-new account may not have it yet.
+  me.name = user.displayName || signupName || user.email.split('@')[0];
+  const pRef = ref(db, `users/${user.uid}`);
+  const snap = await get(pRef);
+  if (!snap.exists()) await set(pRef, blankProfile(me.name));
+  const unsub = onValue(pRef, s => { me.profile = s.val(); if (me.profile) me.name = me.profile.name; onProfile(me.profile); });
+  // Presence: shown in "Online now" while this tab is connected.
+  const statusRef = ref(db, `status/${user.uid}`);
+  const unsubConn = onValue(ref(db, '.info/connected'), s => {
+    if (!s.val()) return;
+    onDisconnect(statusRef).remove().then(() => setPresence());
+  });
+  settlePending();
+  return () => { unsub(); unsubConn(); remove(statusRef); };
+}
+
+let playing = null;
+export function setPresence(gid = playing) {
+  playing = gid;
+  if (!me.uid) return;
+  set(ref(db, `status/${me.uid}`), {
+    name: me.name, rating: me.profile?.ratings?.blitz ?? START_RATING, at: serverTimestamp(), playing: gid || null,
+  });
+}
+
+export const watch = (path, cb) => onValue(ref(db, path), s => cb(s.val()));
+
+export function watchQuery(path, child, n, cb) {
+  return onValue(query(ref(db, path), orderByChild(child), limitToLast(n)), s => {
+    const rows = [];
+    s.forEach(c => { rows.push({ id: c.key, ...c.val() }); });
+    cb(rows.reverse());
+  });
+}
+
+export const getOnce = async path => (await get(ref(db, path))).val();
+
+// ---- Creating and joining games ----
+
+function seat(color, uid, name, profile, cat) {
+  const k = color === 'w' ? 'w' : 'b';
+  return {
+    [color === 'w' ? 'white' : 'black']: uid,
+    [`${k}Name`]: name,
+    [`${k}Rating`]: profile?.ratings?.[cat] ?? START_RATING,
+    [`${k}Games`]: profile?.games?.[cat] ?? 0,
+  };
+}
+
+function newGameBase(tcId) {
+  const t = tc(tcId);
+  return {
+    tc: tcId, cat: category(t), moves: '', clock: { w: baseMs(t), b: baseMs(t) },
+    createdAt: serverTimestamp(), creator: me.uid,
+  };
+}
+
+async function linkPlayers(gid, g) {
+  const now = serverNow();
+  await update(ref(db), {
+    [`userGames/${g.white}/${gid}`]: { opp: g.black, oppName: g.bName, color: 'w', tc: g.tc, active: true, at: now },
+    [`userGames/${g.black}/${gid}`]: { opp: g.white, oppName: g.wName, color: 'b', tc: g.tc, active: true, at: now },
+  });
+}
+
+// An open seat anyone with the link (or only `invited`) can take.
+export async function createOpenGame(tcId, colorPref, invited = null) {
+  const color = colorPref === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorPref;
+  const cat = category(tc(tcId));
+  const gRef = push(ref(db, 'games'));
+  await set(gRef, {
+    ...newGameBase(tcId), status: 'open', invited, creatorColor: color,
+    ...seat(color, me.uid, me.name, me.profile, cat),
+  });
+  return gRef.key;
+}
+
+export async function joinGame(gid) {
+  const res = await runTransaction(ref(db, `games/${gid}`), g => {
+    if (!g) return g;
+    if (g.status !== 'open' || g.creator === me.uid || (g.invited && g.invited !== me.uid)) return;
+    const mine = g.creatorColor === 'w' ? 'b' : 'w';
+    Object.assign(g, seat(mine, me.uid, me.name, me.profile, g.cat));
+    g.status = 'active';
+    g.startedAt = g.lastMoveAt = serverNow();
+    return g;
+  });
+  if (res.committed) await linkPlayers(gid, res.snapshot.val());
+  return res.committed;
+}
+
+async function createActiveGame(tcId, opp, oppUid, myColor) {
+  const cat = category(tc(tcId));
+  const gRef = push(ref(db, 'games'));
+  const now = serverNow();
+  const g = {
+    ...newGameBase(tcId), status: 'active', creatorColor: myColor, startedAt: now, lastMoveAt: now,
+    ...seat(myColor, me.uid, me.name, me.profile, cat),
+    ...seat(myColor === 'w' ? 'b' : 'w', oppUid, opp.name, opp.profile || { ratings: { [cat]: opp.rating }, games: { [cat]: opp.games } }, cat),
+  };
+  await set(gRef, g);
+  await linkPlayers(gRef.key, g);
+  return gRef.key;
+}
+
+export const cancelOpenGame = gid => runTransaction(ref(db, `games/${gid}/status`), s => (s === 'open' ? 'cancelled' : undefined));
+
+// ---- Matchmaking ----
+
+const STALE = 3 * 60000;
+
+// Pairs with the closest-rated waiting player, or joins the queue. Calls onGame(gid) when matched.
+export async function seek(tcId, onGame) {
+  const cat = category(tc(tcId));
+  const myRating = me.profile?.ratings?.[cat] ?? START_RATING;
+  const qRef = ref(db, `queue/${tcId}`);
+  const pRef = ref(db, `pairings/${me.uid}`);
+  await remove(pRef); // before queueing, so a match made meanwhile is never wiped
+  let opp = null;
+  const res = await runTransaction(qRef, q => {
+    q = q || {};
+    opp = null;
+    const now = serverNow();
+    let best = Infinity;
+    for (const [uid, e] of Object.entries(q)) {
+      if (uid === me.uid) continue;
+      if (now - e.at > STALE) { delete q[uid]; continue; }
+      const d = Math.abs(e.rating - myRating);
+      if (d < best) { best = d; opp = { uid, ...e }; }
+    }
+    if (opp) delete q[opp.uid];
+    else q[me.uid] = { name: me.name, rating: myRating, games: me.profile?.games?.[cat] ?? 0, at: now };
+    return q;
+  });
+  if (!res.committed) throw new Error('Could not reach the matchmaking queue.');
+  if (opp) {
+    const gid = await createActiveGame(tcId, opp, opp.uid, Math.random() < 0.5 ? 'w' : 'b');
+    await set(ref(db, `pairings/${opp.uid}`), gid);
+    onGame(gid);
+    return () => {};
+  }
+  const mine = ref(db, `queue/${tcId}/${me.uid}`);
+  onDisconnect(mine).remove();
+  // Refresh our timestamp so we never look stale while still waiting.
+  const keepAlive = setInterval(() => update(mine, { at: serverNow() }), 60000);
+  const unsub = onValue(pRef, s => {
+    if (!s.val()) return;
+    stop();
+    remove(pRef);
+    onGame(s.val());
+  });
+  const stop = () => { unsub(); clearInterval(keepAlive); remove(mine); onDisconnect(mine).cancel(); };
+  return stop;
+}
+
+// ---- Direct challenges ----
+
+export async function challenge(toUid, tcId, colorPref) {
+  const gid = await createOpenGame(tcId, colorPref, toUid);
+  await set(ref(db, `challenges/${toUid}/${me.uid}`), {
+    gid, name: me.name, tc: tcId, rating: me.profile?.ratings?.[category(tc(tcId))] ?? START_RATING, at: serverTimestamp(),
+  });
+  return gid;
+}
+
+export const clearChallenge = (fromUid, toUid = me.uid) => remove(ref(db, `challenges/${toUid}/${fromUid}`));
+
+export async function declineChallenge(fromUid, gid) {
+  await runTransaction(ref(db, `games/${gid}/status`), s => (s === 'open' ? 'declined' : undefined));
+  await clearChallenge(fromUid);
+}
+
+// ---- In-game actions (all transactions, so both players can't both win a race) ----
+
+const gameTx = (gid, fn) => runTransaction(ref(db, `games/${gid}`), g => (g ? fn(g) : g));
+
+export function sendMove(gid, ply, uci, nextClock, outcome) {
+  return gameTx(gid, g => {
+    if (g.status !== 'active' || plyCount(g.moves) !== ply) return;
+    const now = serverNow();
+    const turn = ply % 2 ? 'b' : 'w';
+    if (ply >= 2 && clocks(g, now)[turn] <= 0) return; // flagged before the move landed; the clock loop ends it
+    g.clock = nextClock(g, now);
+    g.moves = g.moves ? `${g.moves} ${uci}` : uci;
+    g.lastMoveAt = now;
+    g.drawOffer = null;
+    if (outcome) Object.assign(g, { status: 'over', endedAt: now, ...outcome });
+    return g;
+  });
+}
+
+export function endGame(gid, decide) {
+  return gameTx(gid, g => {
+    if (g.status !== 'active') return;
+    const out = decide(g, serverNow());
+    if (!out) return;
+    return Object.assign(g, { status: 'over', endedAt: serverNow(), drawOffer: null }, out);
+  });
+}
+
+export const offerDraw = gid => set(ref(db, `games/${gid}/drawOffer`), me.uid);
+export const clearDraw = gid => set(ref(db, `games/${gid}/drawOffer`), null);
+
+// Both players press Rematch -> the second one creates the next game with colors swapped.
+export async function rematch(gid, g) {
+  const nextKey = push(ref(db, 'games')).key;
+  let creating = false;
+  await runTransaction(ref(db, `games/${gid}/rematch`), r => {
+    r = r || {};
+    r.offers = { ...(r.offers || {}), [me.uid]: true };
+    creating = false;
+    if (!r.next && r.offers[g.white] && r.offers[g.black]) { r.next = nextKey; creating = true; }
+    return r;
+  });
+  if (!creating) return;
+  const myColor = g.white === me.uid ? 'b' : 'w';
+  const oppUid = myColor === 'w' ? g.black : g.white;
+  const oppProfile = await getOnce(`users/${oppUid}`);
+  const cat = g.cat;
+  const now = serverNow();
+  const ng = {
+    ...newGameBase(g.tc), status: 'active', creatorColor: myColor, startedAt: now, lastMoveAt: now,
+    ...seat(myColor, me.uid, me.name, me.profile, cat),
+    ...seat(myColor === 'w' ? 'b' : 'w', oppUid, oppProfile?.name || 'Opponent', oppProfile, cat),
+  };
+  await set(ref(db, `games/${nextKey}`), ng);
+  await linkPlayers(nextKey, ng);
+}
+
+// ---- Results: each player records their own result (security rules only let you write your own profile) ----
+
+export async function applyResult(gid, g) {
+  if (!me.uid || g.status !== 'over' || (g.white !== me.uid && g.black !== me.uid)) return null;
+  const color = g.white === me.uid ? 'w' : 'b';
+  const oppUid = color === 'w' ? g.black : g.white;
+  const oppName = color === 'w' ? g.bName : g.wName;
+  const entryRef = ref(db, `userGames/${me.uid}/${gid}`);
+  if (g.reason === 'abort') {
+    await update(entryRef, { active: false, result: 'aborted', endedAt: g.endedAt });
+    return null;
+  }
+  const score = g.result === '1/2-1/2' ? 0.5 : (g.result === '1-0') === (color === 'w') ? 1 : 0;
+  const mine = g[`${color}Rating`], theirs = g[color === 'w' ? 'bRating' : 'wRating'];
+  const delta = newRating(mine, theirs, score, g[`${color}Games`] || 0) - mine;
+  let rating = null;
+  const res = await runTransaction(ref(db, `users/${me.uid}`), u => {
+    if (!u) return u;
+    u.applied ||= {};
+    if (u.applied[gid]) return;
+    u.applied[gid] = true;
+    u.ratings[g.cat] = Math.max(100, (u.ratings[g.cat] ?? START_RATING) + delta);
+    rating = u.ratings[g.cat];
+    u.games[g.cat] = (u.games[g.cat] || 0) + 1;
+    const s = u.stats;
+    s.played++;
+    if (score === 1) { s.wins++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); }
+    else if (score === 0) { s.losses++; s.streak = 0; } else { s.draws++; s.streak = 0; }
+    return u;
+  });
+  if (!res.committed) {
+    const e = await getOnce(`userGames/${me.uid}/${gid}`);
+    return e?.delta != null ? { delta: e.delta, rating: e.rating } : null;
+  }
+  const result = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
+  await update(entryRef, {
+    active: false, result, reason: g.reason, delta, rating, endedAt: g.endedAt, opp: oppUid, oppName, color, tc: g.tc,
+  });
+  await runTransaction(ref(db, `h2h/${me.uid}/${oppUid}`), h => {
+    h = h || { w: 0, l: 0, d: 0 };
+    h.name = oppName;
+    h[result[0]]++;
+    h.last = { result, reason: g.reason, at: g.endedAt, gid };
+    return h;
+  });
+  return { delta, rating };
+}
+
+// Games that ended while this player was away (e.g. flagged after closing the tab).
+async function settlePending() {
+  const list = (await getOnce(`userGames/${me.uid}`)) || {};
+  for (const [gid, e] of Object.entries(list)) {
+    if (!e.active) continue;
+    const g = await getOnce(`games/${gid}`);
+    if (!g || g.status === 'declined' || g.status === 'cancelled') { await update(ref(db, `userGames/${me.uid}/${gid}`), { active: false, result: 'aborted' }); continue; }
+    if (g.status === 'active') await claimIfOver(gid, g);
+    const fresh = await getOnce(`games/${gid}`);
+    if (fresh?.status === 'over') await applyResult(gid, fresh);
+  }
+}
+
+// Called from anywhere that sees an active game: ends it on time / first-move abort.
+export function claimIfOver(gid, g) {
+  const now = serverNow();
+  const t = tc(g.tc);
+  const ply = plyCount(g.moves);
+  if (ply < 2 && !t.days && now - (g.lastMoveAt || g.startedAt) > 30000) {
+    return endGame(gid, x => (plyCount(x.moves) < 2 ? { result: '*', reason: 'abort' } : null));
+  }
+  if (ply < 2) return;
+  const turn = ply % 2 ? 'b' : 'w';
+  if (clocks(g, now)[turn] > 0) return;
+  return endGame(gid, (x, n) => {
+    const p = plyCount(x.moves);
+    const side = p % 2 ? 'b' : 'w';
+    if (clocks(x, n)[side] > 0) return null;
+    return timeoutOutcome(x, side);
+  });
+}
+
+// Defined here so the game screen and the background settle share one rule.
+let canMateFn = null;
+export const setCanMate = fn => { canMateFn = fn; };
+function timeoutOutcome(g, flagged) {
+  const winner = flagged === 'w' ? 'b' : 'w';
+  if (canMateFn && !canMateFn(g.moves, winner)) return { result: '1/2-1/2', reason: 'timeoutvsinsufficient' };
+  return { result: winner === 'w' ? '1-0' : '0-1', reason: 'timeout' };
+}
+export { timeoutOutcome };
+
+export { auth };

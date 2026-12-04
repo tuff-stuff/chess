@@ -1,0 +1,517 @@
+// App shell: routing, sign-in, home/lobby, leaderboard, profiles.
+import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING } from './logic.js';
+import { sound } from './sound.js';
+import { esc, avatar, toast, icon, timeAgo, SITE } from './ui.js';
+import { GameView, canMateAfter } from './game.js';
+import { Board } from './board.js';
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+
+const view = document.getElementById('view');
+let online = null;      // ./online.js, loaded with Firebase
+let fb = null;          // ./fb.js
+let user = null;
+let authReady = false;
+let cleanups = [];
+let stopSession = null;
+let stopSeek = null;
+
+const cleanup = () => { cleanups.forEach(f => f()); cleanups = []; };
+
+// ---------- theme + sound toggles ----------
+
+const root = document.documentElement;
+function setTheme(t) {
+  root.dataset.theme = t;
+  localStorage.setItem('theme', t);
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#151a16' : '#eef2ec';
+}
+setTheme(localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+document.getElementById('theme-btn').onclick = () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+const soundBtn = document.getElementById('sound-btn');
+const paintSound = () => { soundBtn.classList.toggle('off', !sound.on); soundBtn.setAttribute('aria-pressed', String(sound.on)); soundBtn.title = sound.on ? 'Sound on' : 'Sound off'; };
+soundBtn.onclick = () => { sound.toggle(); paintSound(); if (sound.on) sound.play('move'); };
+paintSound();
+document.getElementById('signout-btn').onclick = async () => { const s = stopSession; stopSession = null; await s?.(); fb.signOut(fb.auth); location.hash = '#/'; };
+
+// ---------- boot ----------
+
+async function boot() {
+  try {
+    fb = await import('./fb.js');
+    online = await import('./online.js');
+    online.setCanMate(canMateAfter);
+  } catch (e) {
+    console.error(e);
+    toast('Could not reach the game server. Pass and play still works.', { timeout: 6000 });
+    authReady = true;
+    route();
+    return;
+  }
+  fb.onAuthStateChanged(fb.auth, async u => {
+    stopSession?.();
+    stopSession = null;
+    user = u;
+    authReady = true;
+    document.body.classList.toggle('signed-in', !!u);
+    if (u) {
+      let first = true;
+      try {
+        stopSession = await online.startSession(u, p => {
+          paintUser(p);
+          if (first) { first = false; route(); }
+        });
+      } catch (e) {
+        console.error(e);
+        toast('Signed in, but the database is not reachable. Is the Realtime Database created?', { timeout: 8000 });
+        route();
+      }
+      listenChallenges();
+    } else route();
+  });
+}
+
+function paintUser(p) {
+  const chip = document.getElementById('user-chip');
+  if (!p) { chip.innerHTML = ''; return; }
+  chip.innerHTML = `${avatar(p.name, 32)}<div><b>${esc(p.name)}</b><span>${p.ratings?.blitz ?? START_RATING} blitz</span></div>`;
+  chip.href = `#/profile/${online.me.uid}`;
+}
+
+// ---------- routing ----------
+
+const routes = [
+  [/^#\/local\/([^?]+)/, m => localGame(decodeURIComponent(m[1]))],
+  [/^#\/game\/([\w-]+)/, m => needAuth(() => gameView(m[1]))],
+  [/^#\/leaderboard/, () => needAuth(leaderboard)],
+  [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profile(m[1] || online.me.uid))],
+  [/^#\/(play)?(\?.*)?$/, () => (user ? home() : authView())],
+];
+
+function route() {
+  if (!authReady) return;
+  cleanup();
+  stopSeek?.(); stopSeek = null;
+  const h = location.hash || '#/';
+  document.querySelectorAll('.nav a[data-route]').forEach(a => a.classList.toggle('active', h.startsWith(a.dataset.route) && (a.dataset.route !== '#/' || h === '#/' || h.startsWith('#/play'))));
+  for (const [re, fn] of routes) {
+    const m = h.match(re);
+    if (m) { fn(m); window.scrollTo(0, 0); return; }
+  }
+  location.hash = '#/';
+}
+window.addEventListener('hashchange', route);
+const nav = h => { if (location.hash === h) route(); else location.hash = h; };
+
+function needAuth(fn) {
+  if (user && online?.me.profile) return fn();
+  if (user) return; // profile still loading; route() runs again once it arrives
+  authView();
+}
+
+// ---------- sign in / sign up ----------
+
+function authView() {
+  document.body.classList.add('auth-mode');
+  cleanups.push(() => document.body.classList.remove('auth-mode'));
+  view.innerHTML = `
+  <section class="auth">
+    <div class="auth-hero">
+      <div class="brand-lg">${knightLogo()}<span>${SITE}</span></div>
+      <h1>Play chess with anyone at school.</h1>
+      <p class="lead">Live games from 30 seconds to 7 days per move, ratings for every time control, and a leaderboard that remembers who beat who.</p>
+      <div class="demo-board" aria-hidden="true"></div>
+    </div>
+    <div class="auth-card card">
+      <div class="tabs" role="tablist">
+        <button role="tab" class="tab active" data-mode="in" aria-selected="true">Sign in</button>
+        <button role="tab" class="tab" data-mode="up" aria-selected="false">Create account</button>
+      </div>
+      <form class="auth-form" novalidate>
+        <label>Username<input name="name" autocomplete="username" required maxlength="16" spellcheck="false" autocapitalize="off" placeholder="e.g. knight_rider"></label>
+        <p class="field-hint" hidden>3 to 16 letters, numbers or underscores. Everyone sees this name.</p>
+        <label>Password<input name="pw" type="password" autocomplete="current-password" required placeholder="Any password you like"></label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-lg" type="submit">Sign in</button>
+      </form>
+      <div class="or"><span>or</span></div>
+      <a class="btn btn-ghost" href="#/local/10+0">Pass and play on this device</a>
+    </div>
+  </section>`;
+  let mode = 'in';
+  const form = view.querySelector('form');
+  const err = view.querySelector('.form-error');
+  view.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    mode = t.dataset.mode;
+    view.querySelectorAll('.tab').forEach(x => { x.classList.toggle('active', x === t); x.setAttribute('aria-selected', String(x === t)); });
+    form.querySelector('[type=submit]').textContent = mode === 'in' ? 'Sign in' : 'Create account';
+    form.pw.autocomplete = mode === 'in' ? 'current-password' : 'new-password';
+    view.querySelector('.field-hint').hidden = mode === 'in';
+    err.textContent = '';
+  });
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const name = form.name.value.trim(), pw = form.pw.value;
+    if (!fb) { err.textContent = 'The game server is not reachable right now.'; return; }
+    if (!fb.USERNAME_RE.test(name)) { err.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; return; }
+    if (!pw) { err.textContent = 'Type a password.'; return; }
+    const btn = form.querySelector('[type=submit]');
+    btn.disabled = true; btn.classList.add('loading'); err.textContent = '';
+    try {
+      if (mode === 'in') await fb.signIn(name, pw);
+      else await fb.signUp(name, pw);
+    } catch (ex) {
+      err.textContent = fb.authMessage(ex);
+      btn.disabled = false; btn.classList.remove('loading');
+    }
+  };
+  demoBoard(view.querySelector('.demo-board'));
+}
+
+// Morphy's Opera Game (1858) plays on a loop beside the sign-in form.
+const OPERA = 'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#'.split(' ');
+function demoBoard(el) {
+  const b = new Board(el, { movable: () => null, dests: () => ({ moves: [] }), onMove() {} });
+  let c = new Chess(), i = 0;
+  b.setPosition(c.fen(), { animate: false });
+  const step = () => {
+    if (i >= OPERA.length) { c = new Chess(); i = 0; b.setPosition(c.fen()); return; }
+    const m = c.move(OPERA[i++]);
+    b.setPosition(c.fen(), { lastMove: [m.from, m.to], check: c.inCheck() ? findKing(c) : null });
+  };
+  const t = setInterval(step, 1400);
+  cleanups.push(() => clearInterval(t));
+}
+const findKing = c => c.board().flat().find(s => s && s.type === 'k' && s.color === c.turn())?.square;
+
+// ---------- home / lobby ----------
+
+const GROUPS = [
+  ['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapid'], ['daily', 'Daily'],
+];
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+function home() {
+  const p = online.me.profile;
+  let selected = localStorage.getItem('tc') || '10+0';
+  let showMore = false;
+  const streak = p.stats?.streak || 0;
+  view.innerHTML = `
+  <section class="home">
+    <div class="home-main">
+      <header class="hello">
+        <div>
+          <h1>${greeting()}, ${esc(p.name)}</h1>
+          <p class="muted">${p.stats?.played ? `${p.stats.wins} wins from ${p.stats.played} games` : 'Pick a time control and play your first game.'}</p>
+        </div>
+        ${streak >= 2 ? `<div class="streak" title="Win streak">${icon('flame')}<b>${streak}</b><span>win streak</span></div>` : ''}
+      </header>
+      <div class="ratings">
+        ${CATEGORIES.map(c => `<a class="rating-chip" href="#/leaderboard?cat=${c}">${icon(c)}<span>${c}</span><b>${p.ratings?.[c] ?? START_RATING}</b></a>`).join('')}
+      </div>
+      <div class="card play-card">
+        <div class="tc-picker"></div>
+        <button class="more-btn" type="button" aria-expanded="false">More time controls</button>
+        <div class="play-actions">
+          <button class="btn btn-primary btn-xl" data-act="seek"><span>Play</span><small class="tc-now"></small></button>
+          <div class="play-secondary">
+            <button class="btn" data-act="friend">${svgUsers()}Challenge a friend</button>
+            <button class="btn" data-act="local">${svgDevice()}Pass and play</button>
+          </div>
+        </div>
+        <div class="seeking" hidden>
+          <div class="seek-pulse">${knightLogo()}</div>
+          <h3>Finding an opponent</h3>
+          <p class="muted"><span class="seek-tc"></span> · <span class="seek-time">0:00</span></p>
+          <button class="btn" data-act="cancel-seek">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <aside class="home-side">
+      <div class="card list-card"><h2>Online now <span class="count" id="online-count"></span></h2><ul class="people" id="online-list"><li class="hint">Loading…</li></ul></div>
+      <div class="card list-card" id="my-games-card" hidden><h2>Your games</h2><ul class="games-list" id="my-games"></ul></div>
+      <div class="card list-card"><h2>Latest results</h2><ul class="feed" id="feed"><li class="hint">Loading…</li></ul><a class="see-all" href="#/leaderboard">Leaderboard</a></div>
+    </aside>
+  </section>`;
+
+  const picker = view.querySelector('.tc-picker');
+  const paintPicker = () => {
+    picker.innerHTML = GROUPS.map(([cat, name]) => {
+      const items = TIME_CONTROLS.filter(t => category(t) === cat && (showMore || !t.more));
+      return `<div class="tc-group"><div class="tc-label">${icon(cat)}${name}</div><div class="tc-row">${items.map(t => `<button class="tc ${t.id === selected ? 'on' : ''}" data-tc="${t.id}" aria-pressed="${t.id === selected}">${label(t)}</button>`).join('')}</div></div>`;
+    }).join('');
+    view.querySelector('.tc-now').textContent = `${label(tc(selected))} · ${category(tc(selected))}`;
+  };
+  paintPicker();
+  picker.onclick = e => {
+    const b = e.target.closest('.tc');
+    if (!b) return;
+    selected = b.dataset.tc;
+    localStorage.setItem('tc', selected);
+    paintPicker();
+    sound.play('premove');
+  };
+  const more = view.querySelector('.more-btn');
+  more.onclick = () => { showMore = !showMore; more.setAttribute('aria-expanded', String(showMore)); more.textContent = showMore ? 'Fewer time controls' : 'More time controls'; paintPicker(); };
+
+  const card = view.querySelector('.play-card');
+  const startSeek = async tcId => {
+    selected = tcId; paintPicker();
+    card.classList.add('is-seeking');
+    view.querySelector('.seeking').hidden = false;
+    view.querySelector('.seek-tc').textContent = `${label(tc(tcId))} ${category(tc(tcId))}`;
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      view.querySelector('.seek-time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }, 500);
+    const done = () => { clearInterval(timer); card.classList.remove('is-seeking'); view.querySelector('.seeking').hidden = true; };
+    cleanups.push(() => clearInterval(timer));
+    try {
+      stopSeek = await online.seek(tcId, gid => { done(); stopSeek = null; sound.play('start'); nav(`#/game/${gid}`); });
+    } catch (e) {
+      console.error(e); done(); toast('Could not start matchmaking. Check your connection.');
+    }
+    view.querySelector('[data-act=cancel-seek]').onclick = () => { stopSeek?.(); stopSeek = null; done(); };
+  };
+
+  view.querySelector('.play-actions').onclick = e => {
+    const a = e.target.closest('[data-act]')?.dataset.act;
+    if (a === 'seek') startSeek(selected);
+    if (a === 'friend') challengeDialog(selected);
+    if (a === 'local') nav(`#/local/${selected}`);
+  };
+
+  const seekParam = new URLSearchParams(location.hash.split('?')[1]).get('seek');
+  if (seekParam) { history.replaceState(null, '', '#/play'); startSeek(seekParam); }
+
+  // Online players
+  cleanups.push(online.watch('status', s => {
+    const list = view.querySelector('#online-list');
+    const rows = Object.entries(s || {}).filter(([uid]) => uid !== online.me.uid).sort((a, b) => (b[1].rating || 0) - (a[1].rating || 0));
+    view.querySelector('#online-count').textContent = rows.length + 1;
+    list.innerHTML = rows.length
+      ? rows.map(([uid, r]) => `<li>${avatar(r.name, 32)}<a class="person" href="#/profile/${uid}"><b>${esc(r.name)}</b><span>${r.rating ?? START_RATING}</span></a>
+          ${r.playing ? `<a class="btn btn-sm btn-ghost" href="#/game/${r.playing}"><span class="live-dot"></span>Watch</a>` : `<button class="btn btn-sm" data-challenge="${uid}" data-name="${esc(r.name)}">Challenge</button>`}</li>`).join('')
+      : '<li class="hint">No one else is online right now. Send a friend a challenge link.</li>';
+  }));
+  view.querySelector('#online-list').onclick = e => {
+    const b = e.target.closest('[data-challenge]');
+    if (b) challengeDialog(selected, { uid: b.dataset.challenge, name: b.dataset.name });
+  };
+
+  // My active games (mostly daily games waiting for a move)
+  cleanups.push(online.watch(`userGames/${online.me.uid}`, list => {
+    const active = Object.entries(list || {}).filter(([, e]) => e.active).sort((a, b) => b[1].at - a[1].at);
+    const card2 = view.querySelector('#my-games-card');
+    card2.hidden = !active.length;
+    view.querySelector('#my-games').innerHTML = active.map(([gid, e]) => `<li><a href="#/game/${gid}">${avatar(e.oppName, 28)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${e.color === 'w' ? 'White' : 'Black'}</small></span><em>Open</em></a></li>`).join('');
+  }));
+
+  feed(view.querySelector('#feed'), 8);
+}
+
+function feed(el, n) {
+  cleanups.push(online.watchQuery('games', 'endedAt', n * 2, rows => {
+    const done = rows.filter(g => g.status === 'over' && g.reason !== 'abort').slice(0, n);
+    el.innerHTML = done.length ? done.map(resultLine).join('') : '<li class="hint">No finished games yet. Be the first.</li>';
+  }));
+}
+
+function resultLine(g) {
+  const t = tc(g.tc);
+  const draw = g.result === '1/2-1/2';
+  const [w, l] = g.result === '0-1' ? [[g.bName, g.black], [g.wName, g.white]] : [[g.wName, g.white], [g.bName, g.black]];
+  const link = ([n, uid]) => `<a href="#/profile/${uid}">${esc(n)}</a>`;
+  const verb = draw ? (g.reason === 'stalemate' ? 'stalemated' : 'drew with') : 'beat';
+  return `<li class="${draw ? 'draw' : ''}"><span class="feed-ic">${icon(category(t))}</span><span class="feed-txt">${link(w)} ${verb} ${link(l)}<small>${draw ? 'draw · ' : ''}${esc((REASON_SHORT[g.reason] || g.reason))} · ${label(t)} · ${timeAgo(g.endedAt)}</small></span><a class="feed-go" href="#/game/${g.id}" aria-label="Review game">›</a></li>`;
+}
+
+const REASON_SHORT = { checkmate: 'checkmate', resign: 'resigned', timeout: 'on time', stalemate: 'stalemate', agreement: 'agreed', repetition: 'repetition', insufficient: 'insufficient material', fifty: '50-move rule', timeoutvsinsufficient: 'time vs material' };
+
+// ---------- challenge dialog ----------
+
+function challengeDialog(tcId, target = null) {
+  const dlg = document.getElementById('dialog');
+  let color = 'random';
+  dlg.innerHTML = `
+    <form method="dialog" class="dlg">
+      <h2>${target ? `Challenge ${esc(target.name)}` : 'Challenge a friend'}</h2>
+      <p class="muted">${target ? 'They get a pop-up to accept.' : 'You get a link. Whoever opens it first plays you.'}</p>
+      <label class="field-label">Time control</label>
+      <select name="tc">${GROUPS.map(([cat, name]) => `<optgroup label="${name}">${TIME_CONTROLS.filter(t => category(t) === cat).map(t => `<option value="${t.id}" ${t.id === tcId ? 'selected' : ''}>${label(t)}</option>`).join('')}</optgroup>`).join('')}</select>
+      <label class="field-label">I play</label>
+      <div class="color-pick" role="radiogroup">
+        <button type="button" data-c="w" role="radio" aria-label="White"><i class="p-wK"></i></button>
+        <button type="button" data-c="random" class="on" role="radio" aria-label="Random"><i class="half-king"></i></button>
+        <button type="button" data-c="b" role="radio" aria-label="Black"><i class="p-bK"></i></button>
+      </div>
+      <div class="dlg-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-primary" value="ok" data-go>${target ? 'Send challenge' : 'Create link'}</button></div>
+    </form>`;
+  dlg.querySelector('.color-pick').onclick = e => {
+    const b = e.target.closest('[data-c]');
+    if (!b) return;
+    color = b.dataset.c;
+    dlg.querySelectorAll('.color-pick button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
+  };
+  dlg.querySelector('[data-go]').onclick = async e => {
+    e.preventDefault();
+    const t = dlg.querySelector('select').value;
+    e.target.disabled = true;
+    try {
+      const gid = target ? await online.challenge(target.uid, t, color) : await online.createOpenGame(t, color);
+      dlg.close();
+      nav(`#/game/${gid}`);
+    } catch (ex) { console.error(ex); toast('Could not create the challenge.'); e.target.disabled = false; }
+  };
+  dlg.showModal();
+}
+
+function listenChallenges() {
+  const shown = new Map();
+  const unsub = online.watch(`challenges/${online.me.uid}`, all => {
+    all = all || {};
+    for (const [from, close] of shown) if (!all[from]) { close(); shown.delete(from); }
+    for (const [from, c] of Object.entries(all)) {
+      if (shown.has(from)) continue;
+      if (Date.now() - (c.at || 0) > 10 * 60000) { online.clearChallenge(from); continue; }
+      sound.play('notify');
+      shown.set(from, toast(`${avatar(c.name, 36)}<div><b>${esc(c.name)}</b> (${c.rating}) challenges you<small>${label(tc(c.tc))} · ${category(tc(c.tc))}</small></div>`, {
+        html: true, timeout: 0, cls: 'challenge',
+        actions: [
+          { label: 'Decline', onClick: () => online.declineChallenge(from, c.gid) },
+          { label: 'Accept', primary: true, onClick: async () => { await online.clearChallenge(from); if (await online.joinGame(c.gid)) nav(`#/game/${c.gid}`); else toast('That challenge is no longer open.'); } },
+        ],
+      }));
+    }
+  });
+  const prev = stopSession;
+  stopSession = () => { unsub(); prev?.(); shown.forEach(c => c()); };
+}
+
+// ---------- game screens ----------
+
+function gameView(gid) {
+  const g = new GameView(view, { mode: 'online', gid, online, nav });
+  cleanups.push(() => g.destroy());
+}
+
+function localGame(tcId) {
+  const g = new GameView(view, { mode: 'local', tcId, nav });
+  cleanups.push(() => g.destroy());
+}
+
+// ---------- leaderboard ----------
+
+function leaderboard() {
+  const params = new URLSearchParams(location.hash.split('?')[1]);
+  let cat = params.get('cat') || 'blitz';
+  view.innerHTML = `
+  <section class="board-page">
+    <div class="lb-main">
+      <header class="page-head"><h1>${icon('trophy')}Leaderboard</h1><p class="muted">Ratings start at ${START_RATING}. Beat stronger players to climb faster.</p></header>
+      <div class="seg" role="tablist">
+        ${[...CATEGORIES, 'wins'].map(c => `<button role="tab" data-cat="${c}">${c === 'wins' ? icon('trophy') : icon(c)}${c === 'wins' ? 'Most wins' : c}</button>`).join('')}
+      </div>
+      <div class="card table-card"><table class="lb"><thead></thead><tbody><tr><td class="hint">Loading…</td></tr></tbody></table></div>
+    </div>
+    <aside class="card list-card lb-feed"><h2>Who beat who</h2><ul class="feed" id="feed"></ul></aside>
+  </section>`;
+  let unsub = null;
+  const load = () => {
+    view.querySelectorAll('.seg button').forEach(b => { b.classList.toggle('on', b.dataset.cat === cat); b.setAttribute('aria-selected', String(b.dataset.cat === cat)); });
+    unsub?.();
+    const field = cat === 'wins' ? 'stats/wins' : `ratings/${cat}`;
+    view.querySelector('thead').innerHTML = `<tr><th>#</th><th>Player</th><th>${cat === 'wins' ? 'Wins' : 'Rating'}</th><th class="hide-sm">W / L / D</th><th class="hide-sm">${cat === 'wins' ? 'Best streak' : 'Games'}</th></tr>`;
+    unsub = online.watchQuery('users', field, 100, rows => {
+      const list = rows.filter(u => (cat === 'wins' ? (u.stats?.wins || 0) > 0 : (u.games?.[cat] || 0) > 0));
+      const me = online.me.uid;
+      view.querySelector('tbody').innerHTML = list.length ? list.map((u, i) => {
+        const s = u.stats || {};
+        return `<tr class="${u.id === me ? 'me' : ''} ${i < 3 ? `top top${i + 1}` : ''}">
+          <td class="rank">${i < 3 ? `<span class="medal">${i + 1}</span>` : i + 1}</td>
+          <td><a class="person" href="#/profile/${u.id}">${avatar(u.name, 32)}<b>${esc(u.name)}</b>${(s.streak || 0) >= 3 ? `<span class="flame" title="${s.streak} win streak">${icon('flame')}${s.streak}</span>` : ''}</a></td>
+          <td class="num"><b>${cat === 'wins' ? s.wins || 0 : u.ratings[cat]}</b></td>
+          <td class="num hide-sm"><span class="w">${s.wins || 0}</span> / <span class="l">${s.losses || 0}</span> / <span class="d">${s.draws || 0}</span></td>
+          <td class="num hide-sm">${cat === 'wins' ? s.bestStreak || 0 : u.games[cat]}</td></tr>`;
+      }).join('') : `<tr><td colspan="5" class="hint">No one has played ${cat === 'wins' ? 'a game' : `a ${cat} game`} yet. Your name could be first.</td></tr>`;
+    });
+  };
+  view.querySelector('.seg').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; load(); } };
+  load();
+  cleanups.push(() => unsub?.());
+  feed(view.querySelector('#feed'), 25);
+}
+
+// ---------- profile ----------
+
+async function profile(uid) {
+  view.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
+  const mine = uid === online.me.uid;
+  cleanups.push(online.watch(`users/${uid}`, async u => {
+    if (!u) { view.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
+    const [h2h, games] = await Promise.all([online.getOnce(`h2h/${uid}`), online.getOnce(`userGames/${uid}`)]);
+    const s = u.stats || {};
+    const rivals = Object.entries(h2h || {}).map(([id, r]) => ({ id, ...r, n: r.w + r.l + r.d })).sort((a, b) => b.n - a.n);
+    const rival = rivals[0];
+    const recent = Object.entries(games || {}).filter(([, e]) => e.result && e.result !== 'aborted').sort((a, b) => (b[1].endedAt || 0) - (a[1].endedAt || 0)).slice(0, 20);
+    const total = Math.max(1, s.played || 0);
+    view.innerHTML = `
+    <section class="profile">
+      <header class="card prof-head">
+        ${avatar(u.name, 88)}
+        <div class="prof-id">
+          <h1>${esc(u.name)}${mine ? '<span class="tag">You</span>' : ''}</h1>
+          <p class="muted">Joined ${u.createdAt ? new Date(u.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'recently'} · ${s.played || 0} games</p>
+        </div>
+        <div class="prof-streak">${icon('flame')}<b>${s.streak || 0}</b><span>streak<br>best ${s.bestStreak || 0}</span></div>
+        ${mine ? '' : `<button class="btn btn-primary" data-challenge>Challenge</button>`}
+      </header>
+      <div class="rating-cards">
+        ${CATEGORIES.map(c => `<div class="card rc">${icon(c)}<span>${c}</span><b>${u.ratings?.[c] ?? START_RATING}</b><small>${u.games?.[c] || 0} games</small></div>`).join('')}
+      </div>
+      <div class="prof-grid">
+        <div class="card">
+          <h2>Results</h2>
+          <div class="wld"><div><b class="w">${s.wins || 0}</b><span>Wins</span></div><div><b class="l">${s.losses || 0}</b><span>Losses</span></div><div><b class="d">${s.draws || 0}</b><span>Draws</span></div></div>
+          <div class="wld-bar"><i class="w" style="width:${((s.wins || 0) / total) * 100}%"></i><i class="d" style="width:${((s.draws || 0) / total) * 100}%"></i><i class="l" style="width:${((s.losses || 0) / total) * 100}%"></i></div>
+          ${rival && rival.n >= 2 ? `<div class="rival"><span class="muted">Biggest rival</span><a href="#/profile/${rival.id}">${avatar(rival.name, 28)}<b>${esc(rival.name)}</b></a><span>${rival.w > rival.l ? `${mine ? 'You lead' : 'Leads'} ${rival.w}–${rival.l}` : rival.w < rival.l ? `${mine ? 'You trail' : 'Trails'} ${rival.w}–${rival.l}` : `Tied ${rival.w}–${rival.l}`}${rival.d ? `, ${rival.d} drawn` : ''}</span></div>` : ''}
+        </div>
+        <div class="card">
+          <h2>Head to head</h2>
+          ${rivals.length ? `<table class="h2h"><thead><tr><th>Opponent</th><th>W</th><th>L</th><th>D</th><th class="hide-sm">Last game</th></tr></thead><tbody>
+            ${rivals.map(r => `<tr><td><a class="person" href="#/profile/${r.id}">${avatar(r.name, 26)}<b>${esc(r.name)}</b></a></td><td class="w">${r.w}</td><td class="l">${r.l}</td><td class="d">${r.d}</td><td class="hide-sm muted">${r.last ? `${r.last.result === 'win' ? 'Won' : r.last.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASON_SHORT[r.last.reason] || r.last.reason)} · ${timeAgo(r.last.at)}` : ''}</td></tr>`).join('')}
+          </tbody></table>` : '<p class="hint">No games against anyone yet.</p>'}
+        </div>
+      </div>
+      <div class="card">
+        <h2>Recent games</h2>
+        ${recent.length ? `<ul class="recent">${recent.map(([gid, e]) => `<li><a href="#/game/${gid}">
+          <span class="res ${e.result}">${e.result === 'win' ? 'W' : e.result === 'loss' ? 'L' : 'D'}</span>
+          <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASON_SHORT[e.reason] || e.reason)} · played ${e.color === 'w' ? 'White' : 'Black'}</small></span>
+          <span class="rg-tc">${icon(category(tc(e.tc)))}${label(tc(e.tc))}</span>
+          <span class="rg-delta ${e.delta >= 0 ? 'up' : 'down'}">${e.delta >= 0 ? '+' : ''}${e.delta ?? 0}</span>
+          <span class="rg-when muted hide-sm">${timeAgo(e.endedAt)}</span></a></li>`).join('')}</ul>` : '<p class="hint">No finished games yet.</p>'}
+      </div>
+    </section>`;
+    view.querySelector('[data-challenge]')?.addEventListener('click', () => challengeDialog(localStorage.getItem('tc') || '10+0', { uid, name: u.name }));
+  }));
+}
+
+// ---------- icons ----------
+
+function knightLogo() {
+  return '<svg class="logo" viewBox="0 0 45 45" aria-hidden="true"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="currentColor"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-2 2.5-3c1 0 1 3 1 3" fill="currentColor"/></svg>';
+}
+function svgUsers() {
+  return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7m2.5 3c1.7.8 2.7 2.6 3 5.5"/></svg>';
+}
+function svgDevice() {
+  return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
+}
+
+document.querySelector('.brand').insertAdjacentHTML('afterbegin', knightLogo());
+boot();

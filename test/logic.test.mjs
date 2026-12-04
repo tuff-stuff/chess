@@ -1,0 +1,55 @@
+// Run: node --test test/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { tc, category, clocks, clockAfterMove, newRating, canMate, formatClock, label } from '../js/logic.js';
+
+test('categories match chess.com buckets', () => {
+  assert.equal(category(tc('1+0')), 'bullet');
+  assert.equal(category(tc('2+1')), 'bullet');
+  assert.equal(category(tc('3+0')), 'blitz');
+  assert.equal(category(tc('5+5')), 'blitz');
+  assert.equal(category(tc('10+0')), 'rapid');
+  assert.equal(category(tc('15+10')), 'rapid');
+  assert.equal(category(tc('3d')), 'daily');
+  assert.equal(label(tc('15+10')), '15 | 10');
+  assert.equal(label(tc('30s')), '30 sec');
+});
+
+test('clocks wait for both first moves, then run and add increment', () => {
+  const g = { tc: '3+2', status: 'active', clock: { w: 180000, b: 180000 }, moves: '', lastMoveAt: 0 };
+  assert.deepEqual(clockAfterMove(g, 5000), { w: 180000, b: 180000 });
+  g.moves = 'e2e4 e7e5'; g.lastMoveAt = 10000;
+  assert.deepEqual(clocks(g, 15000), { w: 175000, b: 180000 });
+  assert.deepEqual(clockAfterMove(g, 15000), { w: 177000, b: 180000 });
+  g.moves = 'e2e4 e7e5 g1f3';
+  assert.deepEqual(clocks(g, 20000), { w: 180000, b: 170000 });
+  assert.equal(clocks(g, 999999).b, 0);
+});
+
+test('daily clocks reset each move', () => {
+  const day = 86400000;
+  const g = { tc: '1d', status: 'active', clock: { w: day, b: day }, moves: 'e2e4 e7e5', lastMoveAt: 0 };
+  assert.deepEqual(clockAfterMove(g, day / 2), { w: day, b: day });
+});
+
+test('elo moves the right way and is zero-sum for equal K', () => {
+  assert.equal(newRating(800, 800, 1, 0), 820);
+  assert.equal(newRating(800, 800, 0, 0), 780);
+  assert.equal(newRating(800, 800, 0.5, 50), 800);
+  assert.ok(newRating(1200, 800, 1, 50) - 1200 < 5);
+  assert.equal(newRating(100, 900, 0, 50), 100);
+});
+
+test('insufficient mating material', () => {
+  assert.equal(canMate('8/8/8/4k3/8/8/8/4K3', 'w'), false);
+  assert.equal(canMate('8/8/8/4k3/8/8/8/3NK3', 'w'), false);
+  assert.equal(canMate('8/8/8/4k3/8/8/8/3QK3', 'w'), true);
+  assert.equal(canMate('8/8/8/4k3/8/8/p7/4K3', 'b'), true);
+});
+
+test('clock format', () => {
+  assert.equal(formatClock(180000), '3:00');
+  assert.equal(formatClock(9500), '0:09.5');
+  assert.equal(formatClock(3600000), '1:00:00');
+  assert.equal(formatClock(3 * 86400000 + 3600000, true), '3d 1h');
+});

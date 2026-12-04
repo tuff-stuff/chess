@@ -1,0 +1,50 @@
+# Chess Club
+
+Live online chess for our school. Runs on GitHub Pages, with Firebase handling accounts and live games.
+
+**Play:** https://noodlerocket.github.io/chess/
+
+## What's in it
+
+- Online games against anyone signed in: quick matchmaking (closest rating), challenge links, or challenging someone straight from the "Online now" list
+- Every chess.com time control: Bullet (30 sec, 1 min, 1|1, 2|1), Blitz (3 min, 3|2, 5 min, 5|5), Rapid (10 min, 10|5, 15|10, 20 min, 30 min, 60 min) and Daily (1, 3 or 7 days per move)
+- Elo ratings per category (start at 800), win streaks, a leaderboard per category plus "Most wins"
+- Head-to-head records on every profile ("who beat or stalemated who"), a school-wide results feed, and your biggest rival
+- Drag or click to move, premoves, right-click arrows and square marks, promotion picker, move list with replay (arrow keys), board flip (F)
+- Draw offers, resign, abort, rematch, first-move timer, timeout and every draw rule (stalemate, repetition, 50 moves, insufficient material)
+- Watch anyone's live game, pass-and-play on one device, light and dark mode, synthesized board sounds
+
+## Firebase setup (one time)
+
+Project: `chess-a9a38`.
+
+1. **Realtime Database:** Firebase console → Build → Realtime Database → Create database → location **United States (us-central1)** → start in **locked mode**.
+   If you choose another region, copy the database URL shown at the top of that page into `databaseURL` in `js/firebase-config.js`.
+2. **Rules:** on the Realtime Database page open the **Rules** tab, replace everything with the contents of `database.rules.json`, and click **Publish**.
+3. **Sign-in:** Build → Authentication → Get started → Sign-in method → **Email/Password** → Enable (only the first switch) → Save.
+4. **Authorized domains:** Authentication → Settings → Authorized domains → add `noodlerocket.github.io`.
+
+Players only ever see a username and a password. Behind the scenes the username becomes a Firebase email login (`name@players.chess-a9a38.app`) and the password is padded, so any password works, even one character long.
+
+## Run locally
+
+Any static file server works, e.g. `npx serve .`, then open the printed address. Logic tests: `npm test`.
+
+## Files
+
+- `index.html`, `css/app.css`: page shell and all styling
+- `js/app.js`: routing, sign-in, home/lobby, leaderboard, profiles
+- `js/game.js`: the game screen (online and pass-and-play)
+- `js/board.js`: the interactive board
+- `js/online.js`: everything that reads or writes Firebase
+- `js/logic.js`: time controls, clocks, ratings (tested in `test/`)
+- `database.rules.json`: Realtime Database security rules
+
+## Known limits (prototype)
+
+- Results and ratings are written by the players' own browsers. The rules stop anyone from editing someone else's profile, but a determined student could fake their own stats from the browser console. Moving result checks into Firebase Cloud Functions (Blaze plan) closes this.
+- No chat, on purpose, so there is nothing to moderate.
+
+## Credits
+
+Pieces: "cburnett" set by Colin M.L. Burnett, GPLv2+ (via lichess.org). Rules engine: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
