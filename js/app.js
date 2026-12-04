@@ -1,8 +1,9 @@
 // App shell: routing, sign-in, home/lobby, leaderboard, profiles.
-import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING } from './logic.js';
+import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS } from './logic.js';
 import { sound } from './sound.js';
 import { esc, avatar, toast, icon, timeAgo, SITE } from './ui.js';
 import { GameView, canMateAfter } from './game.js';
+import { mountChat } from './chat.js';
 import { Board } from './board.js';
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 
@@ -117,8 +118,8 @@ function authView() {
   <section class="auth">
     <div class="auth-hero">
       <div class="brand-lg">${knightLogo()}<span>${SITE}</span></div>
-      <h1>Play chess with anyone at school.</h1>
-      <p class="lead">Live games from 30 seconds to 7 days per move, ratings for every time control, and a leaderboard that remembers who beat who.</p>
+      <h1>Play chess with anyone at TGS.</h1>
+      <p class="lead">Squeeze in a bullet game between classes or start a 3-day match you check at lunch. Climb the leaderboard, keep your streak alive, and finally settle who's actually the best at TGS.</p>
       <div class="demo-board" aria-hidden="true"></div>
     </div>
     <div class="auth-card card">
@@ -185,6 +186,8 @@ const findKing = c => c.board().flat().find(s => s && s.type === 'k' && s.color 
 
 // ---------- home / lobby ----------
 
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
 const GROUPS = [
   ['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapid'], ['daily', 'Daily'],
 ];
@@ -205,7 +208,7 @@ function home() {
       <header class="hello">
         <div>
           <h1>${greeting()}, ${esc(p.name)}</h1>
-          <p class="muted">${p.stats?.played ? `${p.stats.wins} wins from ${p.stats.played} games` : 'Pick a time control and play your first game.'}</p>
+          <p class="muted">${p.stats?.played ? `${p.stats.wins} ${p.stats.wins === 1 ? 'win' : 'wins'} from ${p.stats.played} ${p.stats.played === 1 ? 'game' : 'games'}` : 'Pick a time control and play your first game.'}</p>
         </div>
         ${streak >= 2 ? `<div class="streak" title="Win streak">${icon('flame')}<b>${streak}</b><span>win streak</span></div>` : ''}
       </header>
@@ -232,6 +235,7 @@ function home() {
     </div>
     <aside class="home-side">
       <div class="card list-card"><h2>Online now <span class="count" id="online-count"></span></h2><ul class="people" id="online-list"><li class="hint">Loading…</li></ul></div>
+      <div class="card list-card lobby-card"><h2>Lobby chat</h2><div id="lobby-chat"></div></div>
       <div class="card list-card" id="my-games-card" hidden><h2>Your games</h2><ul class="games-list" id="my-games"></ul></div>
       <div class="card list-card"><h2>Latest results</h2><ul class="feed" id="feed"><li class="hint">Loading…</li></ul><a class="see-all" href="#/leaderboard">Leaderboard</a></div>
     </aside>
@@ -243,7 +247,7 @@ function home() {
       const items = TIME_CONTROLS.filter(t => category(t) === cat && (showMore || !t.more));
       return `<div class="tc-group"><div class="tc-label">${icon(cat)}${name}</div><div class="tc-row">${items.map(t => `<button class="tc ${t.id === selected ? 'on' : ''}" data-tc="${t.id}" aria-pressed="${t.id === selected}">${label(t)}</button>`).join('')}</div></div>`;
     }).join('');
-    view.querySelector('.tc-now').textContent = `${label(tc(selected))} · ${category(tc(selected))}`;
+    view.querySelector('.tc-now').textContent = `${label(tc(selected))} · ${cap(category(tc(selected)))}`;
   };
   paintPicker();
   picker.onclick = e => {
@@ -312,6 +316,8 @@ function home() {
   }));
 
   feed(view.querySelector('#feed'), 8);
+  const lobby = mountChat(view.querySelector('#lobby-chat'), { room: 'lobby', online, canSend: true });
+  cleanups.push(() => lobby.destroy());
 }
 
 function feed(el, n) {
@@ -483,7 +489,7 @@ async function profile(uid) {
         <div class="card">
           <h2>Head to head</h2>
           ${rivals.length ? `<table class="h2h"><thead><tr><th>Opponent</th><th>W</th><th>L</th><th>D</th><th class="hide-sm">Last game</th></tr></thead><tbody>
-            ${rivals.map(r => `<tr><td><a class="person" href="#/profile/${r.id}">${avatar(r.name, 26)}<b>${esc(r.name)}</b></a></td><td class="w">${r.w}</td><td class="l">${r.l}</td><td class="d">${r.d}</td><td class="hide-sm muted">${r.last ? `${r.last.result === 'win' ? 'Won' : r.last.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASON_SHORT[r.last.reason] || r.last.reason)} · ${timeAgo(r.last.at)}` : ''}</td></tr>`).join('')}
+            ${rivals.map(r => `<tr><td><a class="person" href="#/profile/${r.id}">${avatar(r.name, 26)}<b>${esc(r.name)}</b></a></td><td class="w">${r.w}</td><td class="l">${r.l}</td><td class="d">${r.d}</td><td class="hide-sm muted">${r.last ? `${r.last.result === 'win' ? 'Won' : r.last.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[r.last.reason] || r.last.reason)} · ${timeAgo(r.last.at)}` : ''}</td></tr>`).join('')}
           </tbody></table>` : '<p class="hint">No games against anyone yet.</p>'}
         </div>
       </div>
@@ -491,7 +497,7 @@ async function profile(uid) {
         <h2>Recent games</h2>
         ${recent.length ? `<ul class="recent">${recent.map(([gid, e]) => `<li><a href="#/game/${gid}">
           <span class="res ${e.result}">${e.result === 'win' ? 'W' : e.result === 'loss' ? 'L' : 'D'}</span>
-          <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASON_SHORT[e.reason] || e.reason)} · played ${e.color === 'w' ? 'White' : 'Black'}</small></span>
+          <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[e.reason] || e.reason)} · played ${e.color === 'w' ? 'White' : 'Black'}</small></span>
           <span class="rg-tc">${icon(category(tc(e.tc)))}${label(tc(e.tc))}</span>
           <span class="rg-delta ${e.delta >= 0 ? 'up' : 'down'}">${e.delta >= 0 ? '+' : ''}${e.delta ?? 0}</span>
           <span class="rg-when muted hide-sm">${timeAgo(e.endedAt)}</span></a></li>`).join('')}</ul>` : '<p class="hint">No finished games yet.</p>'}
@@ -504,7 +510,7 @@ async function profile(uid) {
 // ---------- icons ----------
 
 function knightLogo() {
-  return '<svg class="logo" viewBox="0 0 45 45" aria-hidden="true"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="currentColor"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-2 2.5-3c1 0 1 3 1 3" fill="currentColor"/></svg>';
+  return '<img class="logo" src="img/logo.png" alt="" width="44" height="44">';
 }
 function svgUsers() {
   return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7m2.5 3c1.7.8 2.7 2.6 3 5.5"/></svg>';

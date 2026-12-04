@@ -55,6 +55,18 @@ export function watchQuery(path, child, n, cb) {
 
 export const getOnce = async path => (await get(ref(db, path))).val();
 
+// ---- Chat (room = game id or 'lobby') ----
+
+export function watchChat(room, n, cb) {
+  return onValue(query(ref(db, `chat/${room}`), limitToLast(n)), s => {
+    const rows = [];
+    s.forEach(c => { rows.push(c.val()); });
+    cb(rows);
+  });
+}
+
+export const sendChat = (room, text) => set(push(ref(db, `chat/${room}`)), { uid: me.uid, name: me.name, text, at: serverTimestamp() });
+
 // ---- Creating and joining games ----
 
 function seat(color, uid, name, profile, cat) {
@@ -234,7 +246,7 @@ export async function rematch(gid, g) {
   });
   if (!creating) return;
   const myColor = g.white === me.uid ? 'b' : 'w';
-  const oppUid = myColor === 'w' ? g.black : g.white;
+  const oppUid = g.white === me.uid ? g.black : g.white;
   const oppProfile = await getOnce(`users/${oppUid}`);
   const cat = g.cat;
   const now = serverNow();
@@ -338,3 +350,4 @@ function timeoutOutcome(g, flagged) {
 export { timeoutOutcome };
 
 export { auth };
+export { serverNow };

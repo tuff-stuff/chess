@@ -1,0 +1,59 @@
+// Chat box used in games (room = game id) and on the home page (room = 'lobby').
+import { esc, avatar, timeAgo } from './ui.js';
+import { sound } from './sound.js';
+
+// shortcut: a small word list keeps chat school-appropriate; a server-side filter would catch more creative spellings.
+const BLOCKED = ['fuck', 'shit', 'bitch', 'cunt', 'dick', 'pussy', 'nigger', 'nigga', 'faggot', 'fag', 'retard', 'slut', 'whore', 'asshole', 'bastard', 'cock', 'porn', 'rape', 'kys'];
+const BLOCK_RE = new RegExp(`\\b\\w*(${BLOCKED.join('|')})\\w*\\b`, 'gi');
+export const clean = text => text.replace(BLOCK_RE, w => '*'.repeat(w.length));
+
+const QUICK = ['Good luck!', 'Have fun!', 'Nice move', 'Oops', 'GG', 'Thanks!', 'Rematch?'];
+
+// opts: { room, online, canSend: bool, quick: bool, onUnread(n) }
+export function mountChat(el, { room, online, canSend, quick = false, onUnread }) {
+  el.classList.add('chat');
+  el.innerHTML = `
+    <ol class="chat-log" aria-live="polite"><li class="hint">No messages yet. Say hi.</li></ol>
+    ${canSend ? `
+      ${quick ? `<div class="chat-quick">${QUICK.map(q => `<button type="button" class="chip">${q}</button>`).join('')}</div>` : ''}
+      <form class="chat-form"><input maxlength="200" placeholder="Send a message…" aria-label="Chat message" autocomplete="off"><button class="btn btn-sm btn-primary" aria-label="Send">Send</button></form>`
+    : '<p class="chat-ro">Only the two players can chat in this game.</p>'}`;
+  const log = el.querySelector('.chat-log');
+  let first = true, lastSent = 0, unread = 0, seen = 0;
+
+  const unsub = online.watchChat(room, 60, msgs => {
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    log.innerHTML = msgs.length ? msgs.map(m => {
+      const mine = m.uid === online.me.uid;
+      return `<li class="${mine ? 'mine' : ''}">${mine ? '' : avatar(m.name, 26)}<div><span class="chat-meta"><b>${esc(m.name)}</b> ${timeAgo(m.at)}</span><p>${esc(clean(m.text))}</p></div></li>`;
+    }).join('') : '<li class="hint">No messages yet. Say hi.</li>';
+    if (first || atBottom) log.scrollTop = log.scrollHeight;
+    const fresh = msgs.filter(m => m.uid !== online.me.uid).length;
+    if (!first && fresh > seen) {
+      sound.play('chat');
+      if (!el.offsetParent) onUnread?.(unread += fresh - seen);
+    }
+    seen = fresh;
+    first = false;
+  });
+
+  const send = async text => {
+    text = clean(text.trim()).slice(0, 200);
+    if (!text) return;
+    if (Date.now() - lastSent < 1500) return; // light spam guard
+    lastSent = Date.now();
+    try { await online.sendChat(room, text); } catch { log.insertAdjacentHTML('beforeend', '<li class="hint">Message not sent.</li>'); }
+  };
+  el.querySelector('.chat-form')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const input = e.target.querySelector('input');
+    send(input.value);
+    input.value = '';
+  });
+  el.querySelector('.chat-quick')?.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) send(b.textContent); });
+
+  return {
+    destroy: unsub,
+    markRead() { unread = 0; onUnread?.(0); log.scrollTop = log.scrollHeight; },
+  };
+}

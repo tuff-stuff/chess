@@ -4,6 +4,7 @@ import { Board } from './board.js';
 import { sound } from './sound.js';
 import { tc, label, category, clocks, clockAfterMove, plyCount, formatClock, canMate, REASONS, baseMs } from './logic.js';
 import { esc, avatar, toast, confetti, icon } from './ui.js';
+import { mountChat } from './chat.js';
 
 const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const START = { p: 8, n: 2, b: 2, r: 2, q: 1 };
@@ -27,6 +28,7 @@ export class GameView {
     this.resetReplay();
     root.innerHTML = TEMPLATE;
     this.$ = sel => root.querySelector(sel);
+    this.$$ = sel => root.querySelectorAll(sel);
     this.board = new Board(this.$('.board-host'), {
       orientation: 'w',
       movable: () => this.movable(),
@@ -54,10 +56,31 @@ export class GameView {
 
   destroy() {
     clearInterval(this.timer);
+    clearTimeout(this.missTimer);
     document.removeEventListener('keydown', this.keys);
     this.unsub?.();
     this.unsubOpp?.();
+    this.chat?.destroy();
     if (!this.local) this.online.setPresence(null);
+  }
+
+  // Chat appears once the game has two players; spectators can read but not write.
+  setupChat() {
+    if (this.local || this.chat || !this.g || this.g.status === 'open') return;
+    this.$('.side-tabs').hidden = false;
+    const badge = this.$('.side-tabs .badge');
+    this.chat = mountChat(this.$('.tab-chat'), {
+      room: this.opts.gid, online: this.online, canSend: !!this.myColor, quick: true,
+      onUnread: n => { badge.hidden = !n; badge.textContent = n; },
+    });
+  }
+
+  showTab(name) {
+    const chat = name === 'chat';
+    this.$('.tab-chat').hidden = !chat;
+    this.$('.tab-moves').hidden = chat;
+    this.$$('.side-tabs [role=tab]').forEach(b => { const on = b.dataset.act === `tab-${name}`; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    if (chat) { this.chat?.markRead(); this.$('.tab-chat input')?.focus(); } else this.renderMoves();
   }
 
   resetReplay() {
@@ -111,10 +134,12 @@ export class GameView {
   // ---------- data ----------
 
   onData(g) {
-    if (!g) { this.renderMissing(); return; }
+    // A rematch game may not be written yet when we arrive; only call it missing if it never shows up.
+    if (!g) { this.missTimer ||= setTimeout(() => { if (!this.g) this.renderMissing(); }, 4000); return; }
     const prev = this.g;
     this.g = g;
-    if (!this.local && !prev) this.online.setPresence(this.opts.gid);
+    const live = !this.local && g.status === 'active' && !!this.myColor;
+    if (!this.local && live !== this.presLive) { this.presLive = live; this.online.setPresence(live ? this.opts.gid : null); }
     if (!this.oriented) {
       this.oriented = true;
       const mine = this.myColor || (g.status === 'open' && g.creator === this.me ? g.creatorColor : null);
@@ -131,7 +156,8 @@ export class GameView {
     this.justMoved = false;
     if (g.status === 'over' && prev && prev.status !== 'over') this.gameOver(true);
     else if (g.status === 'over' && !this.finished) this.gameOver(false);
-    if (g.rematch?.next && this.myColor && g.rematch.offers?.[this.me]) { this.opts.nav(`#/game/${g.rematch.next}`); return; }
+    if (g.rematch?.next && prev && !prev.rematch?.next && this.myColor && g.rematch.offers?.[this.me]) { this.opts.nav(`#/game/${g.rematch.next}`); return; }
+    this.setupChat();
     this.tryPremove();
     this.render();
   }
@@ -488,6 +514,8 @@ export class GameView {
       case 'rematch': this.hideOverCard(); await on.rematch(gid, g); break;
       case 'newgame': this.opts.nav(this.local ? `#/local/${g.tc}?r=${Date.now()}` : `#/play?seek=${encodeURIComponent(g.tc)}`); break;
       case 'review': this.hideOverCard(); break;
+      case 'tab-moves': this.showTab('moves'); break;
+      case 'tab-chat': this.showTab('chat'); break;
     }
   }
 
@@ -567,6 +595,12 @@ const TEMPLATE = `
     <div class="side-body">
       <div class="side-status"></div>
       <div class="first-move" hidden></div>
+      <div class="side-tabs" role="tablist" hidden>
+        <button role="tab" class="on" aria-selected="true" data-act="tab-moves">Moves</button>
+        <button role="tab" aria-selected="false" data-act="tab-chat">Chat<span class="badge" hidden></span></button>
+      </div>
+      <div class="tab-chat" hidden></div>
+      <div class="tab-moves">
       <ol class="moves"></ol>
       <div class="navbtns">
         <button class="btn btn-icon" data-act="first" aria-label="First move" title="First move (↑)"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5l-9 7 9 7z"/></svg></button>
@@ -574,6 +608,7 @@ const TEMPLATE = `
         <button class="btn btn-icon" data-act="next" aria-label="Next move" title="Next (→)"><svg viewBox="0 0 24 24"><path d="M8 5l9 7-9 7z"/></svg></button>
         <button class="btn btn-icon" data-act="last" aria-label="Latest move" title="Latest (↓)"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z"/></svg></button>
         <button class="btn btn-icon" data-act="flip" aria-label="Flip board" title="Flip board (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/></svg></button>
+      </div>
       </div>
       <div class="actions"></div>
     </div>

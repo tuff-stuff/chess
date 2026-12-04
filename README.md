@@ -1,6 +1,6 @@
-# Chess Club
+# TGS Chess
 
-Live online chess for our school. Runs on GitHub Pages, with Firebase handling accounts and live games.
+Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts and live games.
 
 **Play:** https://noodlerocket.github.io/chess/
 
@@ -12,7 +12,8 @@ Live online chess for our school. Runs on GitHub Pages, with Firebase handling a
 - Head-to-head records on every profile ("who beat or stalemated who"), a school-wide results feed, and your biggest rival
 - Drag or click to move, premoves, right-click arrows and square marks, promotion picker, move list with replay (arrow keys), board flip (F)
 - Draw offers, resign, abort, rematch, first-move timer, timeout and every draw rule (stalemate, repetition, 50 moves, insufficient material)
-- Watch anyone's live game, pass-and-play on one device, light and dark mode, synthesized board sounds
+- In-game chat with quick replies (players type, spectators read) and a lobby chat, with a school-appropriate word filter
+- Watch anyone's live game, pass-and-play on one device, light and dark mode, board sounds made with ElevenLabs (`sounds/`)
 
 ## Firebase setup (one time)
 
@@ -20,7 +21,7 @@ Project: `chess-a9a38`.
 
 1. **Realtime Database:** Firebase console → Build → Realtime Database → Create database → location **United States (us-central1)** → start in **locked mode**.
    If you choose another region, copy the database URL shown at the top of that page into `databaseURL` in `js/firebase-config.js`.
-2. **Rules:** on the Realtime Database page open the **Rules** tab, replace everything with the contents of `database.rules.json`, and click **Publish**.
+2. **Rules:** (re-publish whenever `database.rules.json` changes) on the Realtime Database page open the **Rules** tab, replace everything with the contents of `database.rules.json`, and click **Publish**.
 3. **Sign-in:** Build → Authentication → Get started → Sign-in method → **Email/Password** → Enable (only the first switch) → Save.
 4. **Authorized domains:** Authentication → Settings → Authorized domains → add `noodlerocket.github.io`.
 
@@ -43,8 +44,8 @@ Any static file server works, e.g. `npx serve .`, then open the printed address.
 ## Known limits (prototype)
 
 - Results and ratings are written by the players' own browsers. The rules stop anyone from editing someone else's profile, but a determined student could fake their own stats from the browser console. Moving result checks into Firebase Cloud Functions (Blaze plan) closes this.
-- No chat, on purpose, so there is nothing to moderate.
+- Chat filtering is a client-side word list; it stops casual swearing, not someone determined. Messages are kept in the database (`chat/`), so they can be reviewed or deleted from the Firebase console.
 
 ## Credits
 
-Pieces: "cburnett" set by Colin M.L. Burnett, GPLv2+ (via lichess.org). Rules engine: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
+Logo: TGS. Sounds: generated with ElevenLabs. Pieces: "cburnett" set by Colin M.L. Burnett, GPLv2+ (via lichess.org). Rules engine: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).

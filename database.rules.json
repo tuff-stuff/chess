@@ -34,6 +34,15 @@
         "$from": { ".write": "auth != null && (auth.uid === $from || auth.uid === $uid)" }
       }
     },
+    "chat": {
+      "$room": {
+        ".read": "auth != null",
+        "$msg": {
+          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now"
+        }
+      }
+    },
     "games": {
       ".read": "auth != null",
       ".indexOn": ["endedAt"],

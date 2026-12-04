@@ -1,6 +1,26 @@
-// Synthesized wooden board sounds (no audio files to load or license).
+// Game sounds: ElevenLabs recordings in /sounds, with synthesized fallbacks while they load (or if they fail).
 let ctx;
 let enabled = localStorage.getItem('sound') !== 'off';
+const FILES = ['move', 'capture', 'castle', 'check', 'promote', 'start', 'win', 'end', 'lowtime', 'notify', 'chat', 'illegal'];
+const buffers = {};
+let loading = false;
+
+function load() {
+  if (loading) return;
+  loading = true;
+  for (const n of FILES) {
+    fetch(`sounds/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { buffers[n] = buf; }).catch(() => {});
+  }
+}
+
+function playBuffer(buf, gain = 1) {
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const g = ctx.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(ctx.destination);
+  src.start();
+}
 
 export const sound = {
   get on() { return enabled; },
@@ -9,10 +29,15 @@ export const sound = {
     if (!enabled) return;
     ctx ||= new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
+    load();
+    if (name === 'premove' && buffers.move) return playBuffer(buffers.move, 0.35);
+    if (buffers[name]) return playBuffer(buffers[name]);
     const f = SOUNDS[name];
     if (f) f(ctx.currentTime + 0.005);
   },
 };
+// Browsers only allow audio after a user gesture; decode the files on the first one so the first move is instant.
+addEventListener('pointerdown', () => { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); load(); }, { once: true });
 
 function knock(t, { freq = 900, q = 6, gain = 0.9, decay = 0.06 } = {}) {
   const len = Math.ceil(ctx.sampleRate * (decay + 0.05));
