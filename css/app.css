@@ -525,4 +525,4 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .chat-form { display: flex; gap: 8px; padding: 8px 0 4px; }
 .chat-form input { min-height: 40px; }
 .chat-ro { color: var(--muted); font-size: 13px; text-align: center; padding: 10px 0; }
-#lobby-chat .chat-log { height: 240px; }
+#lobby-chat .chat-log { flex: none; height: 260px; }
