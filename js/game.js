@@ -334,6 +334,7 @@ export class GameView {
     }
     let rating = null;
     if (!this.local && mine) rating = await this.online.applyResult(this.opts.gid, g).catch(() => null);
+    if (g.tid) this.online.reportTournamentGame(g.tid, g.mid, this.opts.gid, g).catch(e => console.error(e));
     if (this.botDef) {
       this.engine.cancel();
       this.thinking = false;
@@ -376,11 +377,11 @@ export class GameView {
       </div>
       ${d != null ? `<div class="oc-rating"><span>${category(tc(g.tc))} rating</span><strong>${this.ratingChange.rating}</strong><em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</em></div>` : ''}
       ${helped}
-      ${this.botDef ? `<div class="oc-actions"><button class="btn btn-primary" data-act="rematch">Rematch</button><button class="btn" data-act="newgame">Pick another bot</button><button class="btn btn-ghost" data-act="review">Review game</button></div><button class="oc-x" data-act="review" aria-label="Close">×</button>` : `
+      ${g.tid ? `<div class="oc-actions"><a class="btn btn-primary" href="#/t/${g.tid}">Back to tournament</a>${this.reviewBtn()}</div><button class="oc-x" data-act="review" aria-label="Close">×</button>` : this.botDef ? `<div class="oc-actions"><button class="btn btn-primary" data-act="rematch">Rematch</button><button class="btn" data-act="newgame">Pick another bot</button>${this.reviewBtn()}</div><button class="oc-x" data-act="review" aria-label="Close">×</button>` : `
       <div class="oc-actions">
         ${this.myColor && g.reason !== 'abort' ? '<button class="btn btn-primary" data-act="rematch">Rematch</button>' : ''}
         <button class="btn ${this.myColor && g.reason !== 'abort' ? '' : 'btn-primary'}" data-act="newgame">New ${label(tc(g.tc))}</button>
-        <button class="btn btn-ghost" data-act="review">Review game</button>
+        ${this.reviewBtn()}
       </div>
       <button class="oc-x" data-act="review" aria-label="Close">×</button>`}`;
     el.hidden = false;
@@ -476,7 +477,7 @@ export class GameView {
     const g = this.g;
     const t = tc(g.tc);
     const tcText = this.untimed ? 'No clock' : label(t);
-    this.$('.side-tc').innerHTML = `${this.untimed ? icon('daily') : icon(category(t))}<span>${tcText}</span><em>${this.botDef ? `vs ${esc(this.botDef.name)} · Bot` : this.local ? 'Pass and play' : `${category(t)[0].toUpperCase()}${category(t).slice(1)} · Rated`}</em>`;
+    this.$('.side-tc').innerHTML = `${this.untimed ? icon('daily') : icon(category(t))}<span>${tcText}</span><em>${this.botDef ? `vs ${esc(this.botDef.name)} · Bot` : this.local ? 'Pass and play' : this.g?.tid ? `<a href="#/t/${this.g.tid}">🏆 ${esc(this.g.tName || 'Tournament')}</a>${this.g.unrated ? ' · Casual' : ''}` : `${category(t)[0].toUpperCase()}${category(t).slice(1)} · Rated`}</em>`;
     const body = this.$('.side-status');
     const act = this.$('.actions');
     const mine = this.myColor;
@@ -522,7 +523,7 @@ export class GameView {
     body.innerHTML = status;
 
     if (g.status === 'over' && this.botDef) {
-      act.innerHTML = '<button class="btn btn-primary" data-act="rematch">Rematch</button><button class="btn" data-act="newgame">Another bot</button>';
+      act.innerHTML = `${this.reviewBtn(true)}<button class="btn btn-primary" data-act="rematch">Rematch</button><button class="btn" data-act="newgame">Another bot</button>`;
       return;
     }
     if (this.botDef) {
@@ -533,11 +534,13 @@ export class GameView {
     if (g.status === 'over') {
       const r = g.rematch?.offers || {};
       const oppWants = mine && Object.keys(r).some(u => u !== this.me);
-      act.innerHTML = this.local
-        ? `<button class="btn btn-primary" data-act="newgame">Play again</button><a class="btn" href="#/">Home</a>`
+      act.innerHTML = g.tid
+        ? `${this.reviewBtn(true)}<a class="btn btn-primary" href="#/t/${g.tid}">Back to tournament</a>`
+        : this.local
+        ? `${this.reviewBtn(true)}<button class="btn btn-primary" data-act="newgame">Play again</button><a class="btn" href="#/">Home</a>`
         : mine && g.reason !== 'abort'
-          ? `<button class="btn ${oppWants ? 'btn-primary pulse' : 'btn-primary'}" data-act="rematch" ${r[this.me] ? 'disabled' : ''}>${r[this.me] ? 'Rematch sent…' : oppWants ? 'Accept rematch' : 'Rematch'}</button><button class="btn" data-act="newgame">New ${label(t)}</button>`
-          : `<button class="btn btn-primary" data-act="newgame">New ${label(t)}</button>`;
+          ? `${this.reviewBtn(true)}<button class="btn ${oppWants ? 'btn-primary pulse' : 'btn-primary'}" data-act="rematch" ${r[this.me] ? 'disabled' : ''}>${r[this.me] ? 'Rematch sent…' : oppWants ? 'Accept rematch' : 'Rematch'}</button><button class="btn" data-act="newgame">New ${label(t)}</button>`
+          : `${this.reviewBtn(true)}<button class="btn btn-primary" data-act="newgame">New ${label(t)}</button>`;
       return;
     }
     if (this.local) {
@@ -636,9 +639,24 @@ export class GameView {
         break;
       }
       case 'review': this.hideOverCard(); break;
+      case 'gamereview':
+        if (this.local) {
+          sessionStorage.setItem('review', JSON.stringify({
+            moves: this.uci, wName: g.wName, bName: g.bName, wSrc: this.avSrc('w'), bSrc: this.avSrc('b'),
+            result: g.result, reason: g.reason, myColor: this.myColor,
+          }));
+          this.opts.nav('#/review/local');
+        } else this.opts.nav(`#/review/g/${this.opts.gid}`);
+        break;
       case 'tab-moves': this.showTab('moves'); break;
       case 'tab-chat': this.showTab('chat'); break;
     }
+  }
+
+  // Game Review with the coach, once there's something to review.
+  reviewBtn(full = false) {
+    if (!this.g || this.g.status !== 'over' || this.ply < 2) return '';
+    return `<button class="btn btn-review ${full ? 'full' : ''}" data-act="gamereview"><span class="rv-owl">🦉</span>Game Review</button>`;
   }
 
   hideOverCard() {

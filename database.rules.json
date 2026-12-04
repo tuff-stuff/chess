@@ -2,11 +2,23 @@
   "rules": {
     "users": {
       ".read": "auth != null",
-      ".indexOn": ["ratings/bullet", "ratings/blitz", "ratings/rapid", "ratings/daily", "stats/wins"],
+      ".indexOn": [
+        "ratings/bullet",
+        "ratings/blitz",
+        "ratings/rapid",
+        "ratings/daily",
+        "stats/wins"
+      ],
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
-        "name": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{3,16}$/) && (!data.exists() || data.val() === newData.val())" },
-        "custom": { "bio": { ".validate": "newData.isString() && newData.val().length <= 80" } }
+        "name": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{3,16}$/) && (!data.exists() || data.val() === newData.val())"
+        },
+        "custom": {
+          "bio": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          }
+        }
       }
     },
     "photos": {
@@ -17,45 +29,86 @@
       }
     },
     "h2h": {
-      "$uid": { ".read": "auth != null", ".write": "auth != null && auth.uid === $uid" }
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
     },
     "userGames": {
       "$uid": {
         ".read": "auth != null",
-        ".indexOn": ["endedAt"],
-        "$gid": { ".write": "auth != null" }
+        ".indexOn": [
+          "endedAt"
+        ],
+        "$gid": {
+          ".write": "auth != null"
+        }
       }
     },
     "status": {
       ".read": "auth != null",
-      "$uid": { ".write": "auth != null && auth.uid === $uid" }
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
     },
     "queue": {
-      "$tc": { ".read": "auth != null", ".write": "auth != null" }
+      "$tc": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
     },
     "pairings": {
-      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null" }
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null"
+      }
     },
     "challenges": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        "$from": { ".write": "auth != null && (auth.uid === $from || auth.uid === $uid)" }
+        "$from": {
+          ".write": "auth != null && (auth.uid === $from || auth.uid === $uid)"
+        }
       }
     },
     "chat": {
       "$room": {
         ".read": "auth != null",
         "$msg": {
-          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid)",
+          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid || ($room.beginsWith('t_') && (root.child('tournaments').child($room.substring(2)).child('players').child(auth.uid).exists() || root.child('tournaments').child($room.substring(2)).child('host').val() === auth.uid)))",
           ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now"
         }
       }
     },
     "games": {
       ".read": "auth != null",
-      ".indexOn": ["endedAt"],
+      ".indexOn": [
+        "endedAt"
+      ],
       "$gid": {
         ".write": "auth != null && (!data.exists() || data.child('white').val() === auth.uid || data.child('black').val() === auth.uid || data.child('status').val() === 'open')"
+      }
+    },
+    "tournaments": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "createdAt"
+      ],
+      "$tid": {
+        ".write": "auth != null && (newData.exists() || data.child('host').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['name', 'host', 'format', 'tc'])",
+        "host": {
+          ".validate": "!data.exists() || data.val() === newData.val()"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 40"
+        }
+      }
+    },
+    "tnotify": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null"
       }
     }
   }

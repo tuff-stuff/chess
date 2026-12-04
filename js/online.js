@@ -4,6 +4,7 @@ import {
   serverTimestamp, query, orderByChild, limitToLast, serverNow,
 } from './fb.js';
 import { START_RATING, CATEGORIES, tc, category, baseMs, plyCount, clocks, newRating } from './logic.js';
+import * as T from './tourney.js';
 
 export const me = { uid: null, name: null, profile: null };
 
@@ -294,16 +295,18 @@ export async function applyResult(gid, g) {
   }
   const score = g.result === '1/2-1/2' ? 0.5 : (g.result === '1-0') === (color === 'w') ? 1 : 0;
   const mine = g[`${color}Rating`], theirs = g[color === 'w' ? 'bRating' : 'wRating'];
-  const delta = newRating(mine, theirs, score, g[`${color}Games`] || 0) - mine;
+  const delta = g.unrated ? 0 : newRating(mine, theirs, score, g[`${color}Games`] || 0) - mine;
   let rating = null;
   const res = await runTransaction(ref(db, `users/${me.uid}`), u => {
     if (!u) return u;
     u.applied ||= {};
     if (u.applied[gid]) return;
     u.applied[gid] = true;
-    u.ratings[g.cat] = Math.max(100, (u.ratings[g.cat] ?? START_RATING) + delta);
+    if (!g.unrated) {
+      u.ratings[g.cat] = Math.max(100, (u.ratings[g.cat] ?? START_RATING) + delta);
+      u.games[g.cat] = (u.games[g.cat] || 0) + 1;
+    }
     rating = u.ratings[g.cat];
-    u.games[g.cat] = (u.games[g.cat] || 0) + 1;
     const s = u.stats;
     s.played++;
     if (score === 1) { s.wins++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); }
@@ -369,6 +372,157 @@ function timeoutOutcome(g, flagged) {
   return { result: winner === 'w' ? '1-0' : '0-1', reason: 'timeout' };
 }
 export { timeoutOutcome };
+
+// ---- Tournaments ----
+// The whole tournament lives at tournaments/{tid}; every change is a transaction run through ./tourney.js,
+// so whichever player's browser notices a finished game can advance the bracket.
+
+const entry = t => ({ name: me.name, rating: me.profile?.ratings?.[category(tc(t.tc))] ?? START_RATING, at: serverNow() });
+
+export async function createTournament(opts) {
+  const tRef = push(ref(db, 'tournaments'));
+  const t = { ...opts, host: me.uid, hostName: me.name, createdAt: serverTimestamp(), status: 'open', code: Math.random().toString(36).slice(2, 8) };
+  if (opts.hostPlays) t.players = { [me.uid]: entry(opts) };
+  delete t.hostPlays;
+  await set(tRef, t);
+  if (opts.hostPlays) await set(ref(db, `users/${me.uid}/tourneys/${tRef.key}`), true);
+  return tRef.key;
+}
+
+const statusOf = t => Object.fromEntries(Object.entries(t.matches || {}).map(([k, m]) => [k, m.status]));
+
+// Runs fn on the tournament; afterwards tells players whose match just became ready.
+async function tourneyTx(tid, fn) {
+  let before = {};
+  const res = await runTransaction(ref(db, `tournaments/${tid}`), t => {
+    if (!t) return t;
+    before = statusOf(t);
+    return fn(t) ? t : undefined;
+  });
+  if (res.committed && res.snapshot.exists()) {
+    const t = res.snapshot.val();
+    const updates = {};
+    for (const [mid, m] of Object.entries(t.matches || {})) {
+      if (m.status === 'ready' && before[mid] !== 'ready' && m.a && m.b) {
+        for (const u of [m.a, m.b]) updates[`tnotify/${u}/${tid}`] = { mid, name: t.name, at: serverNow() };
+      }
+    }
+    if (Object.keys(updates).length) update(ref(db), updates).catch(() => {});
+  }
+  return res;
+}
+
+export async function joinTournament(tid, code) {
+  let why = null;
+  const res = await tourneyTx(tid, t => {
+    why = null;
+    if (t.status !== 'open') { why = 'This tournament has already started.'; return false; }
+    if (t.players?.[me.uid]) return false;
+    if (t.private && t.code !== code && t.host !== me.uid) { why = 'This tournament is invite-only. Ask the host for the link.'; return false; }
+    if (Object.keys(t.players || {}).length >= t.max) { why = 'This tournament is full.'; return false; }
+    const r = entry(t).rating;
+    if ((t.minRating && r < t.minRating) || (t.maxRating && r > t.maxRating)) { why = `Your rating (${r}) is outside this tournament’s range.`; return false; }
+    t.players = { ...(t.players || {}), [me.uid]: entry(t) };
+    return true;
+  });
+  if (res.committed) await set(ref(db, `users/${me.uid}/tourneys/${tid}`), true);
+  return why;
+}
+
+export async function leaveTournament(tid, uid = me.uid) {
+  await tourneyTx(tid, t => {
+    if (t.status !== 'open' || !t.players?.[uid] || (uid !== me.uid && t.host !== me.uid)) return false;
+    delete t.players[uid];
+    return true;
+  });
+  if (uid === me.uid) await remove(ref(db, `users/${me.uid}/tourneys/${tid}`));
+}
+
+export const startTournament = tid => tourneyTx(tid, t => {
+  const n = Object.keys(t.players || {}).length;
+  if (t.status !== 'open' || n < 2) return false;
+  if (t.host !== me.uid && !(t.startAt && serverNow() >= t.startAt)) return false;
+  T.start(t, serverNow());
+  return true;
+});
+
+export const cancelTournament = tid => tourneyTx(tid, t => {
+  if (t.host !== me.uid || t.status === 'done') return false;
+  t.status = 'cancelled';
+  return true;
+});
+
+export const updateTournament = (tid, changes) => tourneyTx(tid, t => {
+  if (t.host !== me.uid || t.status !== 'open') return false;
+  Object.assign(t, changes);
+  return true;
+});
+
+export const setReady = (tid, mid, on = true) => set(ref(db, `tournaments/${tid}/matches/${mid}/ready/${me.uid}`), on || null);
+
+// Once both players are ready, the first browser to get here creates the game.
+export async function launchMatchGame(tid, mid) {
+  const key = push(ref(db, 'games')).key;
+  const res = await runTransaction(ref(db, `tournaments/${tid}/matches/${mid}`), m => {
+    if (!m) return m;
+    if (m.gid || m.status !== 'ready' || !m.a || !m.b || !m.ready?.[m.a] || !m.ready?.[m.b]) return;
+    m.gid = key;
+    m.status = 'live';
+    return m;
+  });
+  if (!res.committed) return null;
+  const m = res.snapshot.val();
+  const t = await getOnce(`tournaments/${tid}`);
+  const ws = T.whiteSide(m);
+  const white = m[ws], black = m[ws === 'a' ? 'b' : 'a'];
+  const cat = category(tc(t.tc));
+  const [wp, bp] = await Promise.all([getOnce(`users/${white}`), getOnce(`users/${black}`)]);
+  const now = serverNow();
+  const g = {
+    ...newGameBase(t.tc), status: 'active', creatorColor: 'w', startedAt: now, lastMoveAt: now,
+    ...seat('w', white, wp?.name || t.players[white]?.name, wp, cat),
+    ...seat('b', black, bp?.name || t.players[black]?.name, bp, cat),
+    tid, mid, tName: t.name, unrated: !t.rated,
+  };
+  await set(ref(db, `games/${key}`), g);
+  await linkPlayers(key, g);
+  return key;
+}
+
+// Counts a finished tournament game (safe to call more than once, from anyone).
+export async function reportTournamentGame(tid, mid, gid, g) {
+  if (!tid || !mid || g.status !== 'over') return;
+  await tourneyTx(tid, t => T.recordGame(t, mid, gid, g, serverNow()));
+}
+
+export const awardMatch = (tid, mid, side, reason) => tourneyTx(tid, t => {
+  const m = t.matches?.[mid];
+  if (!m) return false;
+  if (reason === 'noshow') {
+    // Only the player who showed up can claim, once the no-show time has passed.
+    const mine = m.a === me.uid ? 'a' : m.b === me.uid ? 'b' : null;
+    const other = mine === 'a' ? m.b : m.a;
+    if (!mine || mine !== side || !t.noShow || m.status !== 'ready' || !m.ready?.[me.uid] || m.ready?.[other]) return false;
+    if (serverNow() - (m.readyAt || 0) < t.noShow * 60000) return false;
+  } else if (t.host !== me.uid) return false;
+  return T.award(t, mid, side, reason, serverNow());
+});
+
+export const resetMatch = (tid, mid) => tourneyTx(tid, t => {
+  const m = t.matches?.[mid];
+  if (t.host !== me.uid || !m || m.status !== 'live') return false;
+  m.status = 'ready'; m.gid = null; m.ready = null; m.readyAt = serverNow();
+  return true;
+});
+
+export async function awardTrophy(tid, t, place) {
+  const path = `users/${me.uid}/trophies/${tid}`;
+  if (await getOnce(path)) return false;
+  await set(ref(db, path), { name: t.name, icon: t.icon || '🏆', place, format: t.format, at: t.finishedAt || serverNow() });
+  return true;
+}
+
+export const clearNotify = tid => remove(ref(db, `tnotify/${me.uid}/${tid}`));
 
 export { auth };
 export { serverNow };

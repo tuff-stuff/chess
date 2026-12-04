@@ -1,7 +1,8 @@
 // Chess engine for the bots. Runs as a Web Worker so the page never freezes while a bot thinks.
 // 0x88 board, alpha-beta with iterative deepening, transposition table, quiescence and null-move pruning.
-// Message in:  { id, fen, moves: [uci...], depth, timeMs, noise, blunder, book }
-// Message out: { id, move: uci }
+// Message in:  { id, fen, moves: [uci...], depth, timeMs, noise, blunder, book }  -> { id, move: uci }
+//              { id, analyze: true, fen, moves, depth, timeMs }                 -> { id, move, score, mate }
+// Scores are centipawns from the side to move's point of view; mate is moves to mate (negative: getting mated).
 'use strict';
 
 const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6;
@@ -434,6 +435,36 @@ function think({ fen, moves = [], depth = 64, timeMs = 1000, noise = 0, blunder 
   return pos.uci(bestMove);
 }
 
+// Full-strength search that also reports how good the position is, for the game review.
+function analyze({ fen, moves = [], depth = 64, timeMs = 300 }) {
+  pos = new Pos(fen);
+  for (const u of moves) { const m = pos.parse(u); if (m === undefined) break; pos.make(m); }
+  pos.stack.length = 0;
+  const legal = pos.legalMoves();
+  if (!legal.length) return pos.inCheck() ? { move: null, score: -MATE, mate: 0 } : { move: null, score: 0, mate: null };
+  nodes = 0; stopped = false; deadline = Date.now() + timeMs;
+  killers = new Int32Array(256); history = new Int32Array(13 * 128);
+  let bestMove = legal[0], bestScore = 0, rootMoves = legal;
+  for (let d = 1; d <= depth; d++) {
+    let alpha = -INF, iterBest = 0, iterScore = -INF;
+    for (const m of rootMoves) {
+      pos.make(m);
+      const s = -search(d - 1, -INF, -alpha, 1, true);
+      pos.unmake();
+      if (stopped) break;
+      if (s > iterScore) { iterScore = s; iterBest = m; }
+      if (s > alpha) alpha = s;
+    }
+    if (iterBest && (!stopped || d === 1)) { bestMove = iterBest; bestScore = iterScore; }
+    if (stopped) break;
+    rootMoves = [bestMove, ...rootMoves.filter(m => m !== bestMove)];
+    if (Math.abs(iterScore) > MATE - 1000) break;
+    if (Date.now() > deadline - timeMs * 0.4) break;
+  }
+  const mate = Math.abs(bestScore) > MATE - 1000 ? Math.sign(bestScore) * Math.ceil((MATE - Math.abs(bestScore)) / 2) : null;
+  return { move: pos.uci(bestMove), score: bestScore, mate };
+}
+
 // A few mainstream openings so stronger bots don't play the same first moves every game.
 const BOOK = [
   'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1',
@@ -463,6 +494,12 @@ function bookMove(moves) {
 
 self.onmessage = e => {
   const { id } = e.data;
+  if (e.data.analyze) {
+    let r = { move: null, score: 0, mate: null };
+    try { r = analyze(e.data); } catch (err) { console.error(err); }
+    self.postMessage({ id, ...r });
+    return;
+  }
   let move = null;
   try { move = think(e.data); } catch (err) { console.error(err); }
   self.postMessage({ id, move });

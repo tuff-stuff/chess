@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const code = readFileSync(new URL('../js/engine.js', import.meta.url), 'utf8');
 const ctx = vm.createContext({ self: {}, console, Date, Math });
-const { Pos, think } = vm.runInContext(`${code}\n;({ Pos, think })`, ctx);
+const { Pos, think, analyze } = vm.runInContext(`${code}\n;({ Pos, think, analyze })`, ctx);
 
 function perft(pos, d) {
   if (d === 0) return 1;
@@ -48,4 +48,14 @@ test('takes a free queen', () => {
 test('book moves stay legal and plays on from the start position', () => {
   const m = think({ fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', moves: ['e2e4'], timeMs: 200, book: true });
   assert.match(m, /^[a-h][1-8][a-h][1-8]$/);
+});
+
+test('analysis reports mate and material', () => {
+  const m = analyze({ fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', timeMs: 300 });
+  assert.equal(m.move, 'a1a8');
+  assert.equal(m.mate, 1);
+  const q = analyze({ fen: 'rnb1kbnr/pppp1ppp/8/4p1q1/3P4/2N5/PPP1PPPP/R1BQKBNR w KQkq - 0 1', timeMs: 300 });
+  assert.ok(q.score > 600, `free queen should score high, got ${q.score}`);
+  const mated = analyze({ fen: 'R5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1' });
+  assert.equal(mated.mate, 0);
 });

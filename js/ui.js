@@ -114,6 +114,7 @@ export const FRAMES = [
   { id: 'flame', name: 'Flame', test: u => (u.stats?.bestStreak || 0) >= 5, hint: 'Win 5 in a row' },
   { id: 'leaf', name: 'Leaf', test: u => !!u.bots?.fern?.w, hint: 'Beat Fern' },
   { id: 'oak', name: 'Oak', test: u => !!u.bots?.oak?.w, hint: 'Beat Oak' },
+  { id: 'champion', name: 'Champion', test: u => Object.values(u.trophies || {}).some(x => x.place === 1), hint: 'Win a tournament' },
   { id: 'redwood', name: 'Redwood', test: u => !!u.bots?.redwood?.w, hint: 'Beat Redwood' },
 ];
 

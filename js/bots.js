@@ -60,19 +60,24 @@ export class Engine {
   }
   start() {
     this.worker = new Worker('js/engine.js');
-    this.worker.onmessage = e => { const r = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); r?.(e.data.move); };
+    this.worker.onmessage = e => {
+      const w = this.waiting.get(e.data.id);
+      this.waiting.delete(e.data.id);
+      w?.resolve(w.full ? e.data : e.data.move);
+    };
   }
   ask(job) {
     const id = ++this.seq;
-    return new Promise(resolve => { this.waiting.set(id, resolve); this.worker.postMessage({ id, ...job }); });
+    // Analysis jobs resolve with { move, score, mate }; move requests with just the move.
+    return new Promise(resolve => { this.waiting.set(id, { resolve, full: !!job.analyze }); this.worker.postMessage({ id, ...job }); });
   }
   // Stops any search in progress (a fresh worker is quicker than waiting for it to finish).
   cancel() {
     if (!this.waiting.size) return;
-    for (const r of this.waiting.values()) r(null);
+    for (const w of this.waiting.values()) w.resolve(null);
     this.waiting.clear();
     this.worker.terminate();
     this.start();
   }
-  destroy() { for (const r of this.waiting.values()) r(null); this.waiting.clear(); this.worker.terminate(); }
+  destroy() { for (const w of this.waiting.values()) w.resolve(null); this.waiting.clear(); this.worker.terminate(); }
 }

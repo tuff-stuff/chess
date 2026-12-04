@@ -16,6 +16,8 @@ Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts
 - Watch anyone's live game, pass-and-play on one device, light and dark mode, board sounds made with ElevenLabs (`sounds/`)
 - Seven bots from 250 to about 2000 (Pebble, Sprout, Clover, Fern, Willow, Oak, Redwood), with hints, takebacks and an optional clock. They run in the browser, so they work signed out and offline. Wins against each bot show on your profile.
 - Customize page: avatar as a letter, emoji, chess piece or uploaded photo (cropped and shrunk in the browser), avatar colour, unlockable frames (earned by games played, wins, streaks and beating bots), profile banner and bio, 9 board themes, 6 accent colours, and gameplay settings (legal-move dots, coordinates, premoves, auto-queen, animation speed). Settings sync to your account.
+- Game Review with Coach Juniper: after any game, the engine checks every move and labels it (brilliant, great, best, excellent, good, book, inaccuracy, mistake, miss, blunder), gives both players an accuracy score and a game rating, draws an evaluation graph, names the opening, explains each mistake, shows the best move, and lets you retry the position
+- Tournaments that anyone can run: knockout (with byes, best of 1, 3 or 5, sudden death and an optional third-place match), round robin (single or double) or Swiss (3 to 9 rounds). The host picks the name, icon, banner, prize, time control, rated or casual, seeding, no-show forfeit time, rating range, open or invite-link only, and a manual or scheduled start. Knockouts get a live visual bracket (hover a player to trace their path, zoom, live game badges), round robins a crosstable, Swiss events their rounds and standings with tiebreaks. Players press Ready, the game starts on its own, results move the bracket forward, and the podium gets trophies (1st place unlocks the Champion avatar frame)
 
 ## Firebase setup (one time)
 
@@ -44,6 +46,9 @@ Any static file server works, e.g. `npx serve .`, then open the printed address.
 - `js/engine.js`: the bots' chess engine, run as a Web Worker (tested in `test/`)
 - `js/bots.js`: bot characters and strength settings
 - `js/customize.js`, `js/prefs.js`: the Customize page and saved settings
+- `js/review.js`, `js/reviewpage.js`: move classification and the Game Review page (tested in `test/`)
+- `js/tourney.js`: tournament pairings, brackets and standings (tested in `test/`)
+- `js/tournaments.js`: the tournament list, create form and tournament page
 - `database.rules.json`: Realtime Database security rules
 
 ## Known limits (prototype)

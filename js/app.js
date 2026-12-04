@@ -5,6 +5,8 @@ import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, ba
 import { BOTS, BOT_TCS, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
 import { customizeView } from './customize.js';
+import { reviewView } from './reviewpage.js';
+import { tournamentsView, createTournamentView, tournamentView } from './tournaments.js';
 import { GameView, canMateAfter } from './game.js';
 import { mountChat } from './chat.js';
 import { Board } from './board.js';
@@ -74,6 +76,7 @@ async function boot() {
         route();
       }
       listenChallenges();
+      listenTournaments();
     } else route();
   });
 }
@@ -89,9 +92,14 @@ function paintUser(p) {
 
 const routes = [
   [/^#\/local\/([^?]+)/, m => localGame(decodeURIComponent(m[1]))],
+  [/^#\/review\/g\/([\w-]+)/, m => needAuth(() => reviewOnline(m[1]))],
+  [/^#\/review\/local/, () => reviewLocal()],
   [/^#\/bots/, () => botsView()],
   [/^#\/bot\/(\w+)/, m => botGame(m[1])],
   [/^#\/customize/, () => needAuth(() => customizeView(view, { online, cleanups }))],
+  [/^#\/tournaments\/new/, () => needAuth(() => createTournamentView(view, { online, cleanups, nav }))],
+  [/^#\/tournaments/, () => needAuth(() => tournamentsView(view, { online, cleanups, nav }))],
+  [/^#\/t\/([\w-]+)/, m => needAuth(() => tournamentView(view, m[1], { online, cleanups, nav }))],
   [/^#\/game\/([\w-]+)/, m => needAuth(() => gameView(m[1]))],
   [/^#\/leaderboard/, () => needAuth(leaderboard)],
   [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profile(m[1] || online.me.uid))],
@@ -410,6 +418,29 @@ function listenChallenges() {
   stopSession = () => { unsub(); prev?.(); shown.forEach(c => c()); };
 }
 
+// A match in one of your tournaments is ready: offer to go there.
+function listenTournaments() {
+  const shown = new Map();
+  const unsub = online.watch(`tnotify/${online.me.uid}`, all => {
+    all = all || {};
+    for (const [tid, close] of shown) if (!all[tid]) { close(); shown.delete(tid); }
+    for (const [tid, n] of Object.entries(all)) {
+      if (shown.has(tid) || location.hash.startsWith(`#/t/${tid}`)) continue;
+      if (Date.now() - (n.at || 0) > 30 * 60000) { online.clearNotify(tid); continue; }
+      sound.play('notify');
+      shown.set(tid, toast(`<span class="toast-ic">🏆</span><div><b>Your tournament match is ready</b><small>${esc(n.name)}</small></div>`, {
+        html: true, timeout: 0, cls: 'challenge',
+        actions: [
+          { label: 'Later', onClick: () => online.clearNotify(tid) },
+          { label: 'Go', primary: true, onClick: () => { online.clearNotify(tid); nav(`#/t/${tid}`); } },
+        ],
+      }));
+    }
+  });
+  const prev = stopSession;
+  stopSession = () => { unsub(); prev?.(); shown.forEach(c => c()); };
+}
+
 // ---------- game screens ----------
 
 function gameView(gid) {
@@ -420,6 +451,26 @@ function gameView(gid) {
 function localGame(tcId) {
   const g = new GameView(view, { mode: 'local', tcId, nav });
   cleanups.push(() => g.destroy());
+}
+
+// ---------- game review ----------
+
+async function reviewOnline(gid) {
+  view.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
+  const g = await online.getOnce(`games/${gid}`);
+  if (!g || g.status !== 'over' || !g.moves) { toast('That game can’t be reviewed yet.'); nav(`#/game/${gid}`); return; }
+  const me = online.me.uid;
+  reviewView(view, {
+    moves: g.moves.split(' '), wName: g.wName, bName: g.bName, wSrc: g.white, bSrc: g.black,
+    result: g.result, reason: g.reason, myColor: g.white === me ? 'w' : g.black === me ? 'b' : null,
+  }, { cleanups });
+}
+
+function reviewLocal() {
+  let game = null;
+  try { game = JSON.parse(sessionStorage.getItem('review')); } catch { /* ignore */ }
+  if (!game?.moves?.length) { nav('#/'); return; }
+  reviewView(view, game, { cleanups });
 }
 
 // ---------- bots ----------
@@ -585,6 +636,10 @@ async function profile(uid) {
           return `<a class="trophy ${r?.w ? 'won' : ''}" href="#/bots" title="${r ? `${r.w || 0} wins, ${r.l || 0} losses, ${r.d || 0} draws` : 'Not played yet'}">${avatar(b.name, 44, b.look)}<b>${esc(b.name)}</b><small>${r?.w ? `Beaten${r.w > 1 ? ` ×${r.w}` : ''}` : r ? 'Not yet' : b.rating}</small></a>`;
         }).join('')}</div>
       </div>
+      ${u.trophies ? `<div class="card">
+        <h2>Tournament trophies <span class="count">${Object.keys(u.trophies).length}</span></h2>
+        <div class="tn-trophies">${Object.entries(u.trophies).sort((a, b) => a[1].place - b[1].place || b[1].at - a[1].at).map(([tid, x]) => `<a class="tn-trophy p${x.place}" href="#/t/${tid}"><span class="tt-icon">${esc(x.icon || '🏆')}</span><span class="tt-medal">${['', '1st', '2nd', '3rd'][x.place] || x.place}</span><b>${esc(x.name)}</b><small>${timeAgo(x.at)}</small></a>`).join('')}</div>
+      </div>` : ''}
       <div class="card">
         <h2>Recent games</h2>
         ${recent.length ? `<ul class="recent">${recent.map(([gid, e]) => `<li><a href="#/game/${gid}">

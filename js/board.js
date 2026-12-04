@@ -35,11 +35,12 @@ export class Board {
     el.classList.add('board');
     el.innerHTML = `<div class="coords"></div><div class="hl"></div><div class="pcs"></div>
       <svg class="arrows" viewBox="0 0 8 8"><defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.4" markerHeight="2.4" orient="auto"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs><g></g></svg>
-      <div class="promo" hidden></div>`;
+      <div class="promo" hidden></div><div class="badges"></div>`;
     this.hlEl = el.querySelector('.hl');
     this.pcsEl = el.querySelector('.pcs');
     this.arrowsEl = el.querySelector('.arrows g');
     this.promoEl = el.querySelector('.promo');
+    this.badgeEl = el.querySelector('.badges');
     el.addEventListener('pointerdown', e => this.down(e));
     el.addEventListener('pointermove', e => this.move(e));
     el.addEventListener('pointerup', e => this.up(e));
@@ -75,6 +76,15 @@ export class Board {
     this.renderCoords();
     this.renderHighlights();
     this.renderArrows();
+    this.renderBadge();
+  }
+
+  // A small marker in the corner of a square (move classifications in the game review).
+  setBadge(sq, html) { this.badge = sq ? { sq, html } : null; this.renderBadge(); }
+  renderBadge() {
+    if (!this.badge) { this.badgeEl.innerHTML = ''; return; }
+    const [x, y] = this.xy(this.badge.sq);
+    this.badgeEl.innerHTML = `<div class="sq-badge" style="left:${(x + 1) * 12.5}%;top:${y * 12.5}%">${this.badge.html}</div>`;
   }
 
   setPosition(fen, { lastMove = null, check = null, animate = true } = {}) {
