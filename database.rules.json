@@ -190,6 +190,15 @@
         ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || data.child('uid').val() === auth.uid)",
         ".validate": "$name.matches(/^[a-z0-9_]{3,16}$/) && newData.hasChildren(['uid', 'login']) && newData.child('uid').val() === auth.uid"
       }
+    },
+    "puzzleSolves": {
+      ".read": "auth != null",
+      "$day": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && !root.child('bans').child(auth.uid).exists()",
+          ".validate": "$day.matches(/^\\d{4}-\\d{2}-\\d{2}$/) && newData.hasChildren(['name', 'at', 'clean']) && newData.child('name').isString() && newData.child('clean').isBoolean()"
+        }
+      }
     }
   }
 }

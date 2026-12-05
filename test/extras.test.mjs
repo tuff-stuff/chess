@@ -1,0 +1,67 @@
+// Run: node --test test/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { achievements, earnedIds, BADGES } from '../js/achievements.js';
+import { dayKey, dayNumber, puzzleFor, isRight, afterSolve, liveStreak } from '../js/puzzle.js';
+
+const BOT_IDS = ['a', 'b', 'c'];
+
+test('a brand-new player has no badges', () => {
+  assert.deepEqual(earnedIds({}, BOT_IDS), []);
+  assert.equal(achievements(undefined, BOT_IDS).length, BADGES.length);
+});
+
+test('badges come from stats, ratings, bots, trophies and puzzles', () => {
+  const u = {
+    stats: { wins: 12, played: 30, bestStreak: 5 },
+    ratings: { bullet: 800, blitz: 1010, rapid: 900, daily: 800 },
+    games: { bullet: 1, blitz: 20, rapid: 9, daily: 0 },
+    bots: { a: { w: 1 }, b: { l: 2 } },
+    trophies: { t1: { place: 2 } },
+    puzzle: { solved: 3, best: 2 },
+  };
+  const got = earnedIds(u, BOT_IDS);
+  for (const id of ['first-win', 'wins-10', 'streak-5', 'rating-1000', 'bot-first', 'podium', 'puzzle-first']) assert.ok(got.includes(id), id);
+  for (const id of ['wins-50', 'all-rounder', 'bot-all', 'champion', 'rating-1200', 'puzzle-7']) assert.ok(!got.includes(id), id);
+  const allRounder = achievements(u, BOT_IDS).find(a => a.id === 'all-rounder');
+  assert.deepEqual([allRounder.have, allRounder.need], [3, 4]);
+  const wins = achievements(u, BOT_IDS).find(a => a.id === 'wins-10');
+  assert.deepEqual([wins.have, wins.need], [10, 10]);
+});
+
+test('day keys and numbers', () => {
+  assert.equal(dayKey(new Date(2026, 11, 5, 23, 59)), '2026-12-05');
+  assert.equal(dayNumber('2026-01-01'), 0);
+  assert.equal(dayNumber('2026-01-02') - dayNumber('2026-01-01'), 1);
+  assert.equal(dayNumber('2027-03-01') - dayNumber('2027-02-28'), 1);
+});
+
+test('everyone gets the same puzzle each day, and it changes daily', () => {
+  const list = ['p0', 'p1', 'p2'];
+  assert.equal(puzzleFor('2026-01-01', list), 'p0');
+  assert.equal(puzzleFor('2026-01-02', list), 'p1');
+  assert.equal(puzzleFor('2026-01-04', list), 'p0');
+  assert.equal(puzzleFor('2025-12-31', list), 'p2');
+  assert.equal(puzzleFor('2026-01-01', []), null);
+});
+
+test('a move is right if it matches the solution or gives mate', () => {
+  assert.ok(isRight('e2e4', 'e2e4', false));
+  assert.ok(!isRight('e2e3', 'e2e4', false));
+  assert.ok(isRight('h5f7', 'd1d8', true));
+  assert.ok(isRight('e7e8q', 'e7e8q', false));
+  assert.ok(!isRight('e7e8n', 'e7e8q', false));
+});
+
+test('puzzle streaks', () => {
+  let p = afterSolve(null, '2026-12-01', true);
+  assert.deepEqual([p.streak, p.best, p.solved, p.clean], [1, 1, 1, 1]);
+  p = afterSolve(p, '2026-12-01', true);
+  assert.equal(p.solved, 1, 'solving twice in a day counts once');
+  p = afterSolve(p, '2026-12-02', false);
+  assert.deepEqual([p.streak, p.best, p.solved, p.clean], [2, 2, 2, 1]);
+  assert.equal(liveStreak(p, '2026-12-03'), 2, 'still alive the next day');
+  assert.equal(liveStreak(p, '2026-12-04'), 0, 'a missed day ends it');
+  p = afterSolve(p, '2026-12-05', true);
+  assert.deepEqual([p.streak, p.best], [1, 2]);
+});

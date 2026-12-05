@@ -5,6 +5,7 @@ import {
 } from './fb.js';
 import { START_RATING, CATEGORIES, tc, category, baseMs, plyCount, clocks, newRating } from './logic.js';
 import * as T from './tourney.js';
+import { afterSolve } from './puzzle.js';
 
 export const me = { uid: null, name: null, profile: null, admin: false };
 
@@ -119,6 +120,13 @@ export async function recordBot(botId, r) {
     return b;
   });
   return first;
+}
+
+// ---- Daily puzzle ----
+// Counts today's puzzle toward your streak and adds you to the "Solved today" list.
+export async function savePuzzle(key, clean) {
+  await runTransaction(ref(db, `users/${me.uid}/puzzle`), p => afterSolve(p, key, clean));
+  await set(ref(db, `puzzleSolves/${key}/${me.uid}`), { name: me.name, at: serverTimestamp(), clean: !!clean });
 }
 
 // ---- Creating and joining games ----
@@ -298,9 +306,19 @@ export async function rematch(gid, g) {
     if (!r.next && r.offers[g.white] && r.offers[g.black]) { r.next = nextKey; creating = true; }
     return r;
   });
-  if (!creating) return;
-  const myColor = g.white === me.uid ? 'b' : 'w';
   const oppUid = g.white === me.uid ? g.black : g.white;
+  if (!creating) {
+    // First to ask: also pop the offer up for the opponent wherever they are on the site.
+    const r = await getOnce(`games/${gid}/rematch`);
+    if (!r?.next) {
+      await set(ref(db, `challenges/${oppUid}/${me.uid}`), {
+        rematchOf: gid, name: me.name, tc: g.tc, rating: me.profile?.ratings?.[g.cat] ?? START_RATING, at: serverTimestamp(),
+      }).catch(() => {});
+    }
+    return r?.next || null;
+  }
+  clearChallenge(oppUid).catch(() => {});
+  const myColor = g.white === me.uid ? 'b' : 'w';
   const oppProfile = await getOnce(`users/${oppUid}`);
   const cat = g.cat;
   const now = serverNow();
@@ -311,6 +329,9 @@ export async function rematch(gid, g) {
   };
   await set(ref(db, `games/${nextKey}`), ng);
   await linkPlayers(nextKey, ng);
+  // Tell the player who asked first, so they're taken to the new game even if they left the old one.
+  await set(ref(db, `challenges/${oppUid}/${me.uid}`), { started: nextKey, name: me.name, at: serverTimestamp() }).catch(() => {});
+  return nextKey;
 }
 
 // ---- Results: each player records their own result (security rules only let you write your own profile) ----

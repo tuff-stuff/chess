@@ -1,5 +1,5 @@
 // App shell: routing, sign-in, home/lobby, leaderboard, profiles.
-import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS } from './logic.js';
+import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS, plyCount } from './logic.js';
 import { sound } from './sound.js';
 import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg, bannerStyle } from './ui.js';
 import { BOTS, BOT_TCS, bot as botById } from './bots.js';
@@ -15,6 +15,8 @@ import { GameView, canMateAfter } from './game.js';
 import { mountChat } from './chat.js';
 import { Board } from './board.js';
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+import { achievements, earnedIds } from './achievements.js';
+import { puzzleView, puzzleCard } from './puzzlepage.js';
 
 const view = document.getElementById('view');
 let online = null;      // ./online.js, loaded with Firebase
@@ -72,6 +74,7 @@ async function boot() {
         stopSession = await online.startSession(u, p => {
           if (p) primeLook(online.me.uid, p.look);
           paintUser(p);
+          checkNewBadges(p);
           if (first && p) syncPrefs(p.prefs, online.savePrefs);
           if (first) { first = false; route(); }
         });
@@ -83,6 +86,7 @@ async function boot() {
       listenChallenges();
       listenTournaments();
       listenFriendRequests();
+      listenMyTurns();
       document.body.classList.toggle('is-admin', !!online.me.admin);
       watchBan();
     } else route();
@@ -104,6 +108,7 @@ const routes = [
   [/^#\/local\/([^?]+)/, m => localGame(decodeURIComponent(m[1]))],
   [/^#\/review\/g\/([\w-]+)/, m => needAuth(() => reviewOnline(m[1]))],
   [/^#\/review\/local/, () => reviewLocal()],
+  [/^#\/puzzle/, () => puzzleView(view, { online: user ? online : null, cleanups })],
   [/^#\/bots/, () => botsView()],
   [/^#\/bot\/(\w+)/, m => botGame(m[1])],
   [/^#\/customize/, () => needAuth(() => customizeView(view, { online, cleanups }))],
@@ -277,6 +282,7 @@ function home() {
           <button class="btn" data-act="cancel-seek">Cancel</button>
         </div>
       </div>
+      <div class="card pz-card"></div>
       <div class="card list-card" id="my-games-card" hidden><h2>Your games</h2><ul class="games-list" id="my-games"></ul></div>
       <div class="card list-card"><h2>Latest results</h2><ul class="feed" id="feed"><li class="hint">Loading…</li></ul><a class="see-all" href="#/leaderboard">Leaderboard</a></div>
     </div>
@@ -388,13 +394,25 @@ function home() {
   };
 
   // My active games (mostly daily games waiting for a move)
+  let repaintGames = () => {};
   cleanups.push(online.watch(`userGames/${online.me.uid}`, list => {
     const active = Object.entries(list || {}).filter(([, e]) => e.active).sort((a, b) => b[1].at - a[1].at);
     const card2 = view.querySelector('#my-games-card');
     card2.hidden = !active.length;
-    view.querySelector('#my-games').innerHTML = active.map(([gid, e]) => `<li><a href="#/game/${gid}">${avatar(e.oppName, 28, e.opp)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${e.color === 'w' ? 'White' : 'Black'}</small></span><em>Open</em></a></li>`).join('');
+    const paintGames = () => {
+      const turnOf = gid => (myTurns.get(gid) ? '<em class="turn-mine">Your move</em>' : myTurns.has(gid) ? '<em class="turn-theirs">Their move</em>' : '<em>Open</em>');
+      view.querySelector('#my-games').innerHTML = active
+        .sort((a, b) => (myTurns.get(b[0]) ? 1 : 0) - (myTurns.get(a[0]) ? 1 : 0))
+        .map(([gid, e]) => `<li><a href="#/game/${gid}">${avatar(e.oppName, 28, e.opp)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${e.color === 'w' ? 'White' : 'Black'}</small></span>${turnOf(gid)}</a></li>`).join('');
+    };
+    paintGames();
+    repaintGames = paintGames;
   }));
+  const onTurns = () => repaintGames();
+  window.addEventListener('myturns', onTurns);
+  cleanups.push(() => window.removeEventListener('myturns', onTurns));
 
+  puzzleCard(view.querySelector('.pz-card'), { online });
   feed(view.querySelector('#feed'), 8);
   const lobby = mountChat(view.querySelector('#lobby-chat'), { room: 'lobby', online, canSend: true });
   cleanups.push(() => lobby.destroy());
@@ -486,6 +504,24 @@ function challengeDialog(tcId, target = null) {
   dlg.showModal();
 }
 
+// A rematch offer from someone you just played. On that game's page the Rematch button already pulses.
+function rematchToast(from, c) {
+  if (location.hash.startsWith(`#/game/${c.rematchOf}`)) return () => {};
+  sound.play('notify');
+  return toast(`${avatar(c.name, 36, from)}<div><b>${esc(c.name)}</b> wants a rematch<small>${label(tc(c.tc))} · ${category(tc(c.tc))}</small></div>`, {
+    html: true, timeout: 0, cls: 'challenge',
+    actions: [
+      { label: 'No thanks', onClick: () => online.clearChallenge(from) },
+      { label: 'Play again', primary: true, onClick: async () => {
+        const g = await online.getOnce(`games/${c.rematchOf}`).catch(() => null);
+        const next = g && (await online.rematch(c.rematchOf, g).catch(() => null));
+        online.clearChallenge(from);
+        if (next) nav(`#/game/${next}`); else toast('That rematch is no longer available.');
+      } },
+    ],
+  });
+}
+
 function listenChallenges() {
   const shown = new Map();
   const unsub = online.watch(`challenges/${online.me.uid}`, all => {
@@ -494,6 +530,8 @@ function listenChallenges() {
     for (const [from, c] of Object.entries(all)) {
       if (shown.has(from)) continue;
       if (Date.now() - (c.at || 0) > 10 * 60000) { online.clearChallenge(from); continue; }
+      if (c.started) { online.clearChallenge(from); if (!location.hash.startsWith(`#/game/${c.started}`)) { toast(`${c.name} accepted your rematch!`); nav(`#/game/${c.started}`); } continue; }
+      if (c.rematchOf) { shown.set(from, rematchToast(from, c)); continue; }
       sound.play('notify');
       shown.set(from, toast(`${avatar(c.name, 36, from)}<div><b>${esc(c.name)}</b> (${c.rating}) challenges you<small>${label(tc(c.tc))} · ${category(tc(c.tc))}</small></div>`, {
         html: true, timeout: 0, cls: 'challenge',
@@ -551,6 +589,48 @@ function bannedView() {
 }
 
 // Someone sent you a friend request.
+// ---------- whose move ----------
+// Watches your active games and keeps track of the ones waiting for your move: a count on the
+// Play link and the tab title, and a pop-up when an opponent moves in a daily game.
+const myTurns = new Map(); // gid -> true when it's your move
+function listenMyTurns() {
+  const subs = new Map();
+  let ready = false;
+  const paint = () => {
+    const n = [...myTurns.values()].filter(Boolean).length;
+    const link = document.querySelector('.nav a[data-route="#/"]');
+    let b = link.querySelector('.turn-badge');
+    if (n && !b) { b = document.createElement('span'); b.className = 'badge turn-badge'; link.append(b); }
+    if (b) { if (n) { b.textContent = n; b.title = `${n} ${n === 1 ? 'game is' : 'games are'} waiting for your move`; } else b.remove(); }
+    document.title = (n ? `(${n}) ` : '') + document.title.replace(/^\(\d+\) /, '');
+    window.dispatchEvent(new Event('myturns'));
+  };
+  const unsub = online.watch(`userGames/${online.me.uid}`, list => {
+    const active = Object.fromEntries(Object.entries(list || {}).filter(([, e]) => e.active));
+    for (const [gid, stop] of subs) if (!active[gid]) { stop(); subs.delete(gid); myTurns.delete(gid); }
+    for (const [gid, e] of Object.entries(active)) {
+      if (subs.has(gid)) continue;
+      subs.set(gid, online.watch(`games/${gid}`, g => {
+        const mine = !!g && g.status === 'active' && (plyCount(g.moves) % 2 ? 'b' : 'w') === e.color;
+        const was = myTurns.get(gid);
+        myTurns.set(gid, mine);
+        if (mine && was === false && ready && category(tc(e.tc)) === 'daily' && !location.hash.startsWith(`#/game/${gid}`)) {
+          sound.play('notify');
+          toast(`${avatar(e.oppName, 36, e.opp)}<div><b>${esc(e.oppName)}</b> moved. It’s your turn!<small>Daily game</small></div>`, {
+            html: true, timeout: 8000, cls: 'challenge',
+            actions: [{ label: 'Open game', primary: true, onClick: () => nav(`#/game/${gid}`) }],
+          });
+        }
+        paint();
+      }));
+    }
+    paint();
+    setTimeout(() => { ready = true; }, 3000);
+  });
+  const prev = stopSession;
+  stopSession = () => { unsub(); subs.forEach(s => s()); subs.clear(); myTurns.clear(); paint(); prev?.(); };
+}
+
 function listenFriendRequests() {
   const shown = new Map();
   const unsub = online.watch(`friendReqs/${online.me.uid}`, all => {
@@ -717,6 +797,36 @@ function leaderboard() {
 // ---------- profile ----------
 
 // Profiles open by username (#/profile/Maya) or by account id; the address bar always shows the username.
+// ---------- achievements ----------
+const BOT_IDS = BOTS.map(b => b.id);
+function badgesCard(u, mine) {
+  const list = achievements(u, BOT_IDS);
+  const got = list.filter(a => a.got).length;
+  return `<div class="card">
+    <h2>Achievements <span class="count">${got} / ${list.length}</span></h2>
+    <div class="badges-grid">${list.sort((a, b) => b.got - a.got).map(a => `
+      <div class="ach ${a.got ? 'got' : ''} ach-${a.color}" title="${esc(a.how)}">
+        <span class="ach-ic">${a.emoji}</span><b>${esc(a.name)}</b>
+        <small>${a.got ? esc(a.how) : `${mine && a.need > 1 ? `${a.have} / ${a.need} · ` : ''}${esc(a.how)}`}</small>
+      </div>`).join('')}</div>
+  </div>`;
+}
+
+// Pops up "New badge" when your own profile earns one. The first look only remembers what you have.
+function checkNewBadges(p) {
+  if (!p) return;
+  const key = `badges:${online.me.uid}`;
+  const now = earnedIds(p, BOT_IDS);
+  const before = JSON.parse(localStorage.getItem(key) || 'null');
+  localStorage.setItem(key, JSON.stringify(now));
+  if (!before) return;
+  const fresh = achievements(p, BOT_IDS).filter(a => a.got && !before.includes(a.id));
+  for (const a of fresh) {
+    sound.play('notify');
+    toast(`<span class="ach-toast">${a.emoji}</span><div><b>New badge: ${esc(a.name)}</b><small>${esc(a.how)}</small></div>`, { html: true, timeout: 6000, cls: 'challenge' });
+  }
+}
+
 async function profileByIdOrName(x) {
   if (!x) return profile(online.me.uid);
   if (x.length > 16) return profile(x); // account ids are 28 characters; usernames at most 16
@@ -771,6 +881,7 @@ async function profile(uid) {
           </tbody></table>` : '<p class="hint">No games against anyone yet.</p>'}
         </div>
       </div>
+      ${badgesCard(u, mine)}
       <div class="card">
         <h2>Bots beaten <span class="count">${BOTS.filter(b => u.bots?.[b.id]?.w).length} / ${BOTS.length}</span></h2>
         <div class="bot-trophies">${BOTS.map(b => {
@@ -837,6 +948,7 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) {
       user = { uid: fakeOnline.me.uid }; authReady = true;
       document.body.classList.add('signed-in'); document.body.classList.remove('auth-mode');
       paintUser(fakeOnline.me.profile);
+      if (!this.listening) { this.listening = true; listenMyTurns(); }
       route();
     },
   };
