@@ -7,7 +7,9 @@
         "ratings/blitz",
         "ratings/rapid",
         "ratings/daily",
-        "stats/wins"
+        "stats/wins",
+        "name",
+        "lname"
       ],
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
@@ -18,6 +20,9 @@
           "bio": {
             ".validate": "newData.isString() && newData.val().length <= 80"
           }
+        },
+        "lname": {
+          ".validate": "newData.isString() && newData.val() === newData.parent().child(\"name\").val().toLowerCase()"
         }
       }
     },
@@ -109,6 +114,30 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null"
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$other": {
+          ".write": "auth != null && (auth.uid === $uid || (auth.uid === $other && (!newData.exists() || root.child(\"friendReqs\").child(auth.uid).child($uid).exists())))"
+        }
+      }
+    },
+    "friendReqs": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && (auth.uid === $from || (auth.uid === $to && !newData.exists()))"
+        }
+      }
+    },
+    "friendSent": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$to": {
+          ".write": "auth != null && (auth.uid === $uid || (auth.uid === $to && !newData.exists()))"
+        }
       }
     }
   }

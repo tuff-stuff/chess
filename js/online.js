@@ -1,7 +1,7 @@
 // Everything that reads or writes the Realtime Database.
 import {
   db, auth, signupName, ref, get, set, update, push, remove, onValue, runTransaction, onDisconnect,
-  serverTimestamp, query, orderByChild, limitToLast, serverNow,
+  serverTimestamp, query, orderByChild, limitToLast, equalTo, serverNow,
 } from './fb.js';
 import { START_RATING, CATEGORIES, tc, category, baseMs, plyCount, clocks, newRating } from './logic.js';
 import * as T from './tourney.js';
@@ -10,6 +10,7 @@ export const me = { uid: null, name: null, profile: null };
 
 const blankProfile = name => ({
   name,
+  lname: name.toLowerCase(),
   createdAt: serverTimestamp(),
   ratings: Object.fromEntries(CATEGORIES.map(c => [c, START_RATING])),
   games: Object.fromEntries(CATEGORIES.map(c => [c, 0])),
@@ -24,6 +25,7 @@ export async function startSession(user, onProfile) {
   const pRef = ref(db, `users/${user.uid}`);
   const snap = await get(pRef);
   if (!snap.exists()) await set(pRef, blankProfile(me.name));
+  else if (!snap.val().lname && snap.val().name) set(ref(db, `users/${user.uid}/lname`), snap.val().name.toLowerCase()).catch(() => {});
   const unsub = onValue(pRef, s => { me.profile = s.val(); if (me.profile) me.name = me.profile.name; onProfile(me.profile); });
   // Presence: shown in "Online now" while this tab is connected.
   const statusRef = ref(db, `status/${user.uid}`);
@@ -372,6 +374,48 @@ function timeoutOutcome(g, flagged) {
   return { result: winner === 'w' ? '1-0' : '0-1', reason: 'timeout' };
 }
 export { timeoutOutcome };
+
+// ---- Friends ----
+// friends/{uid}/{friendUid} = { name, at }   accepted friends, written on both sides
+// friendReqs/{toUid}/{fromUid} = { name, at } requests waiting for an answer
+// friendSent/{uid}/{toUid} = { name, at }    requests you sent (so you can see and cancel them)
+
+// Finds a player by username, ignoring capital letters. Returns { uid, name } or null.
+export async function findUser(name) {
+  name = name.trim().replace(/^@/, '');
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return null;
+  for (const [field, value] of [['lname', name.toLowerCase()], ['name', name]]) {
+    const s = await get(query(ref(db, 'users'), orderByChild(field), equalTo(value)));
+    let hit = null;
+    s.forEach(c => { hit ||= { uid: c.key, name: c.val().name }; });
+    if (hit) return hit;
+  }
+  return null;
+}
+
+// Sends a friend request (or accepts theirs if they already asked you). Returns a message for the user.
+export async function addFriend(name) {
+  const u = await findUser(name);
+  if (!u) return { ok: false, msg: `No player called "${name.trim()}". Check the spelling.` };
+  if (u.uid === me.uid) return { ok: false, msg: 'That’s you!' };
+  if (await getOnce(`friends/${me.uid}/${u.uid}`)) return { ok: false, msg: `${u.name} is already your friend.` };
+  if (await getOnce(`friendReqs/${me.uid}/${u.uid}`)) { await acceptFriend(u.uid, u.name); return { ok: true, msg: `You and ${u.name} are now friends!` }; }
+  await update(ref(db), {
+    [`friendReqs/${u.uid}/${me.uid}`]: { name: me.name, at: serverTimestamp() },
+    [`friendSent/${me.uid}/${u.uid}`]: { name: u.name, at: serverTimestamp() },
+  });
+  return { ok: true, msg: `Friend request sent to ${u.name}.` };
+}
+
+export const acceptFriend = (uid, name) => update(ref(db), {
+  [`friends/${me.uid}/${uid}`]: { name, at: serverTimestamp() },
+  [`friends/${uid}/${me.uid}`]: { name: me.name, at: serverTimestamp() },
+  [`friendReqs/${me.uid}/${uid}`]: null,
+  [`friendSent/${uid}/${me.uid}`]: null,
+});
+export const declineFriend = uid => update(ref(db), { [`friendReqs/${me.uid}/${uid}`]: null, [`friendSent/${uid}/${me.uid}`]: null });
+export const cancelFriendRequest = uid => update(ref(db), { [`friendReqs/${uid}/${me.uid}`]: null, [`friendSent/${me.uid}/${uid}`]: null });
+export const removeFriend = uid => update(ref(db), { [`friends/${me.uid}/${uid}`]: null, [`friends/${uid}/${me.uid}`]: null });
 
 // ---- Tournaments ----
 // The whole tournament lives at tournaments/{tid}; every change is a transaction run through ./tourney.js,

@@ -6,7 +6,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {
   getDatabase, ref, get, set, update, push, remove, onValue, runTransaction, onDisconnect,
-  serverTimestamp, query, orderByChild, limitToLast,
+  serverTimestamp, query, orderByChild, limitToLast, equalTo,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -17,7 +17,7 @@ setPersistence(auth, browserLocalPersistence);
 
 export {
   onAuthStateChanged, signOut, ref, get, set, update, push, remove, onValue, runTransaction,
-  onDisconnect, serverTimestamp, query, orderByChild, limitToLast,
+  onDisconnect, serverTimestamp, query, orderByChild, limitToLast, equalTo,
 };
 
 let offset = 0;

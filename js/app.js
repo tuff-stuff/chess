@@ -6,6 +6,7 @@ import { BOTS, BOT_TCS, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
 import { customizeView } from './customize.js';
 import { reviewView } from './reviewpage.js';
+import { friendsView } from './friends.js';
 import { tournamentsView, createTournamentView, tournamentView } from './tournaments.js';
 import { GameView, canMateAfter } from './game.js';
 import { mountChat } from './chat.js';
@@ -77,6 +78,7 @@ async function boot() {
       }
       listenChallenges();
       listenTournaments();
+      listenFriendRequests();
     } else route();
   });
 }
@@ -101,6 +103,7 @@ const routes = [
   [/^#\/tournaments/, () => needAuth(() => tournamentsView(view, { online, cleanups, nav }))],
   [/^#\/t\/([\w-]+)/, m => needAuth(() => tournamentView(view, m[1], { online, cleanups, nav }))],
   [/^#\/game\/([\w-]+)/, m => needAuth(() => gameView(m[1]))],
+  [/^#\/friends/, () => needAuth(() => friendsView(view, { online, cleanups, challenge: t => challengeDialog(localStorage.getItem('tc') || '10+0', t) }))],
   [/^#\/leaderboard/, () => needAuth(leaderboard)],
   [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profile(m[1] || online.me.uid))],
   [/^#\/(play)?(\?.*)?$/, () => (user ? home() : authView())],
@@ -256,6 +259,7 @@ function home() {
       </div>
     </div>
     <aside class="home-side">
+      <div class="card list-card"><h2>Friends <span class="count" id="friend-count"></span></h2><ul class="people" id="friend-list"><li class="hint">Loading…</li></ul><a class="see-all" href="#/friends">Add friends</a></div>
       <div class="card list-card"><h2>Online now <span class="count" id="online-count"></span></h2><ul class="people" id="online-list"><li class="hint">Loading…</li></ul></div>
       <div class="card list-card lobby-card"><h2>Lobby chat</h2><div id="lobby-chat"></div></div>
       <div class="card list-card" id="my-games-card" hidden><h2>Your games</h2><ul class="games-list" id="my-games"></ul></div>
@@ -325,6 +329,26 @@ function home() {
           ${r.playing ? `<a class="btn btn-sm btn-ghost" href="#/game/${r.playing}"><span class="live-dot"></span>Watch</a>` : `<button class="btn btn-sm" data-challenge="${uid}" data-name="${esc(r.name)}">Challenge</button>`}</li>`).join('')
       : '<li class="hint">No one else is online right now. Send a friend a challenge link.</li>';
   }));
+  // Friends, online ones first
+  let friends = {}, status = {};
+  const paintFriends = () => {
+    const rows = Object.entries(friends).sort(([a, x], [b, y]) => (!!status[b] - !!status[a]) || x.name.localeCompare(y.name));
+    const on = rows.filter(([uid]) => status[uid]).length;
+    view.querySelector('#friend-count').textContent = rows.length ? `${on} online` : '';
+    view.querySelector('#friend-list').innerHTML = rows.length
+      ? rows.slice(0, 8).map(([uid, f]) => {
+        const st = status[uid];
+        return `<li class="${st ? '' : 'offline'}">${avatar(f.name, 32, uid)}<a class="person" href="#/profile/${uid}"><b>${esc(f.name)}</b><span>${st?.playing ? 'Playing now' : st ? 'Online' : 'Offline'}</span></a>
+          ${st?.playing ? `<a class="btn btn-sm btn-ghost" href="#/game/${st.playing}"><span class="live-dot"></span>Watch</a>` : `<button class="btn btn-sm" data-challenge="${uid}" data-name="${esc(f.name)}">Challenge</button>`}</li>`;
+      }).join('')
+      : '<li class="hint">Add friends by username to challenge them in one click.</li>';
+  };
+  cleanups.push(online.watch(`friends/${online.me.uid}`, v => { friends = v || {}; paintFriends(); }));
+  cleanups.push(online.watch('status', v => { status = v || {}; paintFriends(); }));
+  view.querySelector('#friend-list').onclick = e => {
+    const b = e.target.closest('[data-challenge]');
+    if (b) challengeDialog(selected, { uid: b.dataset.challenge, name: b.dataset.name });
+  };
   view.querySelector('#online-list').onclick = e => {
     const b = e.target.closest('[data-challenge]');
     if (b) challengeDialog(selected, { uid: b.dataset.challenge, name: b.dataset.name });
@@ -369,7 +393,12 @@ function challengeDialog(tcId, target = null) {
   dlg.innerHTML = `
     <form method="dialog" class="dlg">
       <h2>${target ? `Challenge ${esc(target.name)}` : 'Challenge a friend'}</h2>
-      <p class="muted">${target ? 'They get a pop-up to accept.' : 'You get a link. Whoever opens it first plays you.'}</p>
+      <p class="muted dlg-sub">${target ? 'They get a pop-up to accept.' : 'Type a username to send them a challenge, or leave it empty to get a link anyone can open.'}</p>
+      ${target ? '' : `<label class="field-label" for="ch-name">Opponent <span class="opt">optional</span></label>
+      <input id="ch-name" name="opp" list="ch-friends" maxlength="17" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Username">
+      <datalist id="ch-friends"></datalist>
+      <div class="ch-friends"></div>
+      <p class="form-error ch-err" role="alert"></p>`}
       <label class="field-label">Time control</label>
       <select name="tc">${GROUPS.map(([cat, name]) => `<optgroup label="${name}">${TIME_CONTROLS.filter(t => category(t) === cat).map(t => `<option value="${t.id}" ${t.id === tcId ? 'selected' : ''}>${label(t)}</option>`).join('')}</optgroup>`).join('')}</select>
       <label class="field-label">I play</label>
@@ -380,6 +409,23 @@ function challengeDialog(tcId, target = null) {
       </div>
       <div class="dlg-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-primary" value="ok" data-go>${target ? 'Send challenge' : 'Create link'}</button></div>
     </form>`;
+  const nameIn = dlg.querySelector('#ch-name');
+  if (nameIn) {
+    const goBtn = dlg.querySelector('[data-go]');
+    const sync = () => { goBtn.textContent = nameIn.value.trim() ? 'Send challenge' : 'Create link'; dlg.querySelectorAll('.ch-friends button').forEach(b => b.classList.toggle('on', b.dataset.name.toLowerCase() === nameIn.value.trim().toLowerCase())); };
+    nameIn.oninput = () => { dlg.querySelector('.ch-err').textContent = ''; sync(); };
+    online.getOnce(`friends/${online.me.uid}`).then(fr => {
+      const list = Object.entries(fr || {}).sort((a, b) => a[1].name.localeCompare(b[1].name));
+      dlg.querySelector('#ch-friends').innerHTML = list.map(([, f]) => `<option value="${esc(f.name)}">`).join('');
+      dlg.querySelector('.ch-friends').innerHTML = list.slice(0, 12).map(([uid, f]) => `<button type="button" class="ch-friend" data-name="${esc(f.name)}">${avatar(f.name, 22, uid)}${esc(f.name)}</button>`).join('');
+    }).catch(() => {});
+    dlg.querySelector('.ch-friends').onclick = e => {
+      const b = e.target.closest('[data-name]');
+      if (!b) return;
+      nameIn.value = nameIn.value.trim().toLowerCase() === b.dataset.name.toLowerCase() ? '' : b.dataset.name;
+      sync();
+    };
+  }
   dlg.querySelector('.color-pick').onclick = e => {
     const b = e.target.closest('[data-c]');
     if (!b) return;
@@ -391,7 +437,15 @@ function challengeDialog(tcId, target = null) {
     const t = dlg.querySelector('select').value;
     e.target.disabled = true;
     try {
-      const gid = target ? await online.challenge(target.uid, t, color) : await online.createOpenGame(t, color);
+      let to = target;
+      const typed = nameIn?.value.trim();
+      if (!to && typed) {
+        to = await online.findUser(typed);
+        const err = !to ? `No player called "${typed}". Check the spelling.` : to.uid === online.me.uid ? 'You can’t challenge yourself.' : '';
+        if (err) { dlg.querySelector('.ch-err').textContent = err; e.target.disabled = false; return; }
+      }
+      const gid = to ? await online.challenge(to.uid, t, color) : await online.createOpenGame(t, color);
+      if (to && !target) toast(`Challenge sent to ${to.name}.`);
       dlg.close();
       nav(`#/game/${gid}`);
     } catch (ex) { console.error(ex); toast('Could not create the challenge.'); e.target.disabled = false; }
@@ -436,6 +490,28 @@ function listenTournaments() {
         actions: [
           { label: 'Later', onClick: () => online.clearNotify(tid) },
           { label: 'Go', primary: true, onClick: () => { online.clearNotify(tid); nav(`#/t/${tid}`); } },
+        ],
+      }));
+    }
+  });
+  const prev = stopSession;
+  stopSession = () => { unsub(); prev?.(); shown.forEach(c => c()); };
+}
+
+// Someone sent you a friend request.
+function listenFriendRequests() {
+  const shown = new Map();
+  const unsub = online.watch(`friendReqs/${online.me.uid}`, all => {
+    all = all || {};
+    for (const [uid, close] of shown) if (!all[uid]) { close(); shown.delete(uid); }
+    for (const [uid, r] of Object.entries(all)) {
+      if (shown.has(uid) || location.hash.startsWith('#/friends')) continue;
+      sound.play('notify');
+      shown.set(uid, toast(`${avatar(r.name, 36, uid)}<div><b>${esc(r.name)}</b> wants to be friends</div>`, {
+        html: true, timeout: 0, cls: 'challenge',
+        actions: [
+          { label: 'Decline', onClick: () => online.declineFriend(uid) },
+          { label: 'Accept', primary: true, onClick: async () => { await online.acceptFriend(uid, r.name); toast(`You and ${r.name} are now friends!`); } },
         ],
       }));
     }
@@ -612,7 +688,7 @@ async function profile(uid) {
             <p class="muted">Joined ${u.createdAt ? new Date(u.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'recently'} · ${s.played || 0} games</p>
           </div>
           <div class="prof-streak">${icon('flame')}<b>${s.streak || 0}</b><span>streak<br>best ${s.bestStreak || 0}</span></div>
-          ${mine ? `<a class="btn" href="#/customize">${icon('brush')}Customize</a>` : `<button class="btn btn-primary" data-challenge>Challenge</button>`}
+          ${mine ? `<a class="btn" href="#/customize">${icon('brush')}Customize</a>` : `<span class="prof-btns"><span class="fr-slot"></span><button class="btn btn-primary" data-challenge>Challenge</button></span>`}
         </div>
       </header>
       <div class="rating-cards">
@@ -653,6 +729,22 @@ async function profile(uid) {
           <span class="rg-when muted hide-sm">${timeAgo(e.endedAt)}</span></a></li>`).join('')}</ul>` : '<p class="hint">No finished games yet.</p>'}
       </div>
     </section>`;
+    const slot = view.querySelector('.fr-slot');
+    if (slot) {
+      const paintSlot = async () => {
+        const [f, sent, req] = await Promise.all([online.getOnce(`friends/${online.me.uid}/${uid}`), online.getOnce(`friendSent/${online.me.uid}/${uid}`), online.getOnce(`friendReqs/${online.me.uid}/${uid}`)]);
+        if (!slot.isConnected) return;
+        slot.innerHTML = f ? '<span class="tag fr-tag">✓ Friends</span>' : sent ? '<button class="btn" disabled>Request sent</button>' : `<button class="btn" data-addfriend>${req ? 'Accept friend request' : 'Add friend'}</button>`;
+      };
+      paintSlot().catch(() => {});
+      slot.onclick = async e => {
+        if (!e.target.closest('[data-addfriend]')) return;
+        e.target.disabled = true;
+        const r = await online.addFriend(u.name).catch(() => ({ msg: 'Could not send the request.' }));
+        toast(r.msg);
+        paintSlot().catch(() => {});
+      };
+    }
     view.querySelector('[data-challenge]')?.addEventListener('click', () => challengeDialog(localStorage.getItem('tc') || '10+0', { uid, name: u.name }));
   }));
 }
