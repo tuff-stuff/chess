@@ -25,7 +25,7 @@ export function mountChat(el, { room, online, canSend, quick = false, onUnread }
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     log.innerHTML = msgs.length ? msgs.map(m => {
       const mine = m.uid === online.me.uid;
-      return `<li class="${mine ? 'mine' : ''}">${mine ? '' : avatar(m.name, 26, m.uid)}<div><span class="chat-meta"><b>${esc(m.name)}</b> ${timeAgo(m.at)}</span><p>${esc(clean(m.text))}</p></div></li>`;
+      return `<li class="${mine ? 'mine' : ''}">${mine ? '' : avatar(m.name, 26, m.uid)}<div><span class="chat-meta"><b>${esc(m.name)}</b> ${timeAgo(m.at)}</span><p>${esc(clean(m.text))}</p></div>${online.me.admin ? `<button class="chat-del" data-del="${m.id}" title="Delete message (admin)" aria-label="Delete message">×</button>` : ''}</li>`;
     }).join('') : '<li class="hint">No messages yet. Say hi.</li>';
     if (first || atBottom) log.scrollTop = log.scrollHeight;
     const fresh = msgs.filter(m => m.uid !== online.me.uid).length;
@@ -50,6 +50,7 @@ export function mountChat(el, { room, online, canSend, quick = false, onUnread }
     send(input.value);
     input.value = '';
   });
+  log.addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b) online.deleteChat(room, b.dataset.del).catch(() => {}); });
   el.querySelector('.chat-quick')?.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) send(b.textContent); });
 
   return {

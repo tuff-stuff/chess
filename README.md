@@ -2,7 +2,7 @@
 
 Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts and live games.
 
-**Play:** https://noodlerocket.github.io/chess/
+**Play:** https://tuff-stuff.github.io/chess/
 
 ## What's in it
 
@@ -17,6 +17,8 @@ Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts
 - Seven bots from 250 to about 2000 (Pebble, Sprout, Clover, Fern, Willow, Oak, Redwood), with hints, takebacks and an optional clock. They run in the browser, so they work signed out and offline. Wins against each bot show on your profile.
 - Customize page: avatar as a letter, emoji, chess piece or uploaded photo (cropped and shrunk in the browser), avatar colour, unlockable frames (earned by games played, wins, streaks and beating bots), profile banner and bio, 9 board themes, 6 accent colours, and gameplay settings (legal-move dots, coordinates, premoves, auto-queen, animation speed). Settings sync to your account.
 - Friends: add people by username, accept or decline requests, see which friends are online or playing, and challenge them in one click. The challenge dialog also takes a username to send a challenge straight to that player
+- Admin page (`#/admin`): read bug reports and ideas (with screenshots), find players, remove photos, banners and bios, ban or unban accounts, delete lobby chat messages, and cancel or delete tournaments. Admins can also delete any chat message with the × next to it
+- Feedback button (speech bubble, bottom left): players report bugs or share ideas with a screenshot (capture the page, upload, or paste). Reports are saved for the admin page and emailed through Web3Forms (`js/report-config.js`)
 - Game Review with Coach Juniper: after any game, the engine checks every move and labels it (brilliant, great, best, excellent, good, book, inaccuracy, mistake, miss, blunder), gives both players an accuracy score and a game rating, draws an evaluation graph, names the opening, explains each mistake, shows the best move, and lets you retry the position
 - Tournaments that anyone can run: knockout (with byes, best of 1, 3 or 5, sudden death and an optional third-place match), round robin (single or double) or Swiss (3 to 9 rounds). The host picks the name, icon, banner, prize, time control, rated or casual, seeding, no-show forfeit time, rating range, open or invite-link only, and a manual or scheduled start. Knockouts get a live visual bracket (hover a player to trace their path, zoom, live game badges), round robins a crosstable, Swiss events their rounds and standings with tiebreaks. Players press Ready, the game starts on its own, results move the bracket forward, and the podium gets trophies (1st place unlocks the Champion avatar frame)
 
@@ -28,9 +30,13 @@ Project: `chess-a9a38`.
    If you choose another region, copy the database URL shown at the top of that page into `databaseURL` in `js/firebase-config.js`.
 2. **Rules:** (re-publish whenever `database.rules.json` changes) on the Realtime Database page open the **Rules** tab, replace everything with the contents of `database.rules.json`, and click **Publish**.
 3. **Sign-in:** Build → Authentication → Get started → Sign-in method → **Email/Password** → Enable (only the first switch) → Save.
-4. **Authorized domains:** Authentication → Settings → Authorized domains → add `noodlerocket.github.io`.
+4. **Authorized domains:** Authentication → Settings → Authorized domains → add `tuff-stuff.github.io`.
 
 Players only ever see a username and a password. Behind the scenes the username becomes a Firebase email login (`name@players.chess-a9a38.app`) and the password is padded, so any password works, even one character long.
+
+## Making someone an admin
+
+In Firebase open Realtime Database → Data, click **+** on the root, and add `admins` → `<their user id>` → `true`. A player’s user id is the last part of their profile link (`#/profile/<id>`). They need to sign out and back in once.
 
 ## Run locally
 

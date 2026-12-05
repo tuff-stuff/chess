@@ -7,6 +7,8 @@ import { syncPrefs, stopSync } from './prefs.js';
 import { customizeView } from './customize.js';
 import { reviewView } from './reviewpage.js';
 import { friendsView } from './friends.js';
+import { adminView } from './admin.js';
+import { openReport } from './report.js';
 import { tournamentsView, createTournamentView, tournamentView } from './tournaments.js';
 import { GameView, canMateAfter } from './game.js';
 import { mountChat } from './chat.js';
@@ -38,6 +40,7 @@ const soundBtn = document.getElementById('sound-btn');
 const paintSound = () => { soundBtn.classList.toggle('off', !sound.on); soundBtn.setAttribute('aria-pressed', String(sound.on)); soundBtn.title = sound.on ? 'Sound on' : 'Sound off'; };
 soundBtn.onclick = () => { sound.toggle(); paintSound(); if (sound.on) sound.play('move'); };
 paintSound();
+document.getElementById('feedback-btn').onclick = () => { if (online && user) openReport({ online }); };
 document.getElementById('signout-btn').onclick = async () => { const s = stopSession; stopSession = null; await s?.(); fb.signOut(fb.auth); location.hash = '#/'; };
 
 // ---------- boot ----------
@@ -79,6 +82,8 @@ async function boot() {
       listenChallenges();
       listenTournaments();
       listenFriendRequests();
+      document.body.classList.toggle('is-admin', !!online.me.admin);
+      watchBan();
     } else route();
   });
 }
@@ -103,6 +108,7 @@ const routes = [
   [/^#\/tournaments/, () => needAuth(() => tournamentsView(view, { online, cleanups, nav }))],
   [/^#\/t\/([\w-]+)/, m => needAuth(() => tournamentView(view, m[1], { online, cleanups, nav }))],
   [/^#\/game\/([\w-]+)/, m => needAuth(() => gameView(m[1]))],
+  [/^#\/admin/, () => needAuth(() => adminView(view, { online, cleanups, nav }))],
   [/^#\/friends/, () => needAuth(() => friendsView(view, { online, cleanups, challenge: t => challengeDialog(localStorage.getItem('tc') || '10+0', t) }))],
   [/^#\/leaderboard/, () => needAuth(leaderboard)],
   [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profile(m[1] || online.me.uid))],
@@ -112,6 +118,7 @@ const routes = [
 function route() {
   if (!authReady) return;
   cleanup();
+  if (user && online?.me.banned) { bannedView(); return; }
   stopSeek?.(); stopSeek = null;
   const h = location.hash || '#/';
   document.querySelectorAll('.nav a[data-route]').forEach(a => a.classList.toggle('active', h.startsWith(a.dataset.route) && (a.dataset.route !== '#/' || h === '#/' || h.startsWith('#/play'))));
@@ -496,6 +503,25 @@ function listenTournaments() {
   });
   const prev = stopSession;
   stopSession = () => { unsub(); prev?.(); shown.forEach(c => c()); };
+}
+
+// A banned account sees only the ban notice (the database rules block the rest anyway).
+function watchBan() {
+  const unsub = online.watch(`bans/${online.me.uid}`, b => {
+    const was = !!online.me.banned;
+    online.me.banned = b || null;
+    if (was !== !!b) route();
+  });
+  const prev = stopSession;
+  stopSession = () => { unsub(); prev?.(); online.me.banned = null; };
+}
+
+function bannedView() {
+  const b = online.me.banned;
+  view.innerHTML = `<div class="empty banned"><h2>Your account is suspended</h2>
+    <p class="muted">${b.reason ? `Reason: “${esc(b.reason)}”` : 'A site admin suspended this account.'}</p>
+    <p class="muted">If you think this is a mistake, talk to the person who runs TGS Chess.</p>
+    <a class="btn" href="#/bots">Play the bots</a></div>`;
 }
 
 // Someone sent you a friend request.

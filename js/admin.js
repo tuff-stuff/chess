@@ -1,0 +1,224 @@
+// Admin page: bug and idea reports, players (ban, remove photo/banner/bio), uploaded images,
+// lobby chat and tournaments. Only accounts listed under admins/ in the database can open it,
+// and the database rules refuse these actions from anyone else.
+import { esc, avatar, toast, timeAgo, bannerBg } from './ui.js';
+import { START_RATING, CATEGORIES } from './logic.js';
+
+const TABS = [['reports', 'Reports'], ['players', 'Players'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments']];
+
+export function adminView(view, { online, cleanups, nav }) {
+  if (!online.me.admin) {
+    view.innerHTML = '<div class="empty"><h3>Admins only</h3><p class="muted">This page is for the site admins.</p><a class="btn btn-primary" href="#/">Back to play</a></div>';
+    return;
+  }
+  const params = new URLSearchParams(location.hash.split('?')[1]);
+  let tab = params.get('tab') || (params.get('report') ? 'reports' : 'reports');
+  let stop = null;
+  view.innerHTML = `
+  <section class="admin">
+    <header class="page-head"><h1>Admin</h1><p class="muted">Keep TGS Chess friendly. Everything here takes effect straight away.</p></header>
+    <div class="seg ad-tabs">${TABS.map(([k, n]) => `<button data-tab="${k}">${n}</button>`).join('')}</div>
+    <div class="ad-pane"></div>
+  </section>`;
+  const pane = view.querySelector('.ad-pane');
+  const show = () => {
+    stop?.(); stop = null;
+    pane.onclick = null;
+    view.querySelectorAll('.ad-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    pane.innerHTML = '<p class="hint">Loading…</p>';
+    stop = { reports, players, images, chat, tournaments }[tab]() || null;
+  };
+  view.querySelector('.ad-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; show(); } };
+  cleanups.push(() => stop?.());
+  const failed = () => { pane.innerHTML = '<div class="empty"><h3>The database refused</h3><p class="muted">Publish the latest database.rules.json in Firebase, and check your account is listed under <b>admins</b>.</p></div>'; };
+
+  // A button that needs a second click to confirm.
+  const confirmClick = (b, label = 'Sure?') => {
+    if (b.dataset.sure === '1') return true;
+    b.dataset.sure = '1'; b.dataset.label = b.textContent; b.textContent = label; b.classList.add('btn-danger');
+    setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = b.dataset.label; b.classList.remove('btn-danger'); } }, 3000);
+    return false;
+  };
+  const run = async (p, done) => { try { await p; if (done) toast(done); } catch (e) { console.error(e); toast('That didn’t work. Are the latest database rules published?'); } };
+
+  // ---------- reports ----------
+  function reports() {
+    let filter = 'new', rows = [];
+    const focus = params.get('report');
+    const paint = () => {
+      const list = rows.filter(r => filter === 'all' || (filter === 'new' ? r.status !== 'done' : r.status === 'done') || r.id === focus);
+      const n = rows.filter(r => r.status !== 'done').length;
+      pane.innerHTML = `
+        <div class="seg ad-filter"><button data-f="new">Open${n ? ` (${n})` : ''}</button><button data-f="done">Done</button><button data-f="all">All</button></div>
+        ${list.length ? `<div class="ad-reports">${list.map(r => `
+          <article class="card ad-report ${r.id === focus ? 'focus' : ''} ${r.status === 'done' ? 'is-done' : ''}" data-id="${r.id}">
+            <header><span class="ad-type ${r.type}">${r.type === 'bug' ? 'Bug' : 'Idea'}</span>
+              <a class="person" href="#/profile/${r.uid}">${avatar(r.name, 24, r.uid)}<b>${esc(r.name)}</b></a>
+              <span class="muted small">${timeAgo(r.at)}${r.page ? ` · on <code>${esc(r.page)}</code>` : ''}</span></header>
+            <p class="ad-text">${esc(r.text)}</p>
+            ${r.shot ? `<button class="ad-shot" data-shot="${r.id}" aria-label="Open screenshot"><img src="${r.shot}" alt="Screenshot from ${esc(r.name)}"></button>` : ''}
+            <footer>
+              ${r.status === 'done' ? '<button class="btn btn-sm" data-reopen>Reopen</button>' : '<button class="btn btn-sm btn-primary" data-done>Mark done</button>'}
+              <button class="btn btn-sm btn-ghost" data-del>Delete</button>
+              <span class="muted small ad-ua" title="${esc(r.ua || '')}">${esc(device(r.ua))}</span>
+            </footer>
+          </article>`).join('')}</div>` : `<p class="hint">${filter === 'new' ? 'No open reports. Nice!' : 'Nothing here.'}</p>`}`;
+      pane.querySelectorAll('.ad-filter button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
+      if (focus) pane.querySelector('.ad-report.focus')?.scrollIntoView({ block: 'center' });
+    };
+    pane.onclick = async e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.f) { filter = b.dataset.f; paint(); return; }
+      const id = b.closest('[data-id]')?.dataset.id;
+      if (b.dataset.shot) { const r = rows.find(x => x.id === b.dataset.shot); if (r) showImage(r.shot); }
+      if ('done' in b.dataset) run(online.setReportStatus(id, 'done'));
+      if ('reopen' in b.dataset) run(online.setReportStatus(id, 'new'));
+      if ('del' in b.dataset && confirmClick(b, 'Delete?')) run(online.deleteReport(id));
+    };
+    return online.watchQuery('reports', 'at', 200, r => { rows = r; paint(); }, failed);
+  }
+
+  // ---------- players ----------
+  function players() {
+    let bans = {};
+    pane.innerHTML = `
+      <div class="card ad-find"><form class="fr-row" novalidate><input name="q" placeholder="Find a player by username" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="btn btn-primary">Find</button></form></div>
+      <div class="ad-player"></div>
+      <div class="card"><h2>Banned players</h2><ul class="people ad-bans"><li class="hint">Loading…</li></ul></div>`;
+    const box = pane.querySelector('.ad-player');
+    let unsubUser = null;
+    const open = (uid) => {
+      unsubUser?.();
+      unsubUser = online.watch(`users/${uid}`, async u => {
+        if (!u) { box.innerHTML = '<p class="hint">Player not found.</p>'; return; }
+        const [photo, banner] = await Promise.all([online.getOnce(`photos/${uid}`).catch(() => null), online.getOnce(`banners/${uid}`).catch(() => null)]);
+        const ban = bans[uid];
+        box.innerHTML = `<div class="card ad-pcard" data-uid="${uid}" data-name="${esc(u.name)}">
+          <div class="ad-pbanner" style="background:${banner?.d ? `url('${banner.d}') center/cover` : bannerBg(u.custom?.banner === 'photo' ? null : u.custom?.banner)}"></div>
+          <div class="ad-phead">${avatar(u.name, 64, uid)}<div><h2><a href="#/profile/${uid}">${esc(u.name)}</a>${ban ? '<span class="ad-banned">Banned</span>' : ''}</h2>
+            <p class="muted small">Joined ${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '?'} · ${u.stats?.played || 0} games · ${CATEGORIES.map(c => `${c} ${u.ratings?.[c] ?? START_RATING}`).join(' · ')}</p>
+            <p class="ad-bio">${u.custom?.bio ? `“${esc(u.custom.bio)}”` : '<span class="muted">No bio</span>'}</p></div></div>
+          <div class="ad-imgs">
+            <figure>${photo?.d ? `<img src="${photo.d}" alt="Profile photo">` : '<div class="ad-noimg">No photo</div>'}<figcaption>Photo</figcaption></figure>
+            <figure class="wide">${banner?.d ? `<img src="${banner.d}" alt="Banner image">` : '<div class="ad-noimg">No banner image</div>'}<figcaption>Banner</figcaption></figure>
+          </div>
+          <div class="ad-actions">
+            <button class="btn" data-rm-photo ${photo?.d ? '' : 'disabled'}>Remove photo</button>
+            <button class="btn" data-rm-banner ${banner?.d ? '' : 'disabled'}>Remove banner</button>
+            <button class="btn" data-rm-bio ${u.custom?.bio ? '' : 'disabled'}>Clear bio</button>
+            ${uid === online.me.uid ? '' : ban ? '<button class="btn btn-primary" data-unban>Unban</button>' : '<input class="ad-reason" placeholder="Reason (they will see it)" maxlength="120"><button class="btn btn-danger" data-ban>Ban</button>'}
+          </div>
+          ${ban ? `<p class="muted small">Banned ${timeAgo(ban.at)} by ${esc(ban.by)}${ban.reason ? `: “${esc(ban.reason)}”` : ''}</p>` : ''}
+        </div>`;
+      }, failed);
+    };
+    pane.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      const q = e.target.q.value.trim();
+      if (!q) return;
+      const u = await online.findUser(q).catch(() => null);
+      if (!u) { box.innerHTML = `<p class="hint">No player called “${esc(q)}”.</p>`; return; }
+      open(u.uid);
+    };
+    pane.onclick = async e => {
+      const b = e.target.closest('button');
+      const pick = e.target.closest('[data-open]');
+      if (pick) { e.preventDefault(); open(pick.dataset.open); box.scrollIntoView({ block: 'start' }); return; }
+      if (!b) return;
+      const card = b.closest('.ad-pcard');
+      if (!card) return;
+      const uid = card.dataset.uid, name = card.dataset.name;
+      if ('rmPhoto' in b.dataset && confirmClick(b)) run(online.adminRemovePhoto(uid), 'Photo removed.');
+      if ('rmBanner' in b.dataset && confirmClick(b)) run(online.adminRemoveBanner(uid), 'Banner removed.');
+      if ('rmBio' in b.dataset && confirmClick(b)) run(online.adminClearBio(uid), 'Bio cleared.');
+      if ('ban' in b.dataset && confirmClick(b, `Ban ${name}?`)) run(online.banUser(uid, name, card.querySelector('.ad-reason')?.value.trim()), `${name} is banned.`);
+      if ('unban' in b.dataset) run(online.unbanUser(uid), `${name} is unbanned.`);
+    };
+    const stopBans = online.watch('bans', v => {
+      bans = v || {};
+      const list = Object.entries(bans);
+      pane.querySelector('.ad-bans').innerHTML = list.length ? list.map(([uid, b]) => `<li>${avatar(b.name, 32, uid)}<a class="person" href="#" data-open="${uid}"><b>${esc(b.name)}</b><span>${timeAgo(b.at)}${b.reason ? ` · ${esc(b.reason)}` : ''}</span></a></li>`).join('') : '<li class="hint">No one is banned.</li>';
+      const open1 = box.querySelector('.ad-pcard');
+      if (open1) open(open1.dataset.uid);
+    }, failed);
+    return () => { stopBans(); unsubUser?.(); };
+  }
+
+  // ---------- photos and banners ----------
+  function images() {
+    let photos = {}, banners = {};
+    const names = new Map();
+    const paint = async () => {
+      const ids = new Set([...Object.keys(photos), ...Object.keys(banners)]);
+      await Promise.all([...ids].filter(u => !names.has(u)).map(async u => names.set(u, (await online.getOnce(`users/${u}/name`).catch(() => null)) || '?')));
+      const tile = (uid, d, kind) => `<figure class="ad-tile ${kind}" data-uid="${uid}" data-kind="${kind}"><button class="ad-shot" data-img="${uid}|${kind}"><img src="${d}" alt="${kind} of ${esc(names.get(uid))}" loading="lazy"></button>
+        <figcaption><a href="#/profile/${uid}">${esc(names.get(uid))}</a><button class="btn btn-sm btn-ghost" data-rm>Remove</button></figcaption></figure>`;
+      const ph = Object.entries(photos).filter(([, p]) => p?.d).sort((a, b) => b[1].v - a[1].v);
+      const bn = Object.entries(banners).filter(([, p]) => p?.d).sort((a, b) => b[1].v - a[1].v);
+      pane.innerHTML = `<h2 class="ad-h">Profile photos <span class="count">${ph.length}</span></h2>
+        ${ph.length ? `<div class="ad-grid">${ph.map(([u, p]) => tile(u, p.d, 'photo')).join('')}</div>` : '<p class="hint">No uploaded photos.</p>'}
+        <h2 class="ad-h">Banner images <span class="count">${bn.length}</span></h2>
+        ${bn.length ? `<div class="ad-grid wide">${bn.map(([u, p]) => tile(u, p.d, 'banner')).join('')}</div>` : '<p class="hint">No uploaded banners.</p>'}`;
+    };
+    pane.onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const fig = b.closest('.ad-tile');
+      if (b.dataset.img) { showImage(fig.querySelector('img').src); return; }
+      if ('rm' in b.dataset && confirmClick(b)) run(fig.dataset.kind === 'photo' ? online.adminRemovePhoto(fig.dataset.uid) : online.adminRemoveBanner(fig.dataset.uid), 'Removed.');
+    };
+    const a = online.watch('photos', v => { photos = v || {}; paint(); }, failed);
+    const b = online.watch('banners', v => { banners = v || {}; paint(); }, failed);
+    return () => { a(); b(); };
+  }
+
+  // ---------- lobby chat ----------
+  function chat() {
+    return online.watchChat('lobby', 100, msgs => {
+      pane.innerHTML = msgs.length ? `<p class="muted small">The last 100 lobby messages, newest first. Game chats can be deleted from inside the game.</p>
+        <ul class="ad-chat">${msgs.slice().reverse().map(m => `<li data-id="${m.id}">${avatar(m.name, 28, m.uid)}<div><span class="chat-meta"><a href="#/profile/${m.uid}"><b>${esc(m.name)}</b></a> ${timeAgo(m.at)}</span><p>${esc(m.text)}</p></div><button class="btn btn-sm btn-ghost" data-del>Delete</button></li>`).join('')}</ul>`
+        : '<p class="hint">No lobby messages.</p>';
+    });
+    // (delete handler below)
+  }
+  pane.addEventListener('click', e => {
+    if (tab !== 'chat') return;
+    const b = e.target.closest('[data-del]');
+    if (b && confirmClick(b, 'Delete?')) run(online.deleteChat('lobby', b.closest('[data-id]').dataset.id));
+  });
+
+  // ---------- tournaments ----------
+  function tournaments() {
+    let rows = [];
+    const paint = () => {
+      pane.innerHTML = rows.length ? `<table class="lb ad-tn"><thead><tr><th>Tournament</th><th>Host</th><th>Status</th><th class="hide-sm">Players</th><th></th></tr></thead><tbody>
+        ${rows.map(t => `<tr data-tid="${t.id}"><td><a href="#/t/${t.id}">${esc(t.icon || '🏆')} ${esc(t.name)}</a>${t.private ? ' <span class="tag">Invite only</span>' : ''}</td><td><a href="#/profile/${t.host}">${esc(t.hostName)}</a></td>
+          <td>${esc(t.status)}</td><td class="hide-sm">${Object.keys(t.players || {}).length}/${t.max}</td>
+          <td class="ad-row-btns">${t.status === 'open' || t.status === 'running' ? '<button class="btn btn-sm" data-cancel>Cancel</button>' : ''}<button class="btn btn-sm btn-ghost" data-del>Delete</button></td></tr>`).join('')}
+        </tbody></table>` : '<p class="hint">No tournaments.</p>';
+    };
+    pane.onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const tid = b.closest('[data-tid]').dataset.tid;
+      if ('cancel' in b.dataset && confirmClick(b)) run(online.adminCancelTournament(tid), 'Tournament cancelled.');
+      if ('del' in b.dataset && confirmClick(b, 'Delete?')) run(online.adminDeleteTournament(tid), 'Tournament deleted.');
+    };
+    return online.watchQuery('tournaments', 'createdAt', 200, r => { rows = r; paint(); }, failed);
+  }
+
+  function showImage(src) {
+    const dlg = document.getElementById('dialog');
+    dlg.innerHTML = `<form method="dialog" class="dlg ad-imgdlg"><img src="${src}" alt="Full size image"><div class="dlg-actions"><button class="btn" value="close">Close</button></div></form>`;
+    dlg.showModal();
+  }
+
+  show();
+}
+
+function device(ua = '') {
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'Chromebook' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : '';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  return [br, os].filter(Boolean).join(' on ');
+}

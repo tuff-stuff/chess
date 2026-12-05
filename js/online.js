@@ -6,7 +6,7 @@ import {
 import { START_RATING, CATEGORIES, tc, category, baseMs, plyCount, clocks, newRating } from './logic.js';
 import * as T from './tourney.js';
 
-export const me = { uid: null, name: null, profile: null };
+export const me = { uid: null, name: null, profile: null, admin: false };
 
 const blankProfile = name => ({
   name,
@@ -26,6 +26,7 @@ export async function startSession(user, onProfile) {
   const snap = await get(pRef);
   if (!snap.exists()) await set(pRef, blankProfile(me.name));
   else if (!snap.val().lname && snap.val().name) set(ref(db, `users/${user.uid}/lname`), snap.val().name.toLowerCase()).catch(() => {});
+  me.admin = !!(await get(ref(db, `admins/${user.uid}`)).then(s => s.val()).catch(() => false));
   const unsub = onValue(pRef, s => { me.profile = s.val(); if (me.profile) me.name = me.profile.name; onProfile(me.profile); });
   // Presence: shown in "Online now" while this tab is connected.
   const statusRef = ref(db, `status/${user.uid}`);
@@ -67,11 +68,12 @@ const chatPath = room => (room.startsWith('t_') ? `tchat/${room.slice(2)}` : `ch
 export function watchChat(room, n, cb) {
   return onValue(query(ref(db, chatPath(room)), limitToLast(n)), s => {
     const rows = [];
-    s.forEach(c => { rows.push(c.val()); });
+    s.forEach(c => { rows.push({ id: c.key, ...c.val() }); });
     cb(rows);
   });
 }
 
+export const deleteChat = (room, id) => remove(ref(db, `${chatPath(room)}/${id}`));
 export const sendChat = (room, text) => set(push(ref(db, chatPath(room))), { uid: me.uid, name: me.name, text, at: serverTimestamp() });
 
 // ---- Customization ----
@@ -422,6 +424,30 @@ export const acceptFriend = (uid, name) => update(ref(db), {
 export const declineFriend = uid => update(ref(db), { [`friendReqs/${me.uid}/${uid}`]: null, [`friendSent/${uid}/${me.uid}`]: null });
 export const cancelFriendRequest = uid => update(ref(db), { [`friendReqs/${uid}/${me.uid}`]: null, [`friendSent/${me.uid}/${uid}`]: null });
 export const removeFriend = uid => update(ref(db), { [`friends/${me.uid}/${uid}`]: null, [`friends/${uid}/${me.uid}`]: null });
+
+// ---- Bug and idea reports ----
+export async function sendReport({ type, text, page, shot }) {
+  const rRef = push(ref(db, 'reports'));
+  await set(rRef, {
+    uid: me.uid, name: me.name, type, text, page: page || '', ua: navigator.userAgent.slice(0, 200),
+    at: serverTimestamp(), status: 'new', ...(shot ? { shot } : {}),
+  });
+  return rRef.key;
+}
+
+// ---- Admin (rules only let accounts listed under admins/ do these) ----
+export const setReportStatus = (id, status) => set(ref(db, `reports/${id}/status`), status);
+export const deleteReport = id => remove(ref(db, `reports/${id}`));
+export const banUser = (uid, name, reason) => set(ref(db, `bans/${uid}`), { name, reason: reason || '', by: me.name, at: serverTimestamp() });
+export const unbanUser = uid => remove(ref(db, `bans/${uid}`));
+export const adminRemovePhoto = uid => remove(ref(db, `photos/${uid}`));
+export const adminRemoveBanner = async uid => {
+  await remove(ref(db, `banners/${uid}`));
+  await update(ref(db, `users/${uid}/custom`), { banner: 'meadow', bv: null });
+};
+export const adminClearBio = uid => set(ref(db, `users/${uid}/custom/bio`), '');
+export const adminCancelTournament = tid => set(ref(db, `tournaments/${tid}/status`), 'cancelled');
+export const adminDeleteTournament = tid => remove(ref(db, `tournaments/${tid}`));
 
 // ---- Tournaments ----
 // The whole tournament lives at tournaments/{tid}; every change is a transaction run through ./tourney.js,

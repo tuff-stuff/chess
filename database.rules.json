@@ -19,7 +19,8 @@
         "custom": {
           "bio": {
             ".validate": "newData.isString() && newData.val().length <= 80"
-          }
+          },
+          ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
         },
         "lname": {
           ".validate": "newData.isString() && newData.val() === newData.parent().child(\"name\").val().toLowerCase()"
@@ -29,9 +30,10 @@
     "photos": {
       "$uid": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === $uid || (root.child('admins').child(auth.uid).val() === true && !newData.exists()))",
         ".validate": "newData.hasChildren(['d', 'v']) && newData.child('d').isString() && newData.child('d').val().beginsWith('data:image/') && newData.child('d').val().length < 60000"
-      }
+      },
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true"
     },
     "h2h": {
       "$uid": {
@@ -80,7 +82,7 @@
       "$room": {
         ".read": "auth != null",
         "$msg": {
-          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid)",
+          ".write": "auth != null && ((!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid)))",
           ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now"
         }
       }
@@ -91,7 +93,7 @@
         "endedAt"
       ],
       "$gid": {
-        ".write": "auth != null && (!data.exists() || data.child('white').val() === auth.uid || data.child('black').val() === auth.uid || data.child('status').val() === 'open')"
+        ".write": "auth != null && ((!data.exists() && !root.child('bans').child(auth.uid).exists()) || data.child('white').val() === auth.uid || data.child('black').val() === auth.uid || data.child('status').val() === 'open')"
       }
     },
     "tournaments": {
@@ -100,7 +102,7 @@
         "createdAt"
       ],
       "$tid": {
-        ".write": "auth != null && (newData.exists() || data.child('host').val() === auth.uid)",
+        ".write": "auth != null && ((newData.exists() && (data.exists() || !root.child('bans').child(auth.uid).exists())) || data.child('host').val() === auth.uid || root.child('admins').child(auth.uid).val() === true)",
         ".validate": "newData.hasChildren(['name', 'host', 'format', 'tc'])",
         "host": {
           ".validate": "!data.exists() || data.val() === newData.val()"
@@ -128,7 +130,7 @@
       "$to": {
         ".read": "auth != null && auth.uid === $to",
         "$from": {
-          ".write": "auth != null && (auth.uid === $from || (auth.uid === $to && !newData.exists()))"
+          ".write": "auth != null && ((auth.uid === $from && (!newData.exists() || !root.child('bans').child(auth.uid).exists())) || (auth.uid === $to && !newData.exists()))"
         }
       }
     },
@@ -144,7 +146,7 @@
       "$tid": {
         ".read": "auth != null",
         "$msg": {
-          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && (root.child('tournaments').child($tid).child('players').child(auth.uid).exists() || root.child('tournaments').child($tid).child('host').val() === auth.uid)",
+          ".write": "auth != null && ((!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && (root.child('tournaments').child($tid).child('players').child(auth.uid).exists() || root.child('tournaments').child($tid).child('host').val() === auth.uid)))",
           ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now"
         }
       }
@@ -152,8 +154,31 @@
     "banners": {
       "$uid": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === $uid || (root.child('admins').child(auth.uid).val() === true && !newData.exists()))",
         ".validate": "newData.hasChildren(['d', 'v']) && newData.child('d').isString() && newData.child('d').val().beginsWith('data:image/') && newData.child('d').val().length < 150000"
+      },
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true"
+    },
+    "admins": {
+      "$uid": {
+        ".read": "auth != null"
+      }
+    },
+    "bans": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true"
+      }
+    },
+    "reports": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".indexOn": [
+        "at"
+      ],
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid && !root.child('bans').child(auth.uid).exists()) || root.child('admins').child(auth.uid).val() === true)",
+        ".validate": "newData.hasChildren(['uid', 'name', 'type', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 2000 && (newData.child('type').val() === 'bug' || newData.child('type').val() === 'idea') && (!newData.child('shot').exists() || (newData.child('shot').isString() && newData.child('shot').val().beginsWith('data:image/') && newData.child('shot').val().length < 500000))"
       }
     }
   }
