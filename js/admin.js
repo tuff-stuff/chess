@@ -4,8 +4,9 @@
 import { esc, avatar, toast, timeAgo, bannerBg } from './ui.js';
 import { START_RATING, CATEGORIES, tc, label, REASONS } from './logic.js';
 import { GITHUB_REPO } from './report-config.js';
+import { watchList, WATCH } from './watch.js';
 
-const TABS = [['reports', 'Reports'], ['players', 'Players'], ['games', 'Games'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments']];
+const TABS = [['reports', 'Reports'], ['players', 'Players'], ['games', 'Games'], ['cheats', 'Cheat watch'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments']];
 
 export function adminView(view, { online, cleanups, nav }) {
   if (!online.me.admin) {
@@ -27,7 +28,7 @@ export function adminView(view, { online, cleanups, nav }) {
     pane.onclick = null;
     view.querySelectorAll('.ad-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     pane.innerHTML = '<p class="hint">Loading…</p>';
-    stop = { reports, players, games, images, chat, tournaments }[tab]() || null;
+    stop = { reports, players, games, cheats, images, chat, tournaments }[tab]() || null;
   };
   view.querySelector('.ad-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; show(); } };
   cleanups.push(() => stop?.());
@@ -167,6 +168,36 @@ export function adminView(view, { online, cleanups, nav }) {
       if (b && confirmClick(b, 'Delete?')) { b.disabled = true; run(online.adminDeleteGame(b.closest('[data-gid]').dataset.gid), 'Game deleted.'); }
     };
     return online.watchQuery('games', 'endedAt', 200, r => { rows = r; paint(); }, failed);
+  }
+
+  // ---------- cheat watch ----------
+  function cheats() {
+    let flags = [];
+    const KIND = { pair: 'Same opponent', quick: 'Quick losses', jump: 'Rating jump' };
+    const paint = () => {
+      pane.innerHTML = `<p class="muted small">Patterns in the last ${WATCH.days} days of rated games that can mean someone is boosting a rating, for example by playing a second account. They aren't proof: look at the games first. Deleting the games takes back the rating points and results they gave.</p>
+        ${flags.length ? `<div class="ad-reports">${flags.map((f, i) => `
+          <article class="card ad-report" data-i="${i}">
+            <header><span class="ad-type ${f.kind === 'jump' ? 'idea' : 'bug'}">${KIND[f.kind]}</span>
+              ${f.uids.map(u => `<a class="person" href="#/profile/${u}">${avatar(names[u], 24, u)}<b>${esc(names[u])}</b></a>`).join('')}</header>
+            <p class="ad-text">${esc(f.text)}</p>
+            <p class="small">${f.gids.slice(0, 12).map((g, j) => `<a href="#/game/${g}">Game ${j + 1}</a>`).join(' · ')}${f.gids.length > 12 ? ` · and ${f.gids.length - 12} more` : ''}</p>
+            <footer><button class="btn btn-sm btn-ghost" data-del>Delete these ${f.gids.length} games</button></footer>
+          </article>`).join('')}</div>` : '<p class="hint">Nothing looks odd this week.</p>'}`;
+    };
+    const names = {};
+    pane.onclick = async e => {
+      const b = e.target.closest('[data-del]');
+      if (!b || !confirmClick(b, 'Delete them all?')) return;
+      b.disabled = true;
+      const f = flags[b.closest('[data-i]').dataset.i];
+      run((async () => { for (const gid of f.gids) await online.adminDeleteGame(gid); })(), 'Games deleted.');
+    };
+    return online.watchQuery('games', 'endedAt', 500, rows => {
+      for (const g of rows) { names[g.white] = g.wName; names[g.black] = g.bName; }
+      flags = watchList(rows, Date.now());
+      paint();
+    }, failed);
   }
 
   // ---------- photos and banners ----------
