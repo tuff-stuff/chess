@@ -253,10 +253,17 @@ function home() {
         ${CATEGORIES.map(c => `<a class="rating-chip rc-${c}" href="#/leaderboard?cat=${c}"><span class="rc-badge">${icon(c)}</span><span class="rc-text"><b>${p.ratings?.[c] ?? START_RATING}</b><span>${c}</span></span></a>`).join('')}
       </div>
       <div class="card play-card">
-        <div class="tc-picker"></div>
-        <button class="more-btn" type="button" aria-expanded="false">More time controls</button>
         <div class="play-actions">
-          <button class="btn btn-primary btn-xl" data-act="seek"><span>Play</span><small class="tc-now"></small></button>
+          <div class="play-main">
+            <div class="tc-drop">
+              <button class="tc-select" type="button" aria-expanded="false" aria-haspopup="true" aria-label="Time control"></button>
+              <div class="tc-pop" hidden>
+                <div class="tc-picker"></div>
+                <button class="more-btn" type="button" aria-expanded="false">More time controls</button>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-xl" data-act="seek"><span>Play</span><small class="tc-now"></small></button>
+          </div>
           <div class="play-secondary">
             <button class="btn" data-act="friend">${svgUsers()}Challenge a friend</button>
             <button class="btn" data-act="bots">${icon('bot')}Play a bot</button>
@@ -270,13 +277,13 @@ function home() {
           <button class="btn" data-act="cancel-seek">Cancel</button>
         </div>
       </div>
+      <div class="card list-card" id="my-games-card" hidden><h2>Your games</h2><ul class="games-list" id="my-games"></ul></div>
+      <div class="card list-card"><h2>Latest results</h2><ul class="feed" id="feed"><li class="hint">Loading…</li></ul><a class="see-all" href="#/leaderboard">Leaderboard</a></div>
     </div>
     <aside class="home-side">
       <div class="card list-card"><h2>Friends <span class="count" id="friend-count"></span></h2><ul class="people" id="friend-list"><li class="hint">Loading…</li></ul><a class="see-all" href="#/friends">Add friends</a></div>
       <div class="card list-card"><h2>Online now <span class="count" id="online-count"></span></h2><ul class="people" id="online-list"><li class="hint">Loading…</li></ul></div>
       <div class="card list-card lobby-card"><h2>Lobby chat</h2><div id="lobby-chat"></div></div>
-      <div class="card list-card" id="my-games-card" hidden><h2>Your games</h2><ul class="games-list" id="my-games"></ul></div>
-      <div class="card list-card"><h2>Latest results</h2><ul class="feed" id="feed"><li class="hint">Loading…</li></ul><a class="see-all" href="#/leaderboard">Leaderboard</a></div>
     </aside>
   </section>`;
 
@@ -286,9 +293,20 @@ function home() {
       const items = TIME_CONTROLS.filter(t => category(t) === cat && (showMore || !t.more));
       return `<div class="tc-group"><div class="tc-label">${icon(cat)}${name}</div><div class="tc-row">${items.map(t => `<button class="tc ${t.id === selected ? 'on' : ''}" data-tc="${t.id}" aria-pressed="${t.id === selected}">${label(t)}</button>`).join('')}</div></div>`;
     }).join('');
-    view.querySelector('.tc-now').textContent = `${label(tc(selected))} · ${cap(category(tc(selected)))}`;
+    const cat = category(tc(selected));
+    view.querySelector('.tc-now').textContent = `${label(tc(selected))} · ${cap(cat)}`;
+    view.querySelector('.tc-select').innerHTML = `<span class="tc-sel-ic tc-c-${cat}">${icon(cat)}</span><span class="tc-sel-text"><small>Time control</small><b>${label(tc(selected))}</b><em>${cap(cat)}</em></span><svg class="tc-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
   };
   paintPicker();
+  // The time controls open as a drop-down under the picker button, so Play stays near the top.
+  const drop = view.querySelector('.tc-drop'), pop = view.querySelector('.tc-pop'), sel = view.querySelector('.tc-select');
+  const openPop = open => { pop.hidden = !open; sel.setAttribute('aria-expanded', String(open)); drop.classList.toggle('open', open); };
+  sel.onclick = () => openPop(pop.hidden);
+  const outside = e => { if (!pop.hidden && !drop.contains(e.target)) openPop(false); };
+  const onKey = e => { if (e.key === 'Escape' && !pop.hidden) { openPop(false); sel.focus(); } };
+  document.addEventListener('pointerdown', outside);
+  document.addEventListener('keydown', onKey);
+  cleanups.push(() => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', onKey); });
   picker.onclick = e => {
     const b = e.target.closest('.tc');
     if (!b) return;
@@ -296,6 +314,8 @@ function home() {
     localStorage.setItem('tc', selected);
     paintPicker();
     sound.play('premove');
+    openPop(false);
+    sel.focus();
   };
   const more = view.querySelector('.more-btn');
   more.onclick = () => { showMore = !showMore; more.setAttribute('aria-expanded', String(showMore)); more.textContent = showMore ? 'Fewer time controls' : 'More time controls'; paintPicker(); };
@@ -811,11 +831,13 @@ boot();
 // Local design previews only: on localhost, window.__dev can show signed-in pages with sample data.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.__dev = {
-    show(page, fakeOnline) {
-      online = fakeOnline; user = { uid: fakeOnline.me.uid }; authReady = true;
+    // Signs in a fake session (any missing method resolves to null) and shows the current route.
+    show(fakeOnline) {
+      online = new Proxy(fakeOnline, { get: (o, k) => (k in o ? o[k] : (k === 'then' ? undefined : (...a) => { const cb = a.find(x => typeof x === 'function'); if (!cb) return Promise.resolve(null); setTimeout(() => cb(null)); return () => {}; })) });
+      user = { uid: fakeOnline.me.uid }; authReady = true;
       document.body.classList.add('signed-in'); document.body.classList.remove('auth-mode');
       paintUser(fakeOnline.me.profile);
-      cleanup(); ({ home })[page]();
+      route();
     },
   };
 }
