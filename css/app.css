@@ -355,13 +355,13 @@ em.down, .down { color: var(--loss); font-style: normal; font-weight: 800; }
 .oc-head.win ~ .oc-x { color: var(--accent-ink); }
 
 /* ---------- auth ---------- */
-.auth { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; max-width: 1100px; margin: 0 auto; padding: 32px; }
+.auth { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(24px, 4vw, 48px); align-items: center; max-width: 1100px; margin: 0 auto; padding: clamp(16px, 3vh, 32px) 32px; }
 #view:has(.auth) { padding: 0; max-width: none; }
-.brand-lg { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 800; margin-bottom: 28px; }
+.brand-lg { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 800; margin-bottom: clamp(12px, 3vh, 28px); }
 .brand-lg .logo { width: 64px; height: 64px; }
-.auth-hero h1 { font-size: clamp(32px, 4.4vw, 50px); letter-spacing: -.03em; max-width: 13ch; }
+.auth-hero h1 { font-size: clamp(28px, min(4.4vw, 6vh), 50px); letter-spacing: -.03em; max-width: 13ch; margin: 0; }
 .lead { font-size: 18px; color: var(--muted); margin: 16px 0 28px; max-width: 44ch; }
-.demo-board { width: min(380px, 100%); }
+.auth-hero .demo-board { width: min(380px, 100%, calc(100dvh - 290px)); min-width: 200px; margin-top: clamp(20px, 4vh, 36px); }
 .demo-board .piece { cursor: default; transition-duration: .45s; }
 .auth-card { padding: 28px; display: flex; flex-direction: column; gap: 16px; max-width: 420px; width: 100%; justify-self: end; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 12px; padding: 4px; }
@@ -968,4 +968,14 @@ a.tn-card:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,
   .tn-layout { grid-template-columns: 1fr; }
   .tn-side { position: static; }
   .tn-chat { height: 300px; }
+}
+/* short laptop screens: tighten the sign-in card so the page fits without scrolling */
+@media (max-height: 720px) and (min-width: 861px) {
+  .auth-card { padding: 20px 24px; gap: 12px; }
+  .auth-form { gap: 8px; }
+  .auth-form label { gap: 4px; }
+  .auth-form input { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
+  .auth-card .btn-lg { min-height: 44px; }
+  .auth-card .field-hint { margin: -4px 0 0; }
+  .auth-card .or { margin: 0; }
 }
