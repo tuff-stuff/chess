@@ -3,6 +3,7 @@
 // and the database rules refuse these actions from anyone else.
 import { esc, avatar, toast, timeAgo, bannerBg } from './ui.js';
 import { START_RATING, CATEGORIES } from './logic.js';
+import { GITHUB_REPO } from './report-config.js';
 
 const TABS = [['reports', 'Reports'], ['players', 'Players'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments']];
 
@@ -59,6 +60,7 @@ export function adminView(view, { online, cleanups, nav }) {
             ${r.shot ? `<button class="ad-shot" data-shot="${r.id}" aria-label="Open screenshot"><img src="${r.shot}" alt="Screenshot from ${esc(r.name)}"></button>` : ''}
             <footer>
               ${r.status === 'done' ? '<button class="btn btn-sm" data-reopen>Reopen</button>' : '<button class="btn btn-sm btn-primary" data-done>Mark done</button>'}
+              <a class="btn btn-sm" href="${claudeIssueUrl(r)}" target="_blank" rel="noopener" title="Opens a GitHub issue that asks Claude to work on this">Send to Claude</a>
               <button class="btn btn-sm btn-ghost" data-del>Delete</button>
               <span class="muted small ad-ua" title="${esc(r.ua || '')}">${esc(device(r.ua))}</span>
             </footer>
@@ -215,6 +217,25 @@ export function adminView(view, { online, cleanups, nav }) {
   }
 
   show();
+}
+
+// A pre-filled GitHub issue that asks Claude to work on a report. The repo is public,
+// so the player's name is left out.
+function claudeIssueUrl(r) {
+  const first = r.text.split('\n')[0].slice(0, 70);
+  const body = [
+    `@claude ${r.type === 'bug' ? 'please fix this bug a player reported.' : 'please build this idea a player suggested, if it fits the site.'}`,
+    '',
+    r.text.split('\n').map(line => `> ${line}`).join('\n'),
+    '',
+    `Page: ${r.page || '#/'}`,
+    `Device: ${device(r.ua) || 'unknown'}`,
+    r.shot ? 'The player attached a screenshot (it is on the admin page; drag it in here if it helps).' : '',
+    '',
+    'Open a pull request with the change. Do not push to main.',
+  ].join('\n');
+  const title = `${r.type === 'bug' ? 'Bug' : 'Idea'}: ${first}`;
+  return `https://github.com/${GITHUB_REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 }
 
 function device(ua = '') {

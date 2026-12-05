@@ -8,6 +8,7 @@ import { customizeView } from './customize.js';
 import { reviewView } from './reviewpage.js';
 import { friendsView } from './friends.js';
 import { adminView } from './admin.js';
+import { archiveView } from './archive.js';
 import { openReport } from './report.js';
 import { tournamentsView, createTournamentView, tournamentView } from './tournaments.js';
 import { GameView, canMateAfter } from './game.js';
@@ -110,6 +111,7 @@ const routes = [
   [/^#\/tournaments/, () => needAuth(() => tournamentsView(view, { online, cleanups, nav }))],
   [/^#\/t\/([\w-]+)/, m => needAuth(() => tournamentView(view, m[1], { online, cleanups, nav }))],
   [/^#\/game\/([\w-]+)/, m => needAuth(() => gameView(m[1]))],
+  [/^#\/games\/?([\w-]*)/, m => needAuth(() => archiveView(view, m[1], { online, cleanups }))],
   [/^#\/admin/, () => needAuth(() => adminView(view, { online, cleanups, nav }))],
   [/^#\/friends/, () => needAuth(() => friendsView(view, { online, cleanups, challenge: t => challengeDialog(localStorage.getItem('tc') || '10+0', t) }))],
   [/^#\/leaderboard/, () => needAuth(leaderboard)],
@@ -760,7 +762,7 @@ async function profile(uid) {
         <div class="tn-trophies">${Object.entries(u.trophies).sort((a, b) => a[1].place - b[1].place || b[1].at - a[1].at).map(([tid, x]) => `<a class="tn-trophy p${x.place}" href="#/t/${tid}"><span class="tt-icon">${esc(x.icon || '🏆')}</span><span class="tt-medal">${['', '1st', '2nd', '3rd'][x.place] || x.place}</span><b>${esc(x.name)}</b><small>${timeAgo(x.at)}</small></a>`).join('')}</div>
       </div>` : ''}
       <div class="card">
-        <h2>Recent games</h2>
+        <h2 class="h2-link">Recent games<a class="see-all" href="#/games/${encodeURIComponent(u.name)}">All games${s.played ? ` (${s.played})` : ''} ›</a></h2>
         ${recent.length ? `<ul class="recent">${recent.map(([gid, e]) => `<li><a href="#/game/${gid}">
           <span class="res ${e.result}">${e.result === 'win' ? 'W' : e.result === 'loss' ? 'L' : 'D'}</span>
           <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[e.reason] || e.reason)} · played ${e.color === 'w' ? 'White' : 'Black'}</small></span>

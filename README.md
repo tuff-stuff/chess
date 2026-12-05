@@ -19,6 +19,7 @@ Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts
 - Friends: add people by username, accept or decline requests, see which friends are online or playing, and challenge them in one click. The challenge dialog also takes a username to send a challenge straight to that player
 - Admin page (`#/admin`): read bug reports and ideas (with screenshots), find players, remove photos, banners and bios, ban or unban accounts, delete lobby chat messages, and cancel or delete tournaments. Admins can also delete any chat message with the × next to it
 - Feedback button (speech bubble, bottom left): players report bugs or share ideas with a screenshot (capture the page, upload, or paste). Reports are saved for the admin page and emailed through Web3Forms (`js/report-config.js`)
+- Game archive (`#/games/<name>`, linked from each profile): every finished online game with filters for time control, result, color and opponent, win/draw/loss totals, and one-click Game Review
 - Game Review with Coach Juniper: after any game, the engine checks every move and labels it (brilliant, great, best, excellent, good, book, inaccuracy, mistake, miss, blunder), gives both players an accuracy score and a game rating, draws an evaluation graph, names the opening, explains each mistake, shows the best move, and lets you retry the position
 - Tournaments that anyone can run: knockout (with byes, best of 1, 3 or 5, sudden death and an optional third-place match), round robin (single or double) or Swiss (3 to 9 rounds). The host picks the name, icon, banner, prize, time control, rated or casual, seeding, no-show forfeit time, rating range, open or invite-link only, and a manual or scheduled start. Knockouts get a live visual bracket (hover a player to trace their path, zoom, live game badges), round robins a crosstable, Swiss events their rounds and standings with tiebreaks. Players press Ready, the game starts on its own, results move the bracket forward, and the podium gets trophies (1st place unlocks the Champion avatar frame)
 
@@ -37,6 +38,15 @@ Players only ever see a username and a password. Behind the scenes the username 
 ## Making someone an admin
 
 In Firebase open Realtime Database → Data, click **+** on the root, and add `admins` → `<their user id>` → `true`. A player’s user id is the last part of their profile link (`#/profile/<id>`). They need to sign out and back in once.
+
+## Claude fixes from GitHub
+
+Mention `@claude` in an issue or comment on this repo (for example "@claude fix this") and Claude makes the change on a new branch for you to review. On the admin page, **Send to Claude** on a report opens a ready-made issue. Only the repo owner can trigger it (`.github/workflows/claude.yml`). Nothing reaches the site until you merge the pull request. Project notes for Claude are in `CLAUDE.md`.
+
+One-time setup:
+1. Install the Claude GitHub app on this repo: https://github.com/apps/claude
+2. Get a token: in a terminal with Claude Code installed, run `claude setup-token` and copy what it prints.
+3. On GitHub: repo → Settings → Secrets and variables → Actions → **New repository secret**, name `CLAUDE_CODE_OAUTH_TOKEN`, paste the token.
 
 ## Run locally
 
