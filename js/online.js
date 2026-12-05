@@ -538,18 +538,6 @@ export async function adminDeleteGame(gid) {
   await update(ref(db), gone);
 }
 
-// Puts a player back to a fresh start: starting ratings, no results, no game history.
-export function adminResetPlayer(uid) {
-  return update(ref(db), {
-    [`users/${uid}/ratings`]: Object.fromEntries(CATEGORIES.map(c => [c, START_RATING])),
-    [`users/${uid}/games`]: Object.fromEntries(CATEGORIES.map(c => [c, 0])),
-    [`users/${uid}/stats`]: { wins: 0, losses: 0, draws: 0, played: 0, streak: 0, bestStreak: 0 },
-    [`users/${uid}/applied`]: null,
-    [`userGames/${uid}`]: null,
-    [`h2h/${uid}`]: null,
-  });
-}
-
 // ---- Tournaments ----
 // The whole tournament lives at tournaments/{tid}; every change is a transaction run through ./tourney.js,
 // so whichever player's browser notices a finished game can advance the bracket.

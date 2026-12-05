@@ -1,4 +1,4 @@
-// Admin page: bug and idea reports, players (ban, reset, remove photo/banner/bio), games, uploaded images,
+// Admin page: bug and idea reports, players (ban, remove photo/banner/bio), games, uploaded images,
 // lobby chat and tournaments. Only accounts listed under admins/ in the database can open it,
 // and the database rules refuse these actions from anyone else.
 import { esc, avatar, toast, timeAgo, bannerBg } from './ui.js';
@@ -109,7 +109,6 @@ export function adminView(view, { online, cleanups, nav }) {
             <button class="btn" data-rm-photo ${photo?.d ? '' : 'disabled'}>Remove photo</button>
             <button class="btn" data-rm-banner ${banner?.d ? '' : 'disabled'}>Remove banner</button>
             <button class="btn" data-rm-bio ${u.custom?.bio ? '' : 'disabled'}>Clear bio</button>
-            <button class="btn" data-reset title="Ratings back to ${START_RATING}, results to zero, game history cleared">Reset ratings and games</button>
             ${uid === online.me.uid ? '' : ban ? '<button class="btn btn-primary" data-unban>Unban</button>' : '<input class="ad-reason" placeholder="Reason (they will see it)" maxlength="120"><button class="btn btn-danger" data-ban>Ban</button>'}
           </div>
           ${ban ? `<p class="muted small">Banned ${timeAgo(ban.at)} by ${esc(ban.by)}${ban.reason ? `: “${esc(ban.reason)}”` : ''}</p>` : ''}
@@ -135,7 +134,6 @@ export function adminView(view, { online, cleanups, nav }) {
       if ('rmPhoto' in b.dataset && confirmClick(b)) run(online.adminRemovePhoto(uid), 'Photo removed.');
       if ('rmBanner' in b.dataset && confirmClick(b)) run(online.adminRemoveBanner(uid), 'Banner removed.');
       if ('rmBio' in b.dataset && confirmClick(b)) run(online.adminClearBio(uid), 'Bio cleared.');
-      if ('reset' in b.dataset && confirmClick(b, `Reset ${name}?`)) run(online.adminResetPlayer(uid), `${name} is back to a fresh start.`);
       if ('ban' in b.dataset && confirmClick(b, `Ban ${name}?`)) run(online.banUser(uid, name, card.querySelector('.ad-reason')?.value.trim()), `${name} is banned.`);
       if ('unban' in b.dataset) run(online.unbanUser(uid), `${name} is unbanned.`);
     };
