@@ -1,4 +1,4 @@
-// Game sounds: soft wooden taps and marimba tones in /sounds (made by tools/softsounds.py), with synthesized fallbacks while they load (or if they fail).
+// Game sounds: ElevenLabs recordings in /sounds, with synthesized fallbacks while they load (or if they fail).
 let ctx;
 let enabled = localStorage.getItem('sound') !== 'off';
 const FILES = ['move', 'capture', 'castle', 'check', 'promote', 'start', 'win', 'end', 'lowtime', 'notify', 'chat', 'illegal'];
@@ -72,16 +72,16 @@ function tone(t, freq, dur, gain = 0.15, type = 'sine') {
 }
 
 const SOUNDS = {
-  move: t => knock(t, { freq: 900, gain: 0.6 }),
+  move: t => knock(t, { freq: 1100 }),
   capture: t => { knock(t, { freq: 1500, gain: 1, decay: 0.05 }); knock(t + 0.035, { freq: 800, gain: 0.7 }); },
   castle: t => { knock(t, { freq: 1100 }); knock(t + 0.09, { freq: 950 }); },
   check: t => { knock(t, { freq: 1300 }); tone(t, 880, 0.18, 0.08, 'triangle'); },
   promote: t => { knock(t, { freq: 1100 }); tone(t + 0.04, 1046, 0.25, 0.07, 'triangle'); },
   premove: t => knock(t, { freq: 1800, gain: 0.4, decay: 0.03 }),
-  illegal: t => knock(t, { freq: 500, gain: 0.5, decay: 0.08 }),
+  illegal: t => tone(t, 180, 0.15, 0.12, 'square'),
   start: t => { tone(t, 523, 0.18); tone(t + 0.12, 784, 0.3); },
   end: t => { tone(t, 784, 0.18); tone(t + 0.12, 523, 0.35); },
   win: t => { tone(t, 523, 0.15); tone(t + 0.1, 659, 0.15); tone(t + 0.2, 1046, 0.45); },
-  lowtime: t => { tone(t, 880, 0.12, 0.08); tone(t + 0.18, 880, 0.12, 0.08); },
+  lowtime: t => { tone(t, 1200, 0.08, 0.1, 'square'); tone(t + 0.14, 1200, 0.08, 0.1, 'square'); },
   notify: t => { tone(t, 988, 0.12, 0.1); tone(t + 0.1, 1318, 0.25, 0.1); },
 };
