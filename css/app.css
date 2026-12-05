@@ -709,11 +709,11 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .bubble-head:empty { display: none; }
 .bubble-text { font-size: 15px; font-weight: 600; }
 .link { border: 0; background: none; color: var(--accent-text); font-weight: 800; cursor: pointer; padding: 0; text-decoration: underline; }
-.cls-ic { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 3px; border-radius: 99px; background: var(--cc); color: #fff; font-size: 11px; font-weight: 900; flex: none; box-shadow: 0 1px 2px rgba(0,0,0,.25); line-height: 1; }
-.cls-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--cc); display: inline-block; margin-right: 6px; flex: none; }
+.cls-ic { display: inline-block; width: 24px; height: 24px; flex: none; vertical-align: middle; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); user-select: none; }
+.cls-mini { width: 15px; height: 15px; margin-right: 5px; flex: none; vertical-align: -2px; }
 .board .badges { z-index: 6; pointer-events: none; }
 .sq-badge { position: absolute; transform: translate(-62%, -38%); }
-.sq-badge .cls-ic { min-width: 4.6cqi; height: 4.6cqi; font-size: 2.2cqi; animation: pop-in .25s cubic-bezier(.3, 1.6, .5, 1); }
+.sq-badge .cls-ic { width: 6.4cqi; height: 6.4cqi; animation: pop-in .25s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes pop-in { from { transform: scale(0); } }
 .rv-progress { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-weight: 600; font-size: 14px; }
 .rv-bar { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }

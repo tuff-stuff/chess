@@ -2,16 +2,16 @@
 // Pure functions (no DOM, no chess.js) so they can be tested in Node.
 
 export const CLASSES = {
-  brilliant: { name: 'Brilliant', sym: '!!', color: '#1fb8a6' },
-  great: { name: 'Great', sym: '!', color: '#5b8fd6' },
-  best: { name: 'Best', sym: '★', color: '#7fb547' },
-  excellent: { name: 'Excellent', sym: '👍', color: '#8fbf5f' },
-  good: { name: 'Good', sym: '✓', color: '#90a98a' },
-  book: { name: 'Book', sym: '📖', color: '#a8865f' },
-  inaccuracy: { name: 'Inaccuracy', sym: '?!', color: '#e8b923' },
-  mistake: { name: 'Mistake', sym: '?', color: '#f08c3e' },
-  miss: { name: 'Miss', sym: '✕', color: '#ee6b5a' },
-  blunder: { name: 'Blunder', sym: '??', color: '#e0402e' },
+  brilliant: { name: 'Brilliant', sym: '!!', color: '#3fbf9b' },
+  great: { name: 'Great', sym: '!', color: '#6fa3bd' },
+  best: { name: 'Best', sym: '★', color: '#86b814' },
+  excellent: { name: 'Excellent', sym: '👍', color: '#7fad0a' },
+  good: { name: 'Good', sym: '✓', color: '#8fa90c' },
+  book: { name: 'Book', sym: '📖', color: '#d39a78' },
+  inaccuracy: { name: 'Inaccuracy', sym: '?!', color: '#f2b40c' },
+  mistake: { name: 'Mistake', sym: '?', color: '#f6965c' },
+  miss: { name: 'Miss', sym: '✕', color: '#df3e3a' },
+  blunder: { name: 'Blunder', sym: '??', color: '#c9302a' },
 };
 export const SUMMARY_ORDER = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 export const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];

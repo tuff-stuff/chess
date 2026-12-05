@@ -12,7 +12,8 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 export const COACH = { name: 'Coach Juniper', look: { k: 'emoji', e: '🦉', c: 'aurora' } };
 
-const badge = cls => `<span class="cls-ic" style="--cc:${CLASSES[cls].color}" title="${CLASSES[cls].name}">${CLASSES[cls].sym}</span>`;
+// Move-class icons drawn by friends of TGS Chess, in img/review/.
+const badge = cls => `<img class="cls-ic" src="img/review/${cls}.png" alt="${CLASSES[cls].sym}" title="${CLASSES[cls].name}" draggable="false">`;
 
 // game: { moves: [uci], wName, bName, wSrc, bSrc (uid or look), result, reason, myColor }
 export function reviewView(view, game, { cleanups }) {
@@ -145,7 +146,7 @@ export function reviewView(view, game, { cleanups }) {
     list.innerHTML = html;
     list.querySelector('.mv.cur')?.scrollIntoView({ block: 'nearest' });
   }
-  const mv = i => `<button class="mv ${i + 1 === ply ? 'cur' : ''}" data-ply="${i + 1}">${results ? `<span class="cls-dot" style="--cc:${CLASSES[results[i].cls].color}"></span>` : ''}${esc(replay[i].san)}</button>`;
+  const mv = i => `<button class="mv ${i + 1 === ply ? 'cur' : ''}" data-ply="${i + 1}">${results ? `<img class="cls-mini" src="img/review/${results[i].cls}.png" alt="" title="${CLASSES[results[i].cls].name}">` : ''}${esc(replay[i].san)}</button>`;
 
   function paintSummary() {
     const el = $('.rv-summary');
