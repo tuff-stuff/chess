@@ -9,15 +9,15 @@ import { Engine } from './bots.js';
 import { prefs } from './prefs.js';
 
 const HINT_WARN = 'hint-warn-off';
-// Asks before the first hint of a bot game. Resolves true to show the hint.
-function hintWarning() {
+// Asks before the first hint or takeback of a bot game. Resolves true to go ahead.
+function helpWarning(kind) {
   const dlg = document.getElementById('dialog');
   dlg.innerHTML = `
     <form method="dialog" class="dlg">
-      <h2>Use a hint?</h2>
-      <p class="muted dlg-sub">If you win this game after using a hint, the win won’t count toward your bot record, badges or avatar frames.</p>
+      <h2>${kind === 'hint' ? 'Use a hint?' : 'Take back your move?'}</h2>
+      <p class="muted dlg-sub">If you win this game after a hint or a takeback, the win won’t count toward your bot record, badges or avatar frames.</p>
       <label class="cz-toggle"><span><b>Don’t show this again</b></span><input type="checkbox" class="switch" name="off"></label>
-      <div class="dlg-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-primary" value="ok">Show hint</button></div>
+      <div class="dlg-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-primary" value="ok">${kind === 'hint' ? 'Show hint' : 'Take back'}</button></div>
     </form>`;
   dlg.returnValue = ''; // Escape keeps the old value
   dlg.showModal();
@@ -26,6 +26,15 @@ function hintWarning() {
     if (ok && dlg.querySelector('[name=off]').checked) localStorage.setItem(HINT_WARN, '1');
     res(ok);
   }, { once: true }));
+}
+
+// An unfinished bot game is kept here so a refresh picks it up again.
+const BOT_SAVE = 'bot-game';
+export function savedBotGame(uid) {
+  try {
+    const s = JSON.parse(localStorage.getItem(BOT_SAVE));
+    return s?.g?.status === 'active' && (s.g.white === uid || s.g.black === uid) ? s : null;
+  } catch { return null; }
 }
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -89,9 +98,12 @@ export class GameView {
         this.botLine = b.hi;
         this.hints = 0;
         this.takebacks = 0;
+        const r = opts.resume;
+        // The clock doesn't run while the page was closed.
+        if (r) { Object.assign(g, r.g, { lastMoveAt: now }); this.hints = r.hints || 0; this.takebacks = r.takebacks || 0; }
       }
       this.onData(g);
-      if (this.botDef && this.humanColor === 'b') this.botMove();
+      if (this.botDef) this.botMove();
     } else {
       this.unsub = this.online.watch(`games/${opts.gid}`, g => this.onData(g));
     }
@@ -199,6 +211,7 @@ export class GameView {
       if (last && prev && !this.justMoved) moveSound(last, this.chess);
     }
     this.justMoved = false;
+    if (this.botDef) this.saveBot();
     if (g.status === 'over' && prev && prev.status !== 'over') this.gameOver(true);
     else if (g.status === 'over' && !this.finished) this.gameOver(false);
     if (g.rematch?.next && prev && !prev.rematch?.next && this.myColor && g.rematch.offers?.[this.me]) { this.opts.nav(`#/game/${g.rematch.next}`); return; }
@@ -319,6 +332,11 @@ export class GameView {
     if (this.chess.moves({ square: f, verbose: true }).some(m => m.to === t)) setTimeout(() => this.userMove(f, t, p), 0);
   }
 
+  saveBot() {
+    if (this.g.status === 'active') localStorage.setItem(BOT_SAVE, JSON.stringify({ bot: this.botDef.id, color: this.humanColor, g: this.g, hints: this.hints, takebacks: this.takebacks }));
+    else localStorage.removeItem(BOT_SAVE);
+  }
+
   clearPremove() { this.premove = null; this.board.setPremove(null); }
 
   tick() {
@@ -360,8 +378,8 @@ export class GameView {
       this.thinking = false;
       const draw = g.result === '1/2-1/2';
       this.botLine = draw ? 'A draw! Good game.' : won ? this.botDef.lose : this.botDef.win;
-      // A win with hints isn't recorded, so it can't earn badges or avatar frames.
-      if (fresh && this.online?.me?.uid && !(won && this.hints)) {
+      // A win with hints or takebacks isn't recorded, so it can't earn badges or avatar frames.
+      if (fresh && this.online?.me?.uid && !(won && (this.hints || this.takebacks))) {
         const first = await this.online.recordBot(this.botDef.id, draw ? 'd' : won ? 'w' : 'l').catch(() => false);
         if (first && won) toast(`First win against ${this.botDef.name}!${['fern', 'oak', 'redwood'].includes(this.botDef.id) ? ' You unlocked a new avatar frame.' : ''}`, { timeout: 5000 });
       }
@@ -388,7 +406,7 @@ export class GameView {
     const { title, sub } = this.resultText();
     const g = this.g;
     const d = this.ratingChange?.delta;
-    const helped = this.botDef && (this.hints || this.takebacks) ? `<p class="oc-help">${this.hints} ${this.hints === 1 ? 'hint' : 'hints'} · ${this.takebacks} ${this.takebacks === 1 ? 'takeback' : 'takebacks'}${title === 'You won!' && this.hints ? '<br>Wins with hints don’t count toward badges or frames.' : ''}</p>` : '';
+    const helped = this.botDef && (this.hints || this.takebacks) ? `<p class="oc-help">${this.hints} ${this.hints === 1 ? 'hint' : 'hints'} · ${this.takebacks} ${this.takebacks === 1 ? 'takeback' : 'takebacks'}${title === 'You won!' ? '<br>Wins with hints or takebacks don’t count toward badges or frames.' : ''}</p>` : '';
     el.innerHTML = `
       <div class="oc-head ${title === 'You won!' ? 'win' : ''}"><h2>${title}</h2><p>${sub}</p></div>
       <div class="oc-players">
@@ -636,28 +654,33 @@ export class GameView {
       case 'newgame': this.opts.nav(this.botDef ? '#/bots' : this.local ? `#/local/${g.tc}?r=${Date.now()}` : `#/play?seek=${encodeURIComponent(g.tc)}`); break;
       case 'hint': {
         if (!this.botDef || g.status !== 'active' || this.turn !== this.humanColor || this.thinking) break;
-        if (!this.hints && !localStorage.getItem(HINT_WARN) && !(await hintWarning())) break;
+        if (!this.hints && !this.takebacks && !localStorage.getItem(HINT_WARN) && !(await helpWarning('hint'))) break;
         btn.disabled = true;
         const ply = this.ply;
         const u = await this.engine.ask({ fen: START_FEN, moves: this.uci, timeMs: 700, book: true });
         btn.disabled = false;
         if (!u || this.ply !== ply) break;
         this.hints++;
+        this.saveBot();
         this.showPly(this.ply, false);
         this.board.hint(u.slice(0, 2), u.slice(2, 4));
         break;
       }
       case 'takeback': {
         if (!this.botDef || g.status !== 'active') break;
-        const n = this.turn === this.humanColor ? 2 : 1;
-        if (this.ply - n < 0 || (this.humanColor === 'b' && this.ply - n < 1)) break;
+        const back = () => this.turn === this.humanColor ? 2 : 1;
+        const can = () => this.g.status === 'active' && this.ply - back() >= (this.humanColor === 'b' ? 1 : 0);
+        if (!can()) break;
+        if (!this.hints && !this.takebacks && !localStorage.getItem(HINT_WARN) && !(await helpWarning('takeback'))) break;
+        if (!can()) break;
+        const n = back();
         this.engine.cancel();
         this.thinking = false;
         this.clearPremove();
         this.board.arrows.clear(); this.board.renderArrows();
         this.takebacks++;
         this.viewPly = null;
-        this.onData({ ...g, moves: this.uci.slice(0, this.ply - n).join(' '), lastMoveAt: Date.now() });
+        this.onData({ ...this.g, moves: this.uci.slice(0, this.ply - n).join(' '), lastMoveAt: Date.now() });
         break;
       }
       case 'review': this.hideOverCard(); break;

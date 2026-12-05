@@ -11,7 +11,7 @@ import { adminView } from './admin.js';
 import { archiveView } from './archive.js';
 import { openReport } from './report.js';
 import { tournamentsView, createTournamentView, tournamentView } from './tournaments.js';
-import { GameView, canMateAfter } from './game.js';
+import { GameView, canMateAfter, savedBotGame } from './game.js';
 import { mountChat } from './chat.js';
 import { Board } from './board.js';
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
@@ -686,6 +686,8 @@ function reviewLocal() {
 
 // ---------- bots ----------
 
+const botUid = () => (online?.me.profile ? online.me.uid : 'you');
+
 function botsView() {
   const rec = () => online?.me.profile?.bots || {};
   let sel = botById(localStorage.getItem('bot') || 'clover').id;
@@ -726,6 +728,12 @@ function botsView() {
       <label class="field-label">Clock</label>
       <div class="bs-tcs">${BOT_TCS.map(t => `<button class="tc ${t === tcSel ? 'on' : ''}" data-tc="${t}">${t === 'none' ? 'No clock' : label(tc(t))}</button>`).join('')}</div>
       <button class="btn btn-primary btn-xl" data-act="play"><span>Play ${esc(b.name)}</span></button>`;
+    const left = savedBotGame(botUid());
+    if (left) {
+      const lb = botById(left.bot);
+      setup.insertAdjacentHTML('afterbegin', `<div class="bs-unfinished">${avatar(lb.name, 32, lb.look)}<p>You have an unfinished game against <b>${esc(lb.name)}</b>. Finish it or resign before starting a new one.</p></div>`);
+      setup.querySelector('[data-act=play]').innerHTML = `<span>Continue vs ${esc(lb.name)}</span>`;
+    }
   };
   paintList(); paintSetup();
   view.querySelector('.bots-layout').onclick = e => {
@@ -735,6 +743,7 @@ function botsView() {
     else if (t.dataset.c) { color = t.dataset.c; localStorage.setItem('botColor', color); paintSetup(); }
     else if (t.dataset.tc) { tcSel = t.dataset.tc; localStorage.setItem('botTc', tcSel); paintSetup(); }
     else if (t.dataset.act === 'play') {
+      if (savedBotGame(botUid())) { nav('#/bot/resume'); return; }
       const c = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
       nav(`#/bot/${sel}?c=${c}&tc=${encodeURIComponent(tcSel)}`);
     }
@@ -743,11 +752,14 @@ function botsView() {
 
 function botGame(id) {
   const q = new URLSearchParams(location.hash.split('?')[1]);
-  const b = BOTS.find(x => x.id === id);
+  // An unfinished bot game comes back until it's finished or resigned.
+  const resume = savedBotGame(botUid());
+  const b = BOTS.find(x => x.id === (resume?.bot || id));
   if (!b) { nav('#/bots'); return; }
-  const tcId = BOT_TCS.includes(q.get('tc')) ? q.get('tc') : 'none';
-  sound.play('start');
-  const g = new GameView(view, { mode: 'bot', bot: b, color: q.get('c') === 'b' ? 'b' : 'w', tcId, online: online?.me.profile ? online : null, nav });
+  if (resume && resume.bot !== id) history.replaceState(null, '', `#/bot/${b.id}`);
+  const tcId = resume ? resume.g.tc : BOT_TCS.includes(q.get('tc')) ? q.get('tc') : 'none';
+  if (!resume) sound.play('start');
+  const g = new GameView(view, { mode: 'bot', bot: b, color: resume ? resume.color : q.get('c') === 'b' ? 'b' : 'w', tcId, resume, online: online?.me.profile ? online : null, nav });
   cleanups.push(() => g.destroy());
 }
 
