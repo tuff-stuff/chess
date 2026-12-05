@@ -91,8 +91,10 @@ async function boot() {
 function paintUser(p) {
   const chip = document.getElementById('user-chip');
   if (!p) { chip.innerHTML = ''; return; }
-  chip.innerHTML = `${avatar(p.name, 32, online.me.uid)}<div><b>${esc(p.name)}</b><span>${p.ratings?.blitz ?? START_RATING} blitz</span></div>`;
-  chip.href = `#/profile/${online.me.uid}`;
+  // Show your best rating (the first category wins a tie).
+  const best = CATEGORIES.reduce((a, c) => ((p.ratings?.[c] ?? START_RATING) > (p.ratings?.[a] ?? START_RATING) ? c : a), CATEGORIES[0]);
+  chip.innerHTML = `${avatar(p.name, 32, online.me.uid)}<div><b>${esc(p.name)}</b><span>${p.ratings?.[best] ?? START_RATING} ${best}</span></div>`;
+  chip.href = `#/profile/${encodeURIComponent(p.name)}`;
 }
 
 // ---------- routing ----------
@@ -111,7 +113,7 @@ const routes = [
   [/^#\/admin/, () => needAuth(() => adminView(view, { online, cleanups, nav }))],
   [/^#\/friends/, () => needAuth(() => friendsView(view, { online, cleanups, challenge: t => challengeDialog(localStorage.getItem('tc') || '10+0', t) }))],
   [/^#\/leaderboard/, () => needAuth(leaderboard)],
-  [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profile(m[1] || online.me.uid))],
+  [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profileByIdOrName(m[1]))],
   [/^#\/(play)?(\?.*)?$/, () => (user ? home() : authView())],
 ];
 
@@ -157,7 +159,7 @@ function authView() {
       <form class="auth-form" novalidate>
         <label>Username<input name="name" autocomplete="username" required maxlength="16" spellcheck="false" autocapitalize="off" placeholder="e.g. knight_rider"></label>
         <p class="field-hint" hidden>3 to 16 letters, numbers or underscores. Everyone sees this name.</p>
-        <label>Password<input name="pw" type="password" autocomplete="current-password" required placeholder="Any password you like"></label>
+        <label>Password<input name="pw" type="password" autocomplete="current-password" required placeholder="Your password"></label>
         <label class="confirm-pw" hidden>Confirm password<input name="pw2" type="password" autocomplete="new-password" placeholder="Type it again"></label>
         <p class="form-error" role="alert"></p>
         <button class="btn btn-primary btn-lg" type="submit">Sign in</button>
@@ -174,6 +176,7 @@ function authView() {
     view.querySelectorAll('.tab').forEach(x => { x.classList.toggle('active', x === t); x.setAttribute('aria-selected', String(x === t)); });
     form.querySelector('[type=submit]').textContent = mode === 'in' ? 'Sign in' : 'Create account';
     form.pw.autocomplete = mode === 'in' ? 'current-password' : 'new-password';
+    form.pw.placeholder = mode === 'in' ? 'Your password' : 'Pick a password';
     view.querySelector('.field-hint').hidden = mode === 'in';
     view.querySelector('.confirm-pw').hidden = mode === 'in';
     form.pw2.value = '';
@@ -690,10 +693,21 @@ function leaderboard() {
 
 // ---------- profile ----------
 
+// Profiles open by username (#/profile/Maya) or by account id; the address bar always shows the username.
+async function profileByIdOrName(x) {
+  if (!x) return profile(online.me.uid);
+  if (x.length > 16) return profile(x); // account ids are 28 characters; usernames at most 16
+  view.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
+  const u = await online.findUser(x).catch(() => null);
+  if (!u) { view.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
+  return profile(u.uid);
+}
+
 async function profile(uid) {
   view.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
   const mine = uid === online.me.uid;
   cleanups.push(online.watch(`users/${uid}`, async u => {
+    if (u?.name && location.hash.startsWith('#/profile') && !location.hash.startsWith(`#/profile/${u.name}`)) history.replaceState(null, '', `#/profile/${encodeURIComponent(u.name)}`);
     if (!u) { view.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
     primeLook(uid, u.look);
     const [h2h, games] = await Promise.all([online.getOnce(`h2h/${uid}`), online.getOnce(`userGames/${uid}`)]);

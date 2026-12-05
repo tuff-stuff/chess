@@ -1075,3 +1075,13 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .rp-shot p { margin: 0; }
 .rp-preview { display: flex; align-items: flex-start; gap: 8px; }
 .rp-preview img { max-width: 260px; max-height: 160px; border-radius: 8px; border: 1px solid var(--line); object-fit: contain; background: var(--surface-2); }
+
+/* feedback dialog fits the screen */
+dialog:has(.rp-dlg) { width: min(540px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: hidden; }
+.rp-dlg { width: auto; max-height: calc(100dvh - 24px); padding: 20px 22px; gap: 8px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+.rp-dlg h2 { margin: 0; }
+.rp-dlg > p.muted { margin: 0; }
+.rp-dlg .seg { margin-bottom: 0; }
+.rp-dlg textarea { min-height: 90px; }
+.rp-preview img { max-height: 110px; }
+@media (max-height: 640px) { .rp-dlg textarea { min-height: 64px; } .rp-dlg > p.muted { display: none; } }

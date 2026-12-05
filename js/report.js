@@ -19,7 +19,7 @@ export function openReport({ online }) {
         <button type="button" data-type="idea">💡 Share an idea</button>
       </div>
       <label class="field-label" for="rp-text">What happened?</label>
-      <textarea id="rp-text" maxlength="2000" rows="5" placeholder="What did you do, what did you expect, and what happened instead?"></textarea>
+      <textarea id="rp-text" maxlength="2000" rows="4" placeholder="What did you do, what did you expect, and what happened instead?"></textarea>
       <span class="rp-count muted small">0/2000</span>
       <label class="field-label">Screenshot <span class="opt">optional</span></label>
       <div class="rp-shot">
