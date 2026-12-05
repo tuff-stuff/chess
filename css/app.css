@@ -460,6 +460,8 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 10px 16px; font-weight: 700; }
 td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .lb tr.me td { background: var(--accent-soft); }
+.lb td.hint { padding: 14px 16px; }
+.tn-list-page .seg button { text-transform: none; }
 .lb .rank { width: 56px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
 .medal { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font-size: 14px; }
 .top1 .medal { background: linear-gradient(135deg, #f0c44c, #c99a1e); }

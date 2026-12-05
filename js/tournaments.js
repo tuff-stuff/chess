@@ -78,9 +78,16 @@ export function tournamentsView(view, { online, cleanups, nav }) {
       if (tab === 'done') return t.status === 'done';
       return t.status === 'open' || t.status === 'running';
     });
+    // Mine: open and live ones first; finished lists put the latest finish first.
+    if (tab !== 'live') list.sort((a, b) => (a.status === 'done') - (b.status === 'done') || (b.finishedAt || 0) - (a.finishedAt || 0));
+    const empty = {
+      live: ['No tournaments running right now', 'Start one and send the link to your friends.'],
+      mine: ['You haven’t joined or hosted any tournaments', 'Join one from Open and live, or start your own.'],
+      done: ['No finished tournaments yet', 'When a tournament ends, its winner shows up here.'],
+    }[tab];
     view.querySelector('.tn-grid').innerHTML = list.length ? list.map(card).join('') : `
-      <div class="empty tn-empty">${formatIcon('ko')}<h3>${tab === 'done' ? 'No finished tournaments yet' : tab === 'mine' ? 'You haven’t joined any tournaments' : 'No tournaments running right now'}</h3>
-      <p class="muted">Start one and send the link to your friends.</p><a class="btn btn-primary" href="#/tournaments/new">Create tournament</a></div>`;
+      <div class="empty tn-empty">${formatIcon('ko')}<h3>${empty[0]}</h3>
+      <p class="muted">${empty[1]}</p><a class="btn btn-primary" href="#/tournaments/new">Create tournament</a></div>`;
   };
   const card = t => {
     const n = players(t).length;

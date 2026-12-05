@@ -34,7 +34,7 @@ export const BOTS = [
   },
   {
     id: 'oak', name: 'Oak', rating: 1700, look: { k: 'emoji', e: '🌳', c: 'brown' },
-    blurb: 'Solid, tactical and hard to knock over. The school-team test.',
+    blurb: 'Solid, tactical and hard to knock over.',
     cfg: { depth: 64, noise: 10, blunder: 0, timeMs: 1100, book: true },
     hi: 'Show me what you’ve got.', win: 'Solid as an oak. GG', lose: 'Timber! Great game.',
   },
