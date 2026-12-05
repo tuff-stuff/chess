@@ -1,11 +1,11 @@
-// Admin page: bug and idea reports, players (ban, remove photo/banner/bio), uploaded images,
+// Admin page: bug and idea reports, players (ban, reset, remove photo/banner/bio), games, uploaded images,
 // lobby chat and tournaments. Only accounts listed under admins/ in the database can open it,
 // and the database rules refuse these actions from anyone else.
 import { esc, avatar, toast, timeAgo, bannerBg } from './ui.js';
-import { START_RATING, CATEGORIES } from './logic.js';
+import { START_RATING, CATEGORIES, tc, label, REASONS } from './logic.js';
 import { GITHUB_REPO } from './report-config.js';
 
-const TABS = [['reports', 'Reports'], ['players', 'Players'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments']];
+const TABS = [['reports', 'Reports'], ['players', 'Players'], ['games', 'Games'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments']];
 
 export function adminView(view, { online, cleanups, nav }) {
   if (!online.me.admin) {
@@ -27,7 +27,7 @@ export function adminView(view, { online, cleanups, nav }) {
     pane.onclick = null;
     view.querySelectorAll('.ad-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     pane.innerHTML = '<p class="hint">Loading…</p>';
-    stop = { reports, players, images, chat, tournaments }[tab]() || null;
+    stop = { reports, players, games, images, chat, tournaments }[tab]() || null;
   };
   view.querySelector('.ad-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; show(); } };
   cleanups.push(() => stop?.());
@@ -109,6 +109,7 @@ export function adminView(view, { online, cleanups, nav }) {
             <button class="btn" data-rm-photo ${photo?.d ? '' : 'disabled'}>Remove photo</button>
             <button class="btn" data-rm-banner ${banner?.d ? '' : 'disabled'}>Remove banner</button>
             <button class="btn" data-rm-bio ${u.custom?.bio ? '' : 'disabled'}>Clear bio</button>
+            <button class="btn" data-reset title="Ratings back to ${START_RATING}, results to zero, game history cleared">Reset ratings and games</button>
             ${uid === online.me.uid ? '' : ban ? '<button class="btn btn-primary" data-unban>Unban</button>' : '<input class="ad-reason" placeholder="Reason (they will see it)" maxlength="120"><button class="btn btn-danger" data-ban>Ban</button>'}
           </div>
           ${ban ? `<p class="muted small">Banned ${timeAgo(ban.at)} by ${esc(ban.by)}${ban.reason ? `: “${esc(ban.reason)}”` : ''}</p>` : ''}
@@ -134,6 +135,7 @@ export function adminView(view, { online, cleanups, nav }) {
       if ('rmPhoto' in b.dataset && confirmClick(b)) run(online.adminRemovePhoto(uid), 'Photo removed.');
       if ('rmBanner' in b.dataset && confirmClick(b)) run(online.adminRemoveBanner(uid), 'Banner removed.');
       if ('rmBio' in b.dataset && confirmClick(b)) run(online.adminClearBio(uid), 'Bio cleared.');
+      if ('reset' in b.dataset && confirmClick(b, `Reset ${name}?`)) run(online.adminResetPlayer(uid), `${name} is back to a fresh start.`);
       if ('ban' in b.dataset && confirmClick(b, `Ban ${name}?`)) run(online.banUser(uid, name, card.querySelector('.ad-reason')?.value.trim()), `${name} is banned.`);
       if ('unban' in b.dataset) run(online.unbanUser(uid), `${name} is unbanned.`);
     };
@@ -145,6 +147,28 @@ export function adminView(view, { online, cleanups, nav }) {
       if (open1) open(open1.dataset.uid);
     }, failed);
     return () => { stopBans(); unsubUser?.(); };
+  }
+
+  // ---------- games ----------
+  function games() {
+    let rows = [];
+    const res = g => g.status !== 'over' ? `<span class="tag">${g.status === 'active' ? 'Playing' : esc(g.status || '?')}</span>`
+      : g.result === '1-0' ? `${esc(g.wName)} won` : g.result === '0-1' ? `${esc(g.bName)} won` : 'Draw';
+    const paint = () => {
+      pane.innerHTML = `<p class="muted small">The last 200 games, newest first. Deleting a game also takes back the rating points and the win, loss or draw it gave both players.</p>
+        ${rows.length ? `<table class="lb ad-games"><thead><tr><th>Players</th><th>Result</th><th class="hide-sm">Time</th><th class="hide-sm">When</th><th></th></tr></thead><tbody>
+        ${rows.map(g => `<tr data-gid="${g.id}"><td><a href="#/game/${g.id}">${esc(g.wName || '?')} vs ${esc(g.bName || '?')}</a></td>
+          <td>${res(g)}${g.status === 'over' && g.reason ? ` <span class="muted small">by ${esc(REASONS[g.reason] || g.reason)}</span>` : ''}</td>
+          <td class="hide-sm">${g.tc ? esc(label(tc(g.tc))) : ''}${g.unrated ? ' <span class="muted small">unrated</span>' : ''}</td>
+          <td class="hide-sm muted">${timeAgo(g.endedAt || g.createdAt)}</td>
+          <td class="ad-row-btns"><button class="btn btn-sm btn-ghost" data-del>Delete</button></td></tr>`).join('')}
+        </tbody></table>` : '<p class="hint">No games.</p>'}`;
+    };
+    pane.onclick = e => {
+      const b = e.target.closest('[data-del]');
+      if (b && confirmClick(b, 'Delete?')) { b.disabled = true; run(online.adminDeleteGame(b.closest('[data-gid]').dataset.gid), 'Game deleted.'); }
+    };
+    return online.watchQuery('games', 'endedAt', 200, r => { rows = r; paint(); }, failed);
   }
 
   // ---------- photos and banners ----------

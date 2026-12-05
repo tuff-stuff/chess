@@ -507,6 +507,49 @@ export const adminClearBio = uid => set(ref(db, `users/${uid}/custom/bio`), '');
 export const adminCancelTournament = tid => set(ref(db, `tournaments/${tid}/status`), 'cancelled');
 export const adminDeleteTournament = tid => remove(ref(db, `tournaments/${tid}`));
 
+// Deletes a game everywhere and takes back what it did to both players' ratings and results.
+// (A win streak can't be rebuilt, so streaks stay as they are.)
+export async function adminDeleteGame(gid) {
+  const g = await getOnce(`games/${gid}`);
+  for (const uid of [g?.white, g?.black].filter(Boolean)) {
+    const e = await getOnce(`userGames/${uid}/${gid}`);
+    if (e?.result && e.result !== 'aborted') {
+      const key = { win: 'wins', loss: 'losses', draw: 'draws' }[e.result];
+      await runTransaction(ref(db, `users/${uid}`), u => {
+        if (!u) return u;
+        if (u.applied?.[gid]) delete u.applied[gid];
+        if (!g.unrated && e.delta && u.ratings?.[g.cat] != null) u.ratings[g.cat] = Math.max(100, u.ratings[g.cat] - e.delta);
+        if (!g.unrated && u.games?.[g.cat]) u.games[g.cat]--;
+        if (u.stats) { u.stats.played = Math.max(0, (u.stats.played || 0) - 1); u.stats[key] = Math.max(0, (u.stats[key] || 0) - 1); }
+        return u;
+      });
+      if (e.opp) {
+        await runTransaction(ref(db, `h2h/${uid}/${e.opp}`), h => {
+          if (!h) return h;
+          h[e.result[0]] = Math.max(0, (h[e.result[0]] || 0) - 1);
+          if (h.last?.gid === gid) delete h.last;
+          return h.w || h.l || h.d ? h : null;
+        });
+      }
+    }
+  }
+  const gone = { [`games/${gid}`]: null };
+  for (const uid of [g?.white, g?.black].filter(Boolean)) gone[`userGames/${uid}/${gid}`] = null;
+  await update(ref(db), gone);
+}
+
+// Puts a player back to a fresh start: starting ratings, no results, no game history.
+export function adminResetPlayer(uid) {
+  return update(ref(db), {
+    [`users/${uid}/ratings`]: Object.fromEntries(CATEGORIES.map(c => [c, START_RATING])),
+    [`users/${uid}/games`]: Object.fromEntries(CATEGORIES.map(c => [c, 0])),
+    [`users/${uid}/stats`]: { wins: 0, losses: 0, draws: 0, played: 0, streak: 0, bestStreak: 0 },
+    [`users/${uid}/applied`]: null,
+    [`userGames/${uid}`]: null,
+    [`h2h/${uid}`]: null,
+  });
+}
+
 // ---- Tournaments ----
 // The whole tournament lives at tournaments/{tid}; every change is a transaction run through ./tourney.js,
 // so whichever player's browser notices a finished game can advance the bracket.
