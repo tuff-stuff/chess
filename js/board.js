@@ -168,7 +168,7 @@ export class Board {
     if (own) {
       const wasSelected = this.selected === sq;
       this.select(sq);
-      this.drag = { sq, el: this.pieces.get(sq), x: e.clientX, y: e.clientY, moved: false, wasSelected };
+      this.drag = { sq, el: this.pieces.get(sq), x: e.clientX, y: e.clientY, moved: false, wasSelected, touch: e.pointerType === 'touch' };
       this.el.setPointerCapture(e.pointerId);
     } else {
       this.selected = null;
@@ -180,13 +180,14 @@ export class Board {
   move(e) {
     const d = this.drag;
     if (!d) return;
-    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < (d.touch ? 10 : 4)) return;
     d.moved = true;
     const r = this.el.getBoundingClientRect();
     const size = r.width / 8;
     d.el.classList.add('dragging');
     d.el.style.transition = 'none';
-    d.el.style.transform = `translate(${e.clientX - r.left - size / 2}px, ${e.clientY - r.top - size / 2}px)`;
+    // On a phone the piece is drawn bigger so it shows around the finger.
+    d.el.style.transform = `translate(${e.clientX - r.left - size / 2}px, ${e.clientY - r.top - size / 2}px)${d.touch ? ' scale(1.5)' : ''}`;
     const hover = this.squareAt(e);
     if (hover !== this.hover) { this.hover = hover; this.renderHighlights(); }
   }
