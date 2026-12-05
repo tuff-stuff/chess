@@ -236,7 +236,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .board .pcs { z-index: 2; }
 .board .arrows { z-index: 3; pointer-events: none; color: rgba(255, 170, 0, .82); width: 100%; height: 100%; }
 .board .arrows line, .board .arrows polyline { stroke: currentColor; stroke-width: .17; fill: none; stroke-linejoin: round; }
-.board .coords { z-index: 1; pointer-events: none; font-weight: 700; font-size: max(9px, 2.3cqi); }
+.board .coords { z-index: 1; pointer-events: none; font-weight: 800; font-size: max(10px, 2.6cqi); }
 .coords span { position: absolute; line-height: 1; }
 .coords .rk { left: .5cqi; padding-top: .5cqi; }
 .coords .fl { bottom: .6cqi; width: 12.5%; text-align: right; padding-right: .7cqi; }
