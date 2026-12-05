@@ -1,4 +1,4 @@
-// Game sounds: ElevenLabs recordings in /sounds, with synthesized fallbacks while they load (or if they fail).
+// Game sounds: recordings in /sounds (move, capture and check are the owner's own), with synthesized fallbacks while they load (or if they fail).
 let ctx;
 let enabled = localStorage.getItem('sound') !== 'off';
 const FILES = ['move', 'capture', 'castle', 'check', 'promote', 'start', 'win', 'end', 'lowtime', 'notify', 'chat', 'illegal'];
