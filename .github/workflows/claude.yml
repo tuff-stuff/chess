@@ -38,3 +38,24 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+      # Claude pushes its work to a branch named claude/issue-<number>-<time>.
+      # This opens the pull request for it, so all that's left is to review and merge.
+      - name: Open a pull request for Claude's branch
+        if: github.event.issue.number && !github.event.issue.pull_request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          git fetch --quiet origin main "+refs/heads/claude/issue-$ISSUE-*:refs/remotes/origin/claude/issue-$ISSUE-*" || true
+          branch=$(git for-each-ref --sort=-committerdate --format='%(refname:lstrip=3)' "refs/remotes/origin/claude/issue-$ISSUE-*" | head -n 1)
+          if [ -z "$branch" ]; then echo "Claude didn't push a branch, so there's nothing to open."; exit 0; fi
+          if [ "$(git rev-list --count "origin/main..origin/$branch")" = "0" ]; then echo "$branch has no new commits."; exit 0; fi
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then echo "A pull request for $branch is already open."; exit 0; fi
+          title=$(gh issue view "$ISSUE" --json title --jq .title)
+          body="Made by Claude for #$ISSUE.
+
+          Check the **Files changed** tab, then click **Merge pull request** to put it on the site (it updates about a minute later). Close this instead if you don't want the change.
+
+          Fixes #$ISSUE"
+          gh pr create --base main --head "$branch" --title "$title" --body "$body"
