@@ -3,13 +3,14 @@ let ctx;
 let enabled = localStorage.getItem('sound') !== 'off';
 const FILES = ['move', 'capture', 'castle', 'check', 'promote', 'start', 'win', 'end', 'lowtime', 'notify', 'chat', 'illegal'];
 const buffers = {};
+const VERSION = 2; // bump when a sound file changes, so browsers fetch the new one instead of a cached copy
 let loading = false;
 
 function load() {
   if (loading) return;
   loading = true;
   for (const n of FILES) {
-    fetch(`sounds/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { buffers[n] = buf; }).catch(() => {});
+    fetch(`sounds/${n}.mp3?v=${VERSION}`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => { buffers[n] = buf; }).catch(() => {});
   }
 }
 
