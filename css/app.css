@@ -1003,3 +1003,11 @@ a.tn-card:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,
 .ch-friend.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .ch-err:empty { display: none; }
 @media (max-width: 520px) { .fr-row { flex-direction: column; } }
+
+/* uploaded banners */
+.crop-stage.wide { aspect-ratio: 3 / 1; }
+.banner-up { position: relative; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--surface-2); border: 2px dashed var(--line); box-shadow: none; color: var(--muted); }
+.banner-up:hover { border-color: var(--accent); color: var(--accent-text); }
+.banner-up span { color: inherit; text-shadow: none; }
+.banner-up .up-ic { font-size: 22px; line-height: 1; font-weight: 600; }
+.banner-remove { margin-top: 8px; align-self: flex-start; }

@@ -80,7 +80,7 @@
       "$room": {
         ".read": "auth != null",
         "$msg": {
-          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid || ($room.beginsWith('t_') && (root.child('tournaments').child($room.substring(2)).child('players').child(auth.uid).exists() || root.child('tournaments').child($room.substring(2)).child('host').val() === auth.uid)))",
+          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid)",
           ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now"
         }
       }
@@ -138,6 +138,22 @@
         "$to": {
           ".write": "auth != null && (auth.uid === $uid || (auth.uid === $to && !newData.exists()))"
         }
+      }
+    },
+    "tchat": {
+      "$tid": {
+        ".read": "auth != null",
+        "$msg": {
+          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && (root.child('tournaments').child($tid).child('players').child(auth.uid).exists() || root.child('tournaments').child($tid).child('host').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now"
+        }
+      }
+    },
+    "banners": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['d', 'v']) && newData.child('d').isString() && newData.child('d').val().beginsWith('data:image/') && newData.child('d').val().length < 150000"
       }
     }
   }

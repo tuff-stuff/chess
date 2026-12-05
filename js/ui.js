@@ -115,7 +115,7 @@ export const FRAMES = [
   { id: 'leaf', name: 'Leaf', test: u => !!u.bots?.fern?.w, hint: 'Beat Fern' },
   { id: 'oak', name: 'Oak', test: u => !!u.bots?.oak?.w, hint: 'Beat Oak' },
   { id: 'champion', name: 'Champion', test: u => Object.values(u.trophies || {}).some(x => x.place === 1), hint: 'Win a tournament' },
-  { id: 'redwood', name: 'Redwood', test: u => !!u.bots?.redwood?.w, hint: 'Beat Redwood' },
+  { id: 'redwood', name: 'Prism', test: u => !!u.bots?.redwood?.w, hint: 'Beat Redwood' },
 ];
 
 export const BANNERS = [
@@ -130,6 +130,8 @@ export const BANNERS = [
   { id: 'gold', name: 'Gold', bg: 'linear-gradient(120deg, #f6e3a1, #c9a227 50%, #8b6a1f)' },
 ];
 export const bannerBg = id => (BANNERS.find(b => b.id === id) || BANNERS[0]).bg;
+// An uploaded banner image, or the preset gradient when there isn't one.
+export const bannerStyle = (id, url) => (id === 'photo' && url ? `url("${url}") center / cover no-repeat` : bannerBg(id === 'photo' ? null : id));
 
 export function toast(msg, { html = false, actions = [], timeout = 3500, cls = '' } = {}) {
   const box = document.getElementById('toasts');

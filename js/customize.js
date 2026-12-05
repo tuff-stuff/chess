@@ -1,7 +1,7 @@
 // The Customize page: avatar (letter, emoji, piece or photo), colour, frame, banner, bio,
 // board theme, accent colour and gameplay settings. Everything saves as soon as it changes.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
-import { esc, avatar, toast, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg } from './ui.js';
+import { esc, avatar, toast, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg, bannerStyle } from './ui.js';
 import { BOARDS, ACCENTS, SPEEDS, prefs, setPref } from './prefs.js';
 import { clean } from './chat.js';
 import { Board } from './board.js';
@@ -15,6 +15,7 @@ export function customizeView(view, { online, cleanups }) {
   const look = { k: 'letter', c: 'forest', f: 'none', ...(u.look || {}) };
   const custom = { bio: '', banner: 'meadow', ...(u.custom || {}) };
   let photoUrl = null;
+  let bannerUrl = null;
   let tab = look.k; // the avatar tab on show; a photo tab with no photo yet doesn't change your look
 
   view.innerHTML = `
@@ -39,7 +40,8 @@ export function customizeView(view, { online, cleanups }) {
           <label class="field-label" for="cz-bio">Bio</label>
           <div class="bio-field"><input id="cz-bio" maxlength="80" placeholder="e.g. Sicilian enjoyer. Bullet only." value="${esc(custom.bio)}" autocomplete="off"><span class="bio-count"></span></div>
           <h3>Banner</h3>
-          <div class="cz-banners">${BANNERS.map(b => `<button class="banner-sw" data-banner="${b.id}" style="--bn:${b.bg}"><span>${b.name}</span></button>`).join('')}</div>
+          <div class="cz-banners">${BANNERS.map(b => `<button class="banner-sw" data-banner="${b.id}" style="--bn:${b.bg}"><span>${b.name}</span></button>`).join('')}<button class="banner-sw banner-mine" data-banner="photo" hidden><span>Your image</span></button><label class="banner-sw banner-up"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden><span class="up-ic">+</span><span class="up-txt">Upload image</span></label></div>
+          <button class="btn btn-ghost btn-sm banner-remove" data-act="banner-remove" hidden>Remove banner image</button>
         </div>
         <div class="card cz-section">
           <h2>Board</h2>
@@ -105,7 +107,13 @@ export function customizeView(view, { online, cleanups }) {
     $$('.cz-speed button').forEach(b => b.classList.toggle('on', b.dataset.speed === prefs.speed));
     $$('.cz-toggles input').forEach(i => { i.checked = !!prefs[i.dataset.pref]; });
     $('.cz-av').innerHTML = avatar(u.name, 88, me.uid);
-    $('.cz-banner').style.background = bannerBg(custom.banner);
+    $('.cz-banner').style.background = bannerStyle(custom.banner, bannerUrl);
+    const mine = $('.banner-mine');
+    mine.hidden = !bannerUrl;
+    if (bannerUrl) mine.style.setProperty('--bn', bannerStyle('photo', bannerUrl));
+    mine.classList.toggle('on', custom.banner === 'photo' && !!bannerUrl);
+    $('.banner-up .up-txt').textContent = bannerUrl ? 'Change image' : 'Upload image';
+    $('.banner-remove').hidden = !bannerUrl;
     $('.cz-bio-preview').textContent = custom.bio || 'No bio yet';
     $('.bio-count').textContent = `${custom.bio.length}/80`;
     paintFrames();
@@ -142,7 +150,7 @@ export function customizeView(view, { online, cleanups }) {
             <p class="muted small">Square crop, shrunk to a small image. Keep it school-appropriate: the site admin can see and remove photos.</p>
           </div>
         </div>`;
-      body.querySelector('input[type=file]').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) cropPhoto(f); };
+      body.querySelector('input[type=file]').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) cropPhoto(f, 'avatar'); };
     }
   };
 
@@ -161,6 +169,12 @@ export function customizeView(view, { online, cleanups }) {
     else if (d.piece) { look.p = d.piece; look.k = tab = 'piece'; changed(); sound.play('premove'); }
     else if (d.color) { look.c = d.color; changed(); }
     else if (d.frame) { look.f = d.frame; changed(); sound.play('premove'); }
+    else if (d.act === 'banner-remove') {
+      bannerUrl = null;
+      if (custom.banner === 'photo') custom.banner = 'meadow';
+      paint();
+      flash(Promise.all([online.removeBanner(), online.saveCustom({ banner: custom.banner, bv: null })]));
+    }
     else if (d.banner) { custom.banner = d.banner; paint(); flash(online.saveCustom({ banner: custom.banner })); }
     else if (d.board) { setPref('board', d.board); paint(); }
     else if (d.accent) { setPref('accent', d.accent); paint(); }
@@ -178,28 +192,30 @@ export function customizeView(view, { online, cleanups }) {
   bio.addEventListener('input', () => { custom.bio = bio.value; $('.cz-bio-preview').textContent = clean(custom.bio) || 'No bio yet'; $('.bio-count').textContent = `${custom.bio.length}/80`; saveBio(); });
 
   // ---------- photo ----------
-  async function cropPhoto(file) {
+  // mode "avatar": square, 160px. mode "banner": 3:1, 900x300.
+  async function cropPhoto(file, mode) {
+    const ban = mode === 'banner';
     let img;
     try { img = await createImageBitmap(file); } catch { toast('That image type is not supported. Try a JPG or PNG.'); return; }
     const dlg = document.getElementById('dialog');
     dlg.innerHTML = `
       <form method="dialog" class="dlg crop-dlg">
-        <h2>Crop your photo</h2>
+        <h2>${ban ? 'Crop your banner' : 'Crop your photo'}</h2>
         <p class="muted">Drag to move, slide to zoom.</p>
-        <div class="crop-stage"><canvas width="560" height="560"></canvas><div class="crop-ring"></div></div>
+        <div class="crop-stage ${ban ? 'wide' : ''}"><canvas width="${ban ? 900 : 560}" height="${ban ? 300 : 560}"></canvas>${ban ? '' : '<div class="crop-ring"></div>'}</div>
         <input type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
         <div class="dlg-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-primary" data-go>Use photo</button></div>
       </form>`;
     const cv = dlg.querySelector('canvas'), ctx = cv.getContext('2d'), range = dlg.querySelector('input');
-    const S = cv.width;
-    const base = S / Math.min(img.width, img.height);
+    const W = cv.width, H = cv.height;
+    const base = Math.max(W / img.width, H / img.height);
     let zoom = 1, cx = img.width / 2, cy = img.height / 2;
     const draw = () => {
-      const sc = base * zoom, half = S / 2 / sc;
-      cx = Math.min(Math.max(cx, half), img.width - half);
-      cy = Math.min(Math.max(cy, half), img.height - half);
-      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
-      ctx.drawImage(img, cx - half, cy - half, half * 2, half * 2, 0, 0, S, S);
+      const sc = base * zoom, hw = W / 2 / sc, hh = H / 2 / sc;
+      cx = Math.min(Math.max(cx, hw), img.width - hw);
+      cy = Math.min(Math.max(cy, hh), img.height - hh);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(img, cx - hw, cy - hh, hw * 2, hh * 2, 0, 0, W, H);
     };
     draw();
     range.oninput = () => { zoom = +range.value; draw(); };
@@ -207,7 +223,7 @@ export function customizeView(view, { online, cleanups }) {
     cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, cx, cy }; cv.setPointerCapture(e.pointerId); };
     cv.onpointermove = e => {
       if (!drag) return;
-      const k = (S / cv.getBoundingClientRect().width) / (base * zoom);
+      const k = (W / cv.getBoundingClientRect().width) / (base * zoom);
       cx = drag.cx - (e.clientX - drag.x) * k; cy = drag.cy - (e.clientY - drag.y) * k;
       draw();
     };
@@ -216,13 +232,25 @@ export function customizeView(view, { online, cleanups }) {
     dlg.querySelector('[data-go]').onclick = async e => {
       e.preventDefault();
       const out = document.createElement('canvas');
-      out.width = out.height = 160;
-      out.getContext('2d').drawImage(cv, 0, 0, 160, 160);
-      let url = out.toDataURL('image/webp', 0.85);
-      if (!url.startsWith('data:image/webp')) url = out.toDataURL('image/jpeg', 0.85);
-      for (let q = 0.75; url.length > 55000 && q > 0.3; q -= 0.15) url = out.toDataURL('image/jpeg', q);
+      out.width = ban ? 900 : 160; out.height = ban ? 300 : 160;
+      out.getContext('2d').drawImage(cv, 0, 0, out.width, out.height);
+      const limit = ban ? 140000 : 55000;
+      let url = out.toDataURL('image/webp', 0.82);
+      if (!url.startsWith('data:image/webp')) url = out.toDataURL('image/jpeg', 0.82);
+      for (let q = 0.7; url.length > limit && q > 0.2; q -= 0.1) url = out.toDataURL('image/jpeg', q);
       e.target.disabled = true;
       const v = Date.now();
+      if (ban) {
+        try {
+          await online.saveBanner(url, v);
+          bannerUrl = url;
+          custom.banner = 'photo';
+          await online.saveCustom({ banner: 'photo', bv: v });
+          paint();
+          dlg.close();
+        } catch (ex) { console.error(ex); toast(uploadError(ex)); e.target.disabled = false; }
+        return;
+      }
       try {
         await online.savePhoto(url, v);
         photoUrl = url;
@@ -231,7 +259,7 @@ export function customizeView(view, { online, cleanups }) {
         kindPainted = null;
         changed();
         dlg.close();
-      } catch (ex) { console.error(ex); toast('Could not upload the photo.'); e.target.disabled = false; }
+      } catch (ex) { console.error(ex); toast(uploadError(ex)); e.target.disabled = false; }
     };
     dlg.showModal();
   }
@@ -250,10 +278,20 @@ export function customizeView(view, { online, cleanups }) {
   });
   board.setPosition(chess.fen(), { animate: false, lastMove: ['f1', 'c4'] });
 
+  $('.banner-up input').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) cropPhoto(f, 'banner'); };
+
   // ---------- load the photo, then paint ----------
+  if (custom.banner === 'photo' || custom.bv) online.getOnce(`banners/${me.uid}`).then(p => { if (p?.d) { bannerUrl = p.d; paint(); } });
   if (look.v) online.getOnce(`photos/${me.uid}`).then(p => { if (p?.d) { photoUrl = p.d; kindPainted = null; paint(); } });
   paint();
   cleanups.push(() => clearTimeout(savedTimer));
+}
+
+// Says why an upload failed: almost always the database rules on Firebase are out of date.
+function uploadError(ex) {
+  const code = String(ex?.code || ex?.message || '');
+  if (/permission/i.test(code)) return 'Upload blocked by the database rules. The site owner needs to publish the latest database.rules.json in Firebase.';
+  return 'Could not upload the image. Check your connection and try again.';
 }
 
 function toggle(key, title, sub) {

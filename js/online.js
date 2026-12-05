@@ -60,15 +60,18 @@ export const getOnce = async path => (await get(ref(db, path))).val();
 
 // ---- Chat (room = game id or 'lobby') ----
 
+// Tournament rooms (t_<tid>) live at tchat/<tid>; everything else at chat/<room>.
+const chatPath = room => (room.startsWith('t_') ? `tchat/${room.slice(2)}` : `chat/${room}`);
+
 export function watchChat(room, n, cb) {
-  return onValue(query(ref(db, `chat/${room}`), limitToLast(n)), s => {
+  return onValue(query(ref(db, chatPath(room)), limitToLast(n)), s => {
     const rows = [];
     s.forEach(c => { rows.push(c.val()); });
     cb(rows);
   });
 }
 
-export const sendChat = (room, text) => set(push(ref(db, `chat/${room}`)), { uid: me.uid, name: me.name, text, at: serverTimestamp() });
+export const sendChat = (room, text) => set(push(ref(db, chatPath(room))), { uid: me.uid, name: me.name, text, at: serverTimestamp() });
 
 // ---- Customization ----
 
@@ -77,6 +80,8 @@ export const saveCustom = custom => update(ref(db, `users/${me.uid}/custom`), cu
 export const savePrefs = prefs => set(ref(db, `users/${me.uid}/prefs`), prefs);
 export const savePhoto = (d, v) => set(ref(db, `photos/${me.uid}`), { d, v });
 export const removePhoto = () => remove(ref(db, `photos/${me.uid}`));
+export const saveBanner = (d, v) => set(ref(db, `banners/${me.uid}`), { d, v });
+export const removeBanner = () => remove(ref(db, `banners/${me.uid}`));
 
 // Bot record: users/{uid}/bots/{botId} = { w, l, d }. Resolves true on the first win against that bot.
 export async function recordBot(botId, r) {

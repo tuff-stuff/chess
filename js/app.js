@@ -1,7 +1,7 @@
 // App shell: routing, sign-in, home/lobby, leaderboard, profiles.
 import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS } from './logic.js';
 import { sound } from './sound.js';
-import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg } from './ui.js';
+import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg, bannerStyle } from './ui.js';
 import { BOTS, BOT_TCS, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
 import { customizeView } from './customize.js';
@@ -679,7 +679,7 @@ async function profile(uid) {
     view.innerHTML = `
     <section class="profile">
       <header class="card prof-head">
-        <div class="prof-banner" style="background:${bannerBg(u.custom?.banner)}"></div>
+        <div class="prof-banner" style="background:${bannerBg(u.custom?.banner === 'photo' ? null : u.custom?.banner)}"></div>
         <div class="prof-row">
           ${avatar(u.name, 104, uid)}
           <div class="prof-id">
@@ -729,6 +729,7 @@ async function profile(uid) {
           <span class="rg-when muted hide-sm">${timeAgo(e.endedAt)}</span></a></li>`).join('')}</ul>` : '<p class="hint">No finished games yet.</p>'}
       </div>
     </section>`;
+    if (u.custom?.banner === 'photo') online.getOnce(`banners/${uid}`).then(b => { const el = view.querySelector('.prof-banner'); if (b?.d && el && /^data:image\//.test(b.d)) el.style.background = bannerStyle('photo', b.d); }).catch(() => {});
     const slot = view.querySelector('.fr-slot');
     if (slot) {
       const paintSlot = async () => {
