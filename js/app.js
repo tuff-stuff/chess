@@ -242,14 +242,15 @@ function home() {
   <section class="home">
     <div class="home-main">
       <header class="hello">
-        <div>
-          <h1>${greeting()}, ${esc(p.name)}</h1>
-          <p class="muted">${p.stats?.played ? `${p.stats.wins} ${p.stats.wins === 1 ? 'win' : 'wins'} from ${p.stats.played} ${p.stats.played === 1 ? 'game' : 'games'}` : 'Pick a time control and play your first game.'}</p>
+        <div class="hello-text">
+          <p class="kicker">${greeting()}</p>
+          <h1>${esc(p.name)}<span class="hello-dot">.</span></h1>
+          <p class="hello-sub">${p.stats?.played ? `<b>${p.stats.wins}</b> ${p.stats.wins === 1 ? 'win' : 'wins'} from <b>${p.stats.played}</b> ${p.stats.played === 1 ? 'game' : 'games'}. ${streak >= 2 ? 'You’re on a roll.' : 'Up for another?'}` : 'Pick a time control and play your first game.'}</p>
         </div>
-        ${streak >= 2 ? `<div class="streak" title="Win streak">${icon('flame')}<b>${streak}</b><span>win streak</span></div>` : ''}
+        ${streak >= 2 ? `<div class="streak" title="Win streak">${icon('flame')}<b>${streak}</b><span>in a row</span></div>` : ''}
       </header>
       <div class="ratings">
-        ${CATEGORIES.map(c => `<a class="rating-chip" href="#/leaderboard?cat=${c}">${icon(c)}<span>${c}</span><b>${p.ratings?.[c] ?? START_RATING}</b></a>`).join('')}
+        ${CATEGORIES.map(c => `<a class="rating-chip rc-${c}" href="#/leaderboard?cat=${c}"><span class="rc-badge">${icon(c)}</span><span class="rc-text"><b>${p.ratings?.[c] ?? START_RATING}</b><span>${c}</span></span></a>`).join('')}
       </div>
       <div class="card play-card">
         <div class="tc-picker"></div>
@@ -806,3 +807,15 @@ function svgDevice() {
 
 document.querySelector('.brand').insertAdjacentHTML('afterbegin', knightLogo());
 boot();
+
+// Local design previews only: on localhost, window.__dev can show signed-in pages with sample data.
+if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+  window.__dev = {
+    show(page, fakeOnline) {
+      online = fakeOnline; user = { uid: fakeOnline.me.uid }; authReady = true;
+      document.body.classList.add('signed-in'); document.body.classList.remove('auth-mode');
+      paintUser(fakeOnline.me.profile);
+      cleanup(); ({ home })[page]();
+    },
+  };
+}
