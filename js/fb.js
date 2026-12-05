@@ -3,10 +3,11 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebas
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   signOut, updateProfile, setPersistence, browserLocalPersistence,
+  updatePassword, reauthenticateWithCredential, EmailAuthProvider,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {
   getDatabase, ref, get, set, update, push, remove, onValue, runTransaction, onDisconnect,
-  serverTimestamp, query, orderByChild, limitToLast, equalTo,
+  serverTimestamp, query, orderByChild, limitToLast, equalTo, startAt, endAt, limitToFirst,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -17,7 +18,7 @@ setPersistence(auth, browserLocalPersistence);
 
 export {
   onAuthStateChanged, signOut, ref, get, set, update, push, remove, onValue, runTransaction,
-  onDisconnect, serverTimestamp, query, orderByChild, limitToLast, equalTo,
+  onDisconnect, serverTimestamp, query, orderByChild, limitToLast, equalTo, startAt, endAt, limitToFirst, updateProfile,
 };
 
 let offset = 0;
@@ -33,15 +34,32 @@ export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 
 export let signupName = null;
 
+// A renamed player still signs in with the account they made first; logins/ maps the new name to it.
+async function loginFor(name) {
+  const e = await get(ref(db, `logins/${name.toLowerCase()}`)).then(s => s.val()).catch(() => null);
+  return e?.login || name;
+}
+
 export async function signUp(name, pw) {
+  if (await get(ref(db, `logins/${name.toLowerCase()}`)).then(s => s.exists()).catch(() => false)) throw Object.assign(new Error('taken'), { code: 'email-already-in-use' });
   signupName = name;
   const cred = await createUserWithEmailAndPassword(auth, toEmail(name), toPassword(pw));
   await updateProfile(cred.user, { displayName: name });
   return cred.user;
 }
 
-export function signIn(name, pw) {
-  return signInWithEmailAndPassword(auth, toEmail(name), toPassword(pw));
+export async function signIn(name, pw) {
+  return signInWithEmailAndPassword(auth, toEmail(await loginFor(name)), toPassword(pw));
+}
+
+// The sign-in name behind the current account (its original username).
+export const loginName = () => auth.currentUser?.email?.split('@')[0] || null;
+
+// Firebase wants a fresh sign-in before a password change, so check the current one first.
+export async function changePassword(current, next) {
+  const u = auth.currentUser;
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, toPassword(current)));
+  await updatePassword(u, toPassword(next));
 }
 
 export function authMessage(err) {

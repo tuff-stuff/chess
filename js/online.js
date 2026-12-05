@@ -1,7 +1,7 @@
 // Everything that reads or writes the Realtime Database.
 import {
   db, auth, signupName, ref, get, set, update, push, remove, onValue, runTransaction, onDisconnect,
-  serverTimestamp, query, orderByChild, limitToLast, equalTo, serverNow,
+  serverTimestamp, query, orderByChild, limitToLast, equalTo, startAt, endAt, limitToFirst, updateProfile, loginName, serverNow,
 } from './fb.js';
 import { START_RATING, CATEGORIES, tc, category, baseMs, plyCount, clocks, newRating } from './logic.js';
 import * as T from './tourney.js';
@@ -65,12 +65,34 @@ export const getOnce = async path => (await get(ref(db, path))).val();
 // Tournament rooms (t_<tid>) live at tchat/<tid>; everything else at chat/<room>.
 const chatPath = room => (room.startsWith('t_') ? `tchat/${room.slice(2)}` : `chat/${room}`);
 
+const LOBBY_TTL = 12 * 3600 * 1000; // lobby messages disappear after 12 hours
+
 export function watchChat(room, n, cb) {
-  return onValue(query(ref(db, chatPath(room)), limitToLast(n)), s => {
-    const rows = [];
+  const lobby = room === 'lobby';
+  const q = lobby
+    ? query(ref(db, chatPath(room)), orderByChild('at'), startAt(serverNow() - LOBBY_TTL), limitToLast(n))
+    : query(ref(db, chatPath(room)), limitToLast(n));
+  if (lobby) clearOldLobby();
+  let rows = [];
+  const emit = () => cb(lobby ? rows.filter(m => (m.at || serverNow()) > serverNow() - LOBBY_TTL) : rows);
+  const unsub = onValue(q, s => {
+    rows = [];
     s.forEach(c => { rows.push({ id: c.key, ...c.val() }); });
-    cb(rows);
+    emit();
   });
+  // Re-check every minute so messages vanish while the page stays open.
+  const timer = lobby ? setInterval(emit, 60000) : null;
+  return () => { unsub(); clearInterval(timer); };
+}
+
+// Deletes lobby messages older than 12 hours (any signed-in browser may do this; the rules allow it).
+async function clearOldLobby() {
+  try {
+    const s = await get(query(ref(db, 'chat/lobby'), orderByChild('at'), endAt(serverNow() - LOBBY_TTL - 60000), limitToFirst(200)));
+    const gone = {};
+    s.forEach(c => { gone[c.key] = null; });
+    if (Object.keys(gone).length) await update(ref(db, 'chat/lobby'), gone);
+  } catch { /* rules not published yet: messages are still hidden after 12 hours */ }
 }
 
 export const deleteChat = (room, id) => remove(ref(db, `${chatPath(room)}/${id}`));
@@ -424,6 +446,42 @@ export const acceptFriend = (uid, name) => update(ref(db), {
 export const declineFriend = uid => update(ref(db), { [`friendReqs/${me.uid}/${uid}`]: null, [`friendSent/${uid}/${me.uid}`]: null });
 export const cancelFriendRequest = uid => update(ref(db), { [`friendReqs/${uid}/${me.uid}`]: null, [`friendSent/${me.uid}/${uid}`]: null });
 export const removeFriend = uid => update(ref(db), { [`friends/${me.uid}/${uid}`]: null, [`friends/${uid}/${me.uid}`]: null });
+
+// ---- Account ----
+// Changes your username. Your old games keep the name you had then.
+export async function renameUser(newName) {
+  newName = newName.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(newName)) return 'Usernames are 3 to 16 letters, numbers or underscores.';
+  const old = me.name, lnew = newName.toLowerCase(), lold = old.toLowerCase();
+  if (newName === old) return 'That’s already your username.';
+  const last = me.profile?.nameChangedAt || 0;
+  if (lnew !== lold && serverNow() - last < 7 * 86400000) {
+    const days = Math.ceil((last + 7 * 86400000 - serverNow()) / 86400000);
+    return `You can change your username again in ${days} ${days === 1 ? 'day' : 'days'}.`;
+  }
+  if (lnew !== lold) {
+    const [owner, entry] = await Promise.all([findUser(newName), getOnce(`logins/${lnew}`)]);
+    if ((owner && owner.uid !== me.uid) || (entry && entry.uid !== me.uid)) return 'That username is taken. Try another.';
+  }
+  const updates = {
+    [`users/${me.uid}/name`]: newName,
+    [`users/${me.uid}/lname`]: lnew,
+    [`status/${me.uid}/name`]: newName,
+  };
+  if (lnew !== lold) {
+    updates[`logins/${lnew}`] = { uid: me.uid, login: loginName() };
+    updates[`users/${me.uid}/nameChangedAt`] = serverTimestamp();
+    const oldEntry = await getOnce(`logins/${lold}`);
+    if (oldEntry?.uid === me.uid) updates[`logins/${lold}`] = null;
+  }
+  const friends = await getOnce(`friends/${me.uid}`).catch(() => null);
+  for (const f of Object.keys(friends || {})) updates[`friends/${f}/${me.uid}/name`] = newName;
+  await update(ref(db), updates);
+  if (auth.currentUser) await updateProfile(auth.currentUser, { displayName: newName }).catch(() => {});
+  me.name = newName;
+  setPresence();
+  return null;
+}
 
 // ---- Bug and idea reports ----
 export async function sendReport({ type, text, page, shot }) {

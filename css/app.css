@@ -1085,3 +1085,13 @@ dialog:has(.rp-dlg) { width: min(540px, calc(100vw - 24px)); max-height: calc(10
 .rp-dlg textarea { min-height: 90px; }
 .rp-preview img { max-height: 110px; }
 @media (max-height: 640px) { .rp-dlg textarea { min-height: 64px; } .rp-dlg > p.muted { display: none; } }
+
+/* account settings */
+.acct-name, .acct-pw { display: flex; flex-direction: column; gap: 8px; }
+.acct-name .muted { margin: 0; }
+.acct-pw { margin-top: 10px; max-width: 360px; }
+.acct-pw h3 { margin-top: 8px; }
+.acct-pw .btn { align-self: flex-start; }
+.acct-msg { margin: 0; min-height: 1.2em; font-weight: 600; font-size: 14px; }
+.acct-msg.ok { color: var(--accent-text); }
+.acct-msg.err { color: var(--loss); }

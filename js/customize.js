@@ -49,6 +49,23 @@ export function customizeView(view, { online, cleanups }) {
           <h3>Accent colour</h3>
           <div class="swatches cz-accents">${ACCENTS.map(a => `<button class="swatch" data-accent="${a.id}" style="--sw:${a.color}" aria-label="${a.name}" title="${a.name}"></button>`).join('')}</div>
         </div>
+        <div class="card cz-section cz-account">
+          <h2>Account</h2>
+          <form class="acct-name" novalidate>
+            <label class="field-label" for="acct-name">Username</label>
+            <div class="fr-row"><input id="acct-name" name="name" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(u.name)}"><button class="btn btn-primary">Change username</button></div>
+            <p class="muted small">3 to 16 letters, numbers or underscores. You can change it once a week. Sign in with your new username afterwards.</p>
+            <p class="acct-msg" role="status"></p>
+          </form>
+          <form class="acct-pw" novalidate>
+            <h3>Change password</h3>
+            <input name="current" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password">
+            <input name="next" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password">
+            <input name="next2" type="password" autocomplete="new-password" placeholder="New password again" aria-label="New password again">
+            <button class="btn btn-primary">Change password</button>
+            <p class="acct-msg" role="status"></p>
+          </form>
+        </div>
         <div class="card cz-section">
           <h2>Gameplay</h2>
           <div class="cz-toggles">
@@ -279,6 +296,38 @@ export function customizeView(view, { online, cleanups }) {
   board.setPosition(chess.fen(), { animate: false, lastMove: ['f1', 'c4'] });
 
   $('.banner-up input').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) cropPhoto(f, 'banner'); };
+
+  // ---------- account ----------
+  const say = (form, text, ok) => { const m = form.querySelector('.acct-msg'); m.textContent = text; m.className = `acct-msg ${ok ? 'ok' : 'err'}`; };
+  $('.acct-name').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, btn = f.querySelector('button');
+    btn.disabled = true;
+    try {
+      const why = await online.renameUser(f.name.value);
+      if (why) say(f, why, false);
+      else { say(f, `Done! You’re now ${online.me.name}. Use this name to sign in.`, true); paint(); }
+    } catch (ex) { console.error(ex); say(f, 'Couldn’t change it. Has the site owner published the latest database rules?', false); }
+    btn.disabled = false;
+  };
+  $('.acct-pw').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, btn = f.querySelector('button');
+    if (!f.current.value) return say(f, 'Type your current password.', false);
+    if (!f.next.value) return say(f, 'Type a new password.', false);
+    if (f.next.value !== f.next2.value) return say(f, 'The new passwords don’t match.', false);
+    btn.disabled = true;
+    try {
+      const fb = await import('./fb.js');
+      await fb.changePassword(f.current.value, f.next.value);
+      f.reset();
+      say(f, 'Password changed.', true);
+    } catch (ex) {
+      const c = String(ex?.code || '');
+      say(f, /invalid-credential|wrong-password/.test(c) ? 'Your current password is wrong.' : /too-many/.test(c) ? 'Too many tries. Wait a minute and try again.' : 'Couldn’t change the password. Try again.', false);
+    }
+    btn.disabled = false;
+  };
 
   // ---------- load the photo, then paint ----------
   if (custom.banner === 'photo' || custom.bv) online.getOnce(`banners/${me.uid}`).then(p => { if (p?.d) { bannerUrl = p.d; paint(); } });
