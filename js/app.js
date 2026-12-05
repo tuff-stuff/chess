@@ -939,6 +939,37 @@ function svgDevice() {
 document.querySelector('.brand').insertAdjacentHTML('afterbegin', knightLogo());
 boot();
 
+// ---------- new version ----------
+// GitHub Pages stamps every file with the time of the last publish, so a changed Last-Modified on
+// index.html means a new version is out. Checked every 5 minutes and whenever the tab comes back.
+const published = () => fetch('index.html', { method: 'HEAD', cache: 'no-store' }).then(r => r.headers.get('last-modified')).catch(() => null);
+let loadedVersion = null, updateToast = null;
+
+// Re-download every file this page loaded before reloading, so the browser can't mix old and new files.
+async function freshReload() {
+  const files = performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(location.origin) && /\.(js|css|json)(\?|$)/.test(u));
+  await Promise.all([location.pathname, ...files].map(u => fetch(u, { cache: 'reload' }).catch(() => {})));
+  location.reload();
+}
+
+// Safe to reload without asking: not in a game, not looking for one, no dialog (like a half-written report) open.
+const busy = () => /^#\/(game|bot|local|t)\//.test(location.hash) || !!stopSeek || !!document.querySelector('dialog[open]');
+
+async function checkForUpdate() {
+  const v = await published();
+  if (!v) return;
+  if (!loadedVersion) { loadedVersion = v; return; }
+  if (v === loadedVersion) return;
+  if (document.hidden && !busy()) { freshReload(); return; }
+  updateToast ||= toast('A new version of TGS Chess is out.', {
+    timeout: 0, cls: 'update',
+    actions: [{ label: 'Later', onClick: () => {} }, { label: 'Refresh', primary: true, onClick: freshReload }],
+  });
+}
+checkForUpdate();
+setInterval(checkForUpdate, 5 * 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); else if (updateToast && !busy()) freshReload(); });
+
 // Local design previews only: on localhost, window.__dev can show signed-in pages with sample data.
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   window.__dev = {
