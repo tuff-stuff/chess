@@ -1,0 +1,91 @@
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { ref, set, update, get, remove, runTransaction } from 'firebase/database';
+import fs from 'fs';
+const env = await initializeTestEnvironment({ projectId: 'demo-chess', database: { host: '127.0.0.1', port: 9123, rules: fs.readFileSync(new URL('../../database.rules.json', import.meta.url), 'utf8') } });
+const now = Date.now();
+const day = Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.UTC(2026, 0, 1)) / 86400000);
+const blank = name => ({ name, lname: name.toLowerCase(), createdAt: now, ratings: { bullet: 800, blitz: 800, rapid: 800, daily: 800 }, games: { bullet: 0, blitz: 0, rapid: 0, daily: 0 }, stats: { wins: 0, losses: 0, draws: 0, played: 0, streak: 0, bestStreak: 0 } });
+const seed = async () => {
+  await env.clearDatabase();
+  await env.withSecurityRulesDisabled(async c => {
+    const db = c.database();
+    await set(ref(db), {
+      users: { alice: blank('alice'), bob: blank('bob') },
+      games: {
+        g1: { status: 'over', white: 'alice', black: 'bob', result: '1-0', cat: 'blitz', tc: '3+2', endedAt: now - 1000, reason: 'checkmate' },
+        g2: { status: 'over', white: 'alice', black: 'bob', result: '0-1', cat: 'blitz', tc: '3+2', endedAt: now - 500, reason: 'resign' },
+        g3: { status: 'over', white: 'alice', black: 'bob', result: '1-0', cat: 'rapid', tc: '10+0', endedAt: now - 500, unrated: true, reason: 'resign' },
+        old: { status: 'over', white: 'alice', black: 'bob', result: '1-0', cat: 'blitz', tc: '3+2', endedAt: now - 40 * 86400000, reason: 'resign' },
+      },
+      tournaments: { t1: { status: 'done', winner: 'alice', players: { alice: { name: 'alice' }, bob: { name: 'bob' }, cara: { name: 'cara' } } } },
+    });
+  });
+};
+const as = uid => env.authenticatedContext(uid).database();
+// Mirrors applyResult: one multi-path update.
+const apply = async (db, uid, gid, cat, delta, win, loss, rated = true) => {
+  const u = (await get(ref(db, `users/${uid}`))).val();
+  const st = { ...u.stats }; st.played++;
+  if (win) { st.wins++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); } else if (loss) { st.losses++; st.streak = 0; } else { st.draws++; st.streak = 0; }
+  const p = `users/${uid}`;
+  const upd = { [`applied/${uid}/${gid}`]: true, [`${p}/lastGame`]: gid, [`${p}/stats`]: st };
+  if (rated) { upd[`${p}/ratings/${cat}`] = u.ratings[cat] + delta; upd[`${p}/games/${cat}`] = u.games[cat] + 1; }
+  return update(ref(db), upd);
+};
+let pass = 0, fail = 0;
+const t = async (name, p, ok) => { try { await (ok ? assertSucceeds(p) : assertFails(p)); pass++; } catch (e) { fail++; console.log('FAIL', ok ? 'should allow' : 'should block', '-', name, e.message?.slice(0, 120)); } };
+
+await seed();
+const A = as('alice'), B = as('bob'), C = as('cara');
+// normal play
+await t('new player profile', set(ref(C, 'users/cara'), blank('cara')), true);
+await t('win applied', apply(A, 'alice', 'g1', 'blitz', 20, true, false), true);
+await t('loss applied', apply(A, 'alice', 'g2', 'blitz', -18, false, true), true);
+await t('unrated game stats', apply(A, 'alice', 'g3', 'rapid', 0, true, false, false), true);
+await t('bob loss on g1', apply(B, 'bob', 'g1', 'blitz', -20, false, true), true);
+await t('bot record', runTransaction(ref(A, 'users/alice/bots/oak'), b => { b = b || { w: 0, l: 0, d: 0 }; b.w++; b.at = Date.now(); return b; }), true);
+await t('puzzle first solve', set(ref(A, 'users/alice/puzzle'), { streak: 1, best: 1, solved: 1, clean: 1, last: 'x', day }), true);
+await t('trophy winner', set(ref(A, 'users/alice/trophies/t1'), { name: 'T', icon: '🏆', place: 1, format: 'ko', at: now }), true);
+await t('trophy 2nd', set(ref(B, 'users/bob/trophies/t1'), { name: 'T', icon: '🏆', place: 2, format: 'ko', at: now }), true);
+await t('frame mint', set(ref(A, 'users/alice/look'), { k: 'emoji', e: '🦊', f: 'mint' }), true);
+await t('frame oak after beating oak', set(ref(A, 'users/alice/look'), { k: 'emoji', e: '🦊', f: 'oak' }), true);
+await t('new open game', set(ref(A, 'games/n1'), { status: 'open', creator: 'alice', tc: '3+2', moves: '' }), true);
+await t('new active game', set(ref(A, 'games/n2'), { status: 'active', white: 'alice', black: 'bob', moves: '' }), true);
+await t('end own game', update(ref(A, 'games/n2'), { status: 'over', result: '0-1', reason: 'resign', endedAt: now }), true);
+await t('save prefs', set(ref(A, 'users/alice/prefs'), { accent: 'green' }), true);
+// cheats
+await seed();
+await t('rating to 3000', set(ref(A, 'users/alice/ratings/blitz'), 3000), false);
+await t('rating +20 with no game', set(ref(A, 'users/alice/ratings/blitz'), 820), false);
+await t('wins to 100', set(ref(A, 'users/alice/stats/wins'), 100), false);
+await t('gain from a lost game', apply(A, 'alice', 'g2', 'blitz', 20, false, true), false);
+await t('win counted on a lost game', apply(A, 'alice', 'g2', 'blitz', -18, true, false), false);
+await t('+100 from a win', apply(A, 'alice', 'g1', 'blitz', 100, true, false), false);
+await t('rating in wrong category', apply(A, 'alice', 'g1', 'bullet', 20, true, false), false);
+await t('rating from unrated game', apply(A, 'alice', 'g3', 'rapid', 20, true, false), false);
+await t('game older than 30 days', apply(A, 'alice', 'old', 'blitz', 20, true, false), false);
+await set(ref(C, 'users/cara'), blank('cara'));
+await t("someone else's game", apply(C, 'cara', 'g1', 'blitz', 20, true, false), false);
+await apply(A, 'alice', 'g1', 'blitz', 20, true, false);
+await t('same game twice', apply(A, 'alice', 'g1', 'blitz', 20, true, false), false);
+await t('delete applied mark', remove(ref(A, 'applied/alice/g1')), false);
+await t('delete all applied marks', remove(ref(A, 'applied/alice')), false);
+await t('rating with lastGame but no applied mark', update(ref(A), { 'users/alice/lastGame': 'g2', 'users/alice/ratings/blitz': 840 }), false);
+await t('stats without a game', update(ref(A, 'users/alice/stats'), { played: 2, wins: 2 }), false);
+await t("another player's applied mark", set(ref(A, 'applied/bob/g9'), true), false);
+await t('create a finished game', set(ref(A, 'games/f1'), { status: 'over', white: 'alice', black: 'bob', result: '1-0', cat: 'blitz', endedAt: now }), false);
+await t('game against yourself', set(ref(A, 'games/f2'), { status: 'active', white: 'alice', black: 'alice' }), false);
+await t('delete own profile', remove(ref(A, 'users/alice')), false);
+await t('start with high rating', set(ref(C, 'users/cara'), { ...blank('cara'), ratings: { bullet: 2000, blitz: 800, rapid: 800, daily: 800 } }), false);
+await t('puzzle streak 50', set(ref(A, 'users/alice/puzzle'), { streak: 50, best: 50, solved: 50, clean: 0, last: 'x', day }), false);
+await t('puzzle far future day', set(ref(A, 'users/alice/puzzle'), { streak: 1, best: 1, solved: 1, clean: 0, last: 'x', day: day + 10 }), false);
+await set(ref(A, 'users/alice/puzzle'), { streak: 1, best: 1, solved: 1, clean: 0, last: 'x', day });
+await t('puzzle same day twice', set(ref(A, 'users/alice/puzzle'), { streak: 2, best: 2, solved: 2, clean: 0, last: 'x', day }), false);
+await t('puzzle next day ok', set(ref(A, 'users/alice/puzzle'), { streak: 2, best: 2, solved: 2, clean: 0, last: 'y', day: day + 1 }), true);
+await t('fake champion trophy', set(ref(B, 'users/bob/trophies/t1'), { place: 1 }), false);
+await t('trophy for tournament not in', set(ref(C, 'users/cara/trophies/t2'), { place: 2 }), false);
+await t('gold frame with no wins', set(ref(A, 'users/alice/look'), { k: 'emoji', f: 'gold' }), false);
+await t('edit other player', set(ref(B, 'users/alice/ratings/blitz'), 800), false);
+console.log(`\n${pass} passed, ${fail} failed`);
+await env.cleanup();
+process.exit(fail ? 1 : 0);

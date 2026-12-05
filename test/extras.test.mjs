@@ -55,7 +55,7 @@ test('a move is right if it matches the solution or gives mate', () => {
 
 test('puzzle streaks', () => {
   let p = afterSolve(null, '2026-12-01', true);
-  assert.deepEqual([p.streak, p.best, p.solved, p.clean], [1, 1, 1, 1]);
+  assert.deepEqual([p.streak, p.best, p.solved, p.clean, p.day], [1, 1, 1, 1, dayNumber('2026-12-01')]);
   p = afterSolve(p, '2026-12-01', true);
   assert.equal(p.solved, 1, 'solving twice in a day counts once');
   p = afterSolve(p, '2026-12-02', false);

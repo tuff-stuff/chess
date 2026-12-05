@@ -1,0 +1,1 @@
+{ "emulators": { "database": { "port": 9123 }, "ui": { "enabled": false } } }

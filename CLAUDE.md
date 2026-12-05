@@ -45,6 +45,7 @@ Solve the whole problem with the least new code.
 - `js/customize.js`, `js/friends.js`, `js/archive.js`, `js/admin.js`, `js/report.js`, `js/chat.js`: the other pages.
 - `database.rules.json`: Firebase security rules. Changes there only take effect after the owner pastes
   them into the Firebase console, so say so in the pull request if you change them.
+  After changing them, run the emulator test in `tools/rules-test/` (see its README).
 
 ## Running locally
 

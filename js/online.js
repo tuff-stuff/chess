@@ -349,27 +349,27 @@ export async function applyResult(gid, g) {
   const score = g.result === '1/2-1/2' ? 0.5 : (g.result === '1-0') === (color === 'w') ? 1 : 0;
   const mine = g[`${color}Rating`], theirs = g[color === 'w' ? 'bRating' : 'wRating'];
   const delta = g.unrated ? 0 : newRating(mine, theirs, score, g[`${color}Games`] || 0) - mine;
-  let rating = null;
-  const res = await runTransaction(ref(db, `users/${me.uid}`), u => {
-    if (!u) return u;
-    u.applied ||= {};
-    if (u.applied[gid]) return;
-    u.applied[gid] = true;
-    if (!g.unrated) {
-      u.ratings[g.cat] = Math.max(100, (u.ratings[g.cat] ?? START_RATING) + delta);
-      u.games[g.cat] = (u.games[g.cat] || 0) + 1;
-    }
-    rating = u.ratings[g.cat];
-    const s = u.stats;
-    s.played++;
-    if (score === 1) { s.wins++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); }
-    else if (score === 0) { s.losses++; s.streak = 0; } else { s.draws++; s.streak = 0; }
-    return u;
-  });
-  if (!res.committed) {
+  // Already counted? applied/{uid}/{gid} can be added but never removed; users/{uid}/applied is the older list.
+  const u = await getOnce(`users/${me.uid}`);
+  const counted = async () => {
     const e = await getOnce(`userGames/${me.uid}/${gid}`);
     return e?.delta != null ? { delta: e.delta, rating: e.rating } : null;
+  };
+  if (!u || u.applied?.[gid] || (await getOnce(`applied/${me.uid}/${gid}`))) return counted();
+  const s = { wins: 0, losses: 0, draws: 0, played: 0, streak: 0, bestStreak: 0, ...u.stats };
+  s.played++;
+  if (score === 1) { s.wins++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); }
+  else if (score === 0) { s.losses++; s.streak = 0; } else { s.draws++; s.streak = 0; }
+  let rating = u.ratings?.[g.cat] ?? START_RATING;
+  // One write for everything, so the security rules can check the rating change against this game.
+  const p = `users/${me.uid}`;
+  const upd = { [`applied/${me.uid}/${gid}`]: true, [`${p}/lastGame`]: gid, [`${p}/stats`]: s };
+  if (!g.unrated) {
+    rating = Math.max(100, rating + delta);
+    upd[`${p}/ratings/${g.cat}`] = rating;
+    upd[`${p}/games/${g.cat}`] = (u.games?.[g.cat] || 0) + 1;
   }
+  try { await update(ref(db), upd); } catch (e) { console.error(gid, e); return counted(); } // e.g. another tab counted it first
   const result = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
   await update(entryRef, {
     active: false, result, reason: g.reason, delta, rating, endedAt: g.endedAt, opp: oppUid, oppName, color, tc: g.tc,
@@ -389,11 +389,13 @@ async function settlePending() {
   const list = (await getOnce(`userGames/${me.uid}`)) || {};
   for (const [gid, e] of Object.entries(list)) {
     if (!e.active) continue;
-    const g = await getOnce(`games/${gid}`);
-    if (!g || g.status === 'declined' || g.status === 'cancelled') { await update(ref(db, `userGames/${me.uid}/${gid}`), { active: false, result: 'aborted' }); continue; }
-    if (g.status === 'active') await claimIfOver(gid, g);
-    const fresh = await getOnce(`games/${gid}`);
-    if (fresh?.status === 'over') await applyResult(gid, fresh);
+    try {
+      const g = await getOnce(`games/${gid}`);
+      if (!g || g.status === 'declined' || g.status === 'cancelled') { await update(ref(db, `userGames/${me.uid}/${gid}`), { active: false, result: 'aborted' }); continue; }
+      if (g.status === 'active') await claimIfOver(gid, g);
+      const fresh = await getOnce(`games/${gid}`);
+      if (fresh?.status === 'over') await applyResult(gid, fresh);
+    } catch (err) { console.error(gid, err); } // one refused game shouldn't stop the rest
   }
 }
 

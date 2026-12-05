@@ -30,7 +30,8 @@ export function afterSolve(prev, key, clean) {
   if (p.last === key) return p; // already counted today
   const continues = p.last && dayNumber(key) - dayNumber(p.last) === 1;
   const streak = continues ? p.streak + 1 : 1;
-  return { ...p, streak, best: Math.max(p.best, streak), solved: p.solved + 1, clean: (p.clean || 0) + (clean ? 1 : 0), last: key };
+  // day: the security rules allow one solve per day number, close to today.
+  return { ...p, streak, best: Math.max(p.best, streak), solved: p.solved + 1, clean: (p.clean || 0) + (clean ? 1 : 0), last: key, day: dayNumber(key) };
 }
 
 // The streak to show today: it only counts if the last solve was today or yesterday.
