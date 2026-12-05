@@ -13,7 +13,7 @@ Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts
 - Drag or click to move, premoves, right-click arrows and square marks, promotion picker, move list with replay (arrow keys), board flip (F)
 - Draw offers, resign, abort, rematch, first-move timer, timeout and every draw rule (stalemate, repetition, 50 moves, insufficient material)
 - In-game chat with quick replies (players type, spectators read) and a lobby chat, with a school-appropriate word filter
-- Watch anyone's live game, pass-and-play on one device, light and dark mode, board sounds made with ElevenLabs (`sounds/`)
+- Watch anyone's live game, pass-and-play on one device, light and dark mode, soft wooden board sounds and gentle marimba tones (`sounds/`, regenerate with `python tools/softsounds.py sounds`)
 - Seven bots from 250 to about 2000 (Pebble, Sprout, Clover, Fern, Willow, Oak, Redwood), with hints, takebacks and an optional clock. They run in the browser, so they work signed out and offline. Wins against each bot show on your profile.
 - Customize page: avatar as a letter, emoji, chess piece or uploaded photo (cropped and shrunk in the browser), avatar colour, unlockable frames (earned by games played, wins, streaks and beating bots), profile banner and bio, 9 board themes, 6 accent colours, and gameplay settings (legal-move dots, coordinates, premoves, auto-queen, animation speed). Settings sync to your account.
 - Friends: add people by username, accept or decline requests, see which friends are online or playing, and challenge them in one click. The challenge dialog also takes a username to send a challenge straight to that player
@@ -60,4 +60,4 @@ Any static file server works, e.g. `npx serve .`, then open the printed address.
 
 ## Credits
 
-Logo: TGS. Sounds: generated with ElevenLabs. Pieces: "cburnett" set by Colin M.L. Burnett, GPLv2+ (via lichess.org). Rules engine: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
+Logo: TGS. Sounds: synthesized for this project (`tools/softsounds.py`). Pieces: "cburnett" set by Colin M.L. Burnett, GPLv2+ (via lichess.org). Rules engine: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause).
