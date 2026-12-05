@@ -137,7 +137,6 @@ function authView() {
     <div class="auth-hero">
       <div class="brand-lg">${knightLogo()}<span>${SITE}</span></div>
       <h1>Play chess with anyone at TGS.</h1>
-      <p class="lead">Squeeze in a bullet game between classes or start a 3-day match you check at lunch. Climb the leaderboard, keep your streak alive, and finally settle who's actually the best at TGS.</p>
       <div class="demo-board" aria-hidden="true"></div>
     </div>
     <div class="auth-card card">
@@ -149,6 +148,7 @@ function authView() {
         <label>Username<input name="name" autocomplete="username" required maxlength="16" spellcheck="false" autocapitalize="off" placeholder="e.g. knight_rider"></label>
         <p class="field-hint" hidden>3 to 16 letters, numbers or underscores. Everyone sees this name.</p>
         <label>Password<input name="pw" type="password" autocomplete="current-password" required placeholder="Any password you like"></label>
+        <label class="confirm-pw" hidden>Confirm password<input name="pw2" type="password" autocomplete="new-password" placeholder="Type it again"></label>
         <p class="form-error" role="alert"></p>
         <button class="btn btn-primary btn-lg" type="submit">Sign in</button>
       </form>
@@ -165,6 +165,8 @@ function authView() {
     form.querySelector('[type=submit]').textContent = mode === 'in' ? 'Sign in' : 'Create account';
     form.pw.autocomplete = mode === 'in' ? 'current-password' : 'new-password';
     view.querySelector('.field-hint').hidden = mode === 'in';
+    view.querySelector('.confirm-pw').hidden = mode === 'in';
+    form.pw2.value = '';
     err.textContent = '';
   });
   form.onsubmit = async e => {
@@ -173,6 +175,7 @@ function authView() {
     if (!fb) { err.textContent = 'The game server is not reachable right now.'; return; }
     if (!fb.USERNAME_RE.test(name)) { err.textContent = 'Usernames are 3 to 16 letters, numbers or underscores.'; return; }
     if (!pw) { err.textContent = 'Type a password.'; return; }
+    if (mode === 'up' && pw !== form.pw2.value) { err.textContent = form.pw2.value ? 'The passwords don’t match.' : 'Type your password again to confirm it.'; form.pw2.focus(); return; }
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true; btn.classList.add('loading'); err.textContent = '';
     try {
