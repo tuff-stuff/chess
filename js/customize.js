@@ -147,7 +147,7 @@ export function customizeView(view, { online, cleanups }) {
           <div class="photo-actions">
             <label class="btn btn-primary">Upload a photo<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
             ${photoUrl ? '<button class="btn btn-ghost" data-act="photo-remove">Remove photo</button>' : ''}
-            <p class="muted small">Square crop, shrunk to a small image. Keep it school-appropriate: the site admin can see and remove photos.</p>
+            <p class="muted small">Square crop, shrunk to a small image.</p>
           </div>
         </div>`;
       body.querySelector('input[type=file]').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) cropPhoto(f, 'avatar'); };
