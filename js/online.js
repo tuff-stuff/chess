@@ -46,14 +46,15 @@ export function setPresence(gid = playing) {
   });
 }
 
-export const watch = (path, cb) => onValue(ref(db, path), s => cb(s.val()));
+// onErr runs if the database refuses the read (for example, rules not published).
+export const watch = (path, cb, onErr) => onValue(ref(db, path), s => cb(s.val()), e => { console.error(path, e); onErr?.(e); });
 
-export function watchQuery(path, child, n, cb) {
+export function watchQuery(path, child, n, cb, onErr) {
   return onValue(query(ref(db, path), orderByChild(child), limitToLast(n)), s => {
     const rows = [];
     s.forEach(c => { rows.push({ id: c.key, ...c.val() }); });
     cb(rows.reverse());
-  });
+  }, e => { console.error(path, e); onErr?.(e); });
 }
 
 export const getOnce = async path => (await get(ref(db, path))).val();

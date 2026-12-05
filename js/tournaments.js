@@ -65,8 +65,11 @@ export function tournamentsView(view, { online, cleanups, nav }) {
     </div>
     <div class="tn-grid"><p class="hint">Loading…</p></div>
   </section>`;
-  let rows = [];
+  let rows = [], loaded = false, failed = false;
   const paint = () => {
+    const grid = view.querySelector('.tn-grid');
+    if (failed) { grid.innerHTML = '<div class="empty tn-empty"><h3>Couldn’t load tournaments</h3><p class="muted">The database refused the request. The site owner needs to publish the latest database rules in Firebase.</p></div>'; return; }
+    if (!loaded) { grid.innerHTML = '<p class="hint">Loading…</p>'; return; }
     const me = online.me.uid;
     const list = rows.filter(t => {
       const mine = t.host === me || t.players?.[me];
@@ -100,7 +103,7 @@ export function tournamentsView(view, { online, cleanups, nav }) {
     view.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b));
     paint();
   };
-  cleanups.push(online.watchQuery('tournaments', 'createdAt', 60, r => { rows = r.filter(t => t.status !== 'cancelled'); paint(); }));
+  cleanups.push(online.watchQuery('tournaments', 'createdAt', 60, r => { loaded = true; failed = false; rows = r.filter(t => t.status !== 'cancelled'); paint(); }, () => { failed = true; paint(); }));
 }
 
 // ---------- create ----------
@@ -622,5 +625,7 @@ export function tournamentView(view, tid, { online, cleanups, nav }) {
     if (was && t && was.status === 'open' && t.status === 'running') { sound.play('start'); toast('The tournament has started!'); }
     render();
     if (t) { watchLiveGames(); online.clearNotify(tid).catch(() => {}); }
+  }, () => {
+    view.innerHTML = '<div class="empty"><h3>Couldn’t load this tournament</h3><p class="muted">The database refused the request. The site owner needs to publish the latest database rules in Firebase.</p><a class="btn btn-primary" href="#/tournaments">All tournaments</a></div>';
   }));
 }
