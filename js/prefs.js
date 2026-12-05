@@ -16,6 +16,7 @@ export const BOARDS = [
 // Piece sets: each one's images are set up in css/app.css under [data-pieces="id"].
 export const PIECE_SETS = [
   { id: 'cartoon', name: 'Cartoon' },
+  { id: 'wooden', name: 'Wooden' },
   { id: 'classic', name: 'Classic' },
 ];
 
