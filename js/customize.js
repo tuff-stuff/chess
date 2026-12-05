@@ -2,7 +2,7 @@
 // board theme, accent colour and gameplay settings. Everything saves as soon as it changes.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { esc, avatar, toast, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg, bannerStyle } from './ui.js';
-import { BOARDS, ACCENTS, SPEEDS, prefs, setPref } from './prefs.js';
+import { BOARDS, PIECE_SETS, ACCENTS, SPEEDS, prefs, setPref } from './prefs.js';
 import { clean } from './chat.js';
 import { Board } from './board.js';
 import { sound } from './sound.js';
@@ -46,6 +46,8 @@ export function customizeView(view, { online, cleanups }) {
         <div class="card cz-section">
           <h2>Board</h2>
           <div class="cz-boards">${BOARDS.map(b => `<button class="board-sw" data-board="${b.id}"><span class="mini" style="--l:${b.light};--d:${b.dark}"></span><span>${b.name}</span></button>`).join('')}</div>
+          <h3>Pieces</h3>
+          <div class="cz-boards cz-pieces">${PIECE_SETS.map(s => `<button class="board-sw" data-set="${s.id}"><span class="set-prev" data-pieces="${s.id}"><i class="p-wK"></i><i class="p-wN"></i><i class="p-bQ"></i><i class="p-bP"></i></span><span>${s.name}</span></button>`).join('')}</div>
           <h3>Accent colour</h3>
           <div class="swatches cz-accents">${ACCENTS.map(a => `<button class="swatch" data-accent="${a.id}" style="--sw:${a.color}" aria-label="${a.name}" title="${a.name}"></button>`).join('')}</div>
         </div>
@@ -120,6 +122,7 @@ export function customizeView(view, { online, cleanups }) {
     $$('.cz-colors .swatch').forEach(b => b.classList.toggle('on', b.dataset.color === look.c));
     $$('.cz-banners .banner-sw').forEach(b => b.classList.toggle('on', b.dataset.banner === custom.banner));
     $$('.cz-boards .board-sw').forEach(b => b.classList.toggle('on', b.dataset.board === prefs.board));
+    $$('.cz-pieces .board-sw').forEach(b => b.classList.toggle('on', b.dataset.set === prefs.pieces));
     $$('.cz-accents .swatch').forEach(b => b.classList.toggle('on', b.dataset.accent === prefs.accent));
     $$('.cz-speed button').forEach(b => b.classList.toggle('on', b.dataset.speed === prefs.speed));
     $$('.cz-toggles input').forEach(i => { i.checked = !!prefs[i.dataset.pref]; });
@@ -194,6 +197,7 @@ export function customizeView(view, { online, cleanups }) {
     }
     else if (d.banner) { custom.banner = d.banner; paint(); flash(online.saveCustom({ banner: custom.banner })); }
     else if (d.board) { setPref('board', d.board); paint(); }
+    else if (d.set) { setPref('pieces', d.set); paint(); }
     else if (d.accent) { setPref('accent', d.accent); paint(); }
     else if (d.speed) { setPref('speed', d.speed); paint(); }
     else if (d.act === 'photo-remove') {

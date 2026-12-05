@@ -13,6 +13,12 @@ export const BOARDS = [
   { id: 'night', name: 'Midnight', light: '#8796a8', dark: '#3f4b5c' },
 ];
 
+// Piece sets: each one's images are set up in css/app.css under [data-pieces="id"].
+export const PIECE_SETS = [
+  { id: 'cartoon', name: 'Cartoon' },
+  { id: 'classic', name: 'Classic' },
+];
+
 export const ACCENTS = [
   { id: 'green', name: 'Green', color: '#4f8a55' },
   { id: 'teal', name: 'Teal', color: '#2f8a86' },
@@ -29,7 +35,7 @@ export const SPEEDS = [
   { id: 'slow', name: 'Slow', ms: 320 },
 ];
 
-const DEFAULTS = { board: 'green', accent: 'green', dots: true, coords: true, autoQueen: false, premove: true, speed: 'normal' };
+const DEFAULTS = { board: 'green', pieces: 'cartoon', accent: 'green', dots: true, coords: true, autoQueen: false, premove: true, speed: 'normal' };
 
 export const prefs = { ...DEFAULTS, ...safeParse(localStorage.getItem('prefs')) };
 
@@ -60,6 +66,7 @@ export function applyPrefs() {
   root.style.setProperty('--sq-light', b.light);
   root.style.setProperty('--sq-dark', b.dark);
   root.dataset.accent = prefs.accent;
+  root.dataset.pieces = prefs.pieces;
   root.style.setProperty('--anim', `${(SPEEDS.find(s => s.id === prefs.speed) || SPEEDS[2]).ms}ms`);
   root.classList.toggle('no-dots', !prefs.dots);
   root.classList.toggle('no-coords', !prefs.coords);

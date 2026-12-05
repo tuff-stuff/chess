@@ -201,17 +201,26 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .color-pick button:active { transform: scale(.97); }
 .color-pick button.on { border-color: var(--accent); background: var(--accent-soft); }
 .color-pick i { width: 46px; height: 46px; background-size: cover; display: block; }
-.half-king { background: url(../img/pieces/wK.svg) center / cover; position: relative; }
-.half-king::before { content: ''; position: absolute; inset: 0; background: url(../img/pieces/bK.svg) center / cover; clip-path: inset(0 0 0 50%); }
+.half-king { background: var(--wK) center / cover; position: relative; }
+.half-king::before { content: ''; position: absolute; inset: 0; background: var(--bK) center / cover; clip-path: inset(0 0 0 50%); }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
 /* ---------- pieces ---------- */
-.p-wK { background-image: url(../img/pieces/wK.svg); } .p-wQ { background-image: url(../img/pieces/wQ.svg); }
-.p-wR { background-image: url(../img/pieces/wR.svg); } .p-wB { background-image: url(../img/pieces/wB.svg); }
-.p-wN { background-image: url(../img/pieces/wN.svg); } .p-wP { background-image: url(../img/pieces/wP.svg); }
-.p-bK { background-image: url(../img/pieces/bK.svg); } .p-bQ { background-image: url(../img/pieces/bQ.svg); }
-.p-bR { background-image: url(../img/pieces/bR.svg); } .p-bB { background-image: url(../img/pieces/bB.svg); }
-.p-bN { background-image: url(../img/pieces/bN.svg); } .p-bP { background-image: url(../img/pieces/bP.svg); }
+/* Piece sets: the first is the default; the rest are picked in Customize (PIECE_SETS in prefs.js). */
+:root { --wK: url(../img/pieces/cartoon/wK.webp); --wQ: url(../img/pieces/cartoon/wQ.webp); --wR: url(../img/pieces/cartoon/wR.webp); --wB: url(../img/pieces/cartoon/wB.webp); --wN: url(../img/pieces/cartoon/wN.webp); --wP: url(../img/pieces/cartoon/wP.webp); --bK: url(../img/pieces/cartoon/bK.webp); --bQ: url(../img/pieces/cartoon/bQ.webp); --bR: url(../img/pieces/cartoon/bR.webp); --bB: url(../img/pieces/cartoon/bB.webp); --bN: url(../img/pieces/cartoon/bN.webp); --bP: url(../img/pieces/cartoon/bP.webp); }
+[data-pieces="classic"] { --wK: url(../img/pieces/classic/wK.svg); --wQ: url(../img/pieces/classic/wQ.svg); --wR: url(../img/pieces/classic/wR.svg); --wB: url(../img/pieces/classic/wB.svg); --wN: url(../img/pieces/classic/wN.svg); --wP: url(../img/pieces/classic/wP.svg); --bK: url(../img/pieces/classic/bK.svg); --bQ: url(../img/pieces/classic/bQ.svg); --bR: url(../img/pieces/classic/bR.svg); --bB: url(../img/pieces/classic/bB.svg); --bN: url(../img/pieces/classic/bN.svg); --bP: url(../img/pieces/classic/bP.svg); }
+.p-wK { background-image: var(--wK); }
+.p-wQ { background-image: var(--wQ); }
+.p-wR { background-image: var(--wR); }
+.p-wB { background-image: var(--wB); }
+.p-wN { background-image: var(--wN); }
+.p-wP { background-image: var(--wP); }
+.p-bK { background-image: var(--bK); }
+.p-bQ { background-image: var(--bQ); }
+.p-bR { background-image: var(--bR); }
+.p-bB { background-image: var(--bB); }
+.p-bN { background-image: var(--bN); }
+.p-bP { background-image: var(--bP); }
 
 /* ---------- board ---------- */
 .board {
@@ -648,6 +657,9 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .board-sw { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 8px 8px 10px; border-radius: 12px; border: 2px solid transparent; background: var(--surface-2); cursor: pointer; font-weight: 700; font-size: 13px; transition: border-color .12s, background-color .12s; }
 .board-sw:hover { background: var(--surface-3); }
 .board-sw.on { border-color: var(--accent); background: var(--accent-soft); }
+.set-prev { width: 100%; aspect-ratio: 1; border-radius: 6px; background: var(--sq-light); display: grid; grid-template-columns: 1fr 1fr; }
+.set-prev i { background-size: cover; }
+.set-prev i:nth-child(2), .set-prev i:nth-child(3) { background-color: var(--sq-dark); }
 .mini { width: 100%; aspect-ratio: 1; border-radius: 6px; background-color: var(--l); background-image: conic-gradient(var(--d) 90deg, transparent 90deg 180deg, var(--d) 180deg 270deg, transparent 270deg); background-size: 50% 50%; }
 .cz-toggles { display: flex; flex-direction: column; }
 .cz-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
