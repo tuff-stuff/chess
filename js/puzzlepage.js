@@ -51,7 +51,7 @@ export async function puzzleView(view, { online, cleanups }) {
 
   const board = new Board($('.pz-board'), {
     orientation: me,
-    movable: () => (busy || done || chess.turn() !== me ? null : me),
+    movable: () => (busy || (done && !replaying) || chess.turn() !== me ? null : me),
     dests: sq => ({ moves: chess.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })) }),
     onMove: (f, t, promo) => play(f + t + (promo || '')),
   });
