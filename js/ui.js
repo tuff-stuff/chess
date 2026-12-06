@@ -169,6 +169,15 @@ const ICONS = {
 };
 export const icon = (name, cls = 'i') => `<svg class="${cls} ic-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
 
+// Scrolls a move list (down on wide screens, sideways on phones) to show its current move, without moving the page.
+export function showCurrent(list) {
+  const el = list.querySelector('.mv.cur');
+  if (!el) return;
+  const a = el.getBoundingClientRect(), b = list.getBoundingClientRect();
+  list.scrollTop += Math.min(0, a.top - b.top) + Math.max(0, a.bottom - b.bottom);
+  list.scrollLeft += Math.min(0, a.left - b.left - 40) + Math.max(0, a.right - b.right + 40);
+}
+
 export function timeAgo(ts) {
   if (!ts) return '';
   const s = Math.max(1, Math.round((Date.now() - ts) / 1000));

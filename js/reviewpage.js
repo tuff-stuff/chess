@@ -4,7 +4,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
 import { Engine } from './bots.js';
 import { sound } from './sound.js';
-import { esc, avatar, toast } from './ui.js';
+import { esc, avatar, toast, showCurrent } from './ui.js';
 import { CLASSES, SUMMARY_ORDER, BAD, classify, summary, coachLine, introLine, opening, toCp, winPct } from './review.js';
 import { REASONS } from './logic.js';
 
@@ -144,7 +144,7 @@ export function reviewView(view, game, { cleanups }) {
       html += `<li><span class="mn">${i / 2 + 1}.</span>${mv(i)}${i + 1 < n ? mv(i + 1) : ''}</li>`;
     }
     list.innerHTML = html;
-    list.querySelector('.mv.cur')?.scrollIntoView({ block: 'nearest' });
+    showCurrent(list);
   }
   const mv = i => `<button class="mv ${i + 1 === ply ? 'cur' : ''}" data-ply="${i + 1}">${results ? `<img class="cls-mini" src="img/review/${results[i].cls}.png" alt="" title="${CLASSES[results[i].cls].name}">` : ''}${esc(replay[i].san)}</button>`;
 

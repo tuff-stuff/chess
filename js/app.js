@@ -18,7 +18,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { achievements, earnedIds } from './achievements.js';
 import { puzzleView, puzzleCard } from './puzzlepage.js';
 
-const view = document.getElementById('view');
+let view = document.getElementById('view');
 let online = null;      // ./online.js, loaded with Firebase
 let fb = null;          // ./fb.js
 let user = null;
@@ -127,6 +127,11 @@ const routes = [
 function route() {
   if (!authReady) return;
   cleanup();
+  // A fresh page area each time, so click listeners a page left on it can't fire on the next page.
+  const fresh = view.cloneNode(false);
+  delete fresh.dataset.hover;
+  view.replaceWith(fresh);
+  view = fresh;
   if (user && online?.me.banned) { bannedView(); return; }
   stopSeek?.(); stopSeek = null;
   const h = location.hash || '#/';

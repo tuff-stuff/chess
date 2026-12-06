@@ -3,7 +3,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
 import { sound } from './sound.js';
 import { tc, label, category, clocks, clockAfterMove, plyCount, formatClock, canMate, REASONS, baseMs } from './logic.js';
-import { esc, avatar, toast, confetti, icon } from './ui.js';
+import { esc, avatar, toast, confetti, icon, showCurrent } from './ui.js';
 import { mountChat } from './chat.js';
 import { Engine } from './bots.js';
 import { prefs } from './prefs.js';
@@ -507,9 +507,7 @@ export class GameView {
       list.innerHTML = html || '<li class="hint">Moves will appear here</li>';
     }
     list.querySelectorAll('.mv').forEach(b => b.classList.toggle('cur', +b.dataset.ply === cur));
-    const active = list.querySelector('.mv.cur');
-    if (active) active.scrollIntoView({ block: 'nearest' });
-    else list.scrollTop = list.scrollHeight;
+    showCurrent(list);
   }
 
   renderSide() {
