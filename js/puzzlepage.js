@@ -137,8 +137,8 @@ export async function puzzleView(view, { online, cleanups }) {
     if (a === 'hint' && !busy && chess.turn() === me) {
       const u = p.moves[step];
       hints++;
-      if (hints === 1) { board.marks = new Set([u.slice(0, 2)]); board.renderHighlights(); status('<b>Hint:</b> move the piece on the highlighted square.', 'hint'); }
-      else board.hint(u.slice(0, 2), u.slice(2, 4));
+      if (hints === 1) { board.hintSq = u.slice(0, 2); board.renderHighlights(); status('<b>Hint:</b> the piece to move has a blue glow. Where can it go?', 'hint'); }
+      else { board.hint(u.slice(0, 2), u.slice(2, 4)); status('<b>Hint:</b> follow the green arrow.', 'hint'); }
       actions();
     }
     if (a === 'giveup') {

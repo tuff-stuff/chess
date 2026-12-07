@@ -259,6 +259,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .sq.last, .sq.sel { background: rgba(255, 255, 51, .48); }
 .sq.pre { background: rgba(200, 70, 55, .5); }
 .sq.mark { background: rgba(235, 97, 80, .78); }
+.sq.hint-sq { background: rgba(60, 150, 255, .38); box-shadow: inset 0 0 0 max(4px, .8cqi) #2f8cff; animation: hint-glow 1s ease-in-out 3 alternate; }
+@keyframes hint-glow { to { background: rgba(60, 150, 255, .12); } }
 .sq.check { background: radial-gradient(ellipse at center, #ff0000 0%, #e70000 25%, rgba(169,0,0,0) 89%); }
 .sq.dest::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: rgba(0, 0, 0, .15); }
 .sq.dest.cap::after { inset: 0; background: radial-gradient(transparent 0 79%, rgba(0, 0, 0, .15) 80%); }

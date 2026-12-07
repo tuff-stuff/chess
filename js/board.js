@@ -31,6 +31,7 @@ export class Board {
     this.selected = null;
     this.premove = null;
     this.marks = new Set();
+    this.hintSq = null; // the piece a puzzle hint points at, until the position changes
     this.arrows = new Set();
     el.classList.add('board');
     el.innerHTML = `<div class="coords"></div><div class="hl"></div><div class="pcs"></div>
@@ -88,6 +89,7 @@ export class Board {
   }
 
   setPosition(fen, { lastMove = null, check = null, animate = true } = {}) {
+    this.hintSq = null;
     const next = parseFen(fen);
     const old = new Map(this.pieces);
     const result = new Map();
@@ -311,6 +313,7 @@ export class Board {
     if (this.lastMove) { add(this.lastMove[0], 'last'); add(this.lastMove[1], 'last'); }
     if (this.premove) { add(this.premove[0], 'pre'); add(this.premove[1], 'pre'); }
     for (const m of this.marks) add(m, 'mark');
+    if (this.hintSq) add(this.hintSq, 'hint-sq');
     if (this.check) add(this.check, 'check');
     if (this.selected) {
       add(this.selected, 'sel');
@@ -328,6 +331,7 @@ export class Board {
   // A green arrow suggesting a move (cleared by the next click like any arrow).
   hint(from, to) {
     this.marks.clear();
+    this.hintSq = null;
     this.arrows = new Set([from + to]);
     this.hintArrow = from + to;
     this.renderArrows();
