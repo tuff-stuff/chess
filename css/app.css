@@ -1451,6 +1451,8 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent); ou
 @media (min-width: 861px) {
   .nav { overflow-y: auto; scrollbar-width: none; }
   .nav::-webkit-scrollbar { display: none; }
+  /* the bottom part stays put; only the links scroll behind it */
+  .nav-foot { position: sticky; bottom: -18px; margin-bottom: -18px; padding: 10px 0 18px; background: var(--surface); }
 }
 
 /* ---------- phones: grid columns may shrink below their content, so nothing pushes past the screen edge ---------- */
