@@ -40,7 +40,7 @@ export const BOTS = [
     hi: 'Show me what you’ve got.', win: 'I foresaw this. GG', lose: 'You out-magicked me. Great game.',
   },
   {
-    id: 'redwood', name: 'Black Knight', rating: 2000, look: { k: 'emoji', e: '⚔️', c: 'ink' },
+    id: 'redwood', name: 'Knight', rating: 2000, look: { k: 'emoji', e: '⚔️', c: 'ink' },
     blurb: 'Armoured, strong in every part of the game and very hard to knock off its horse.',
     cfg: { depth: 64, noise: 0, blunder: 0, timeMs: 2200, book: true },
     hi: 'Draw your sword.', win: 'Victory is mine. GG', lose: 'I yield. A worthy knight!',

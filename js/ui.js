@@ -115,7 +115,7 @@ export const FRAMES = [
   { id: 'leaf', name: 'Leaf', test: u => !!u.bots?.fern?.w, hint: 'Beat the Squire' },
   { id: 'oak', name: 'Oak', test: u => !!u.bots?.oak?.w, hint: 'Beat the Wizard' },
   { id: 'champion', name: 'Champion', test: u => Object.values(u.trophies || {}).some(x => x.place === 1), hint: 'Win a tournament' },
-  { id: 'redwood', name: 'Prism', test: u => !!u.bots?.redwood?.w, hint: 'Beat the Black Knight' },
+  { id: 'redwood', name: 'Prism', test: u => !!u.bots?.redwood?.w, hint: 'Beat the Knight' },
 ];
 
 export const BANNERS = [
