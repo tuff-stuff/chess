@@ -155,7 +155,7 @@ body { padding-left: var(--nav-w); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 18px; font-weight: 800; font-size: 20px; letter-spacing: -.02em; }
 .brand .logo, .brand-lg .logo { width: 40px; height: 40px; object-fit: contain; }
 [data-theme="dark"] .logo { filter: drop-shadow(0 0 1px rgba(220, 240, 210, .55)) drop-shadow(0 0 6px rgba(120, 180, 100, .25)); }
-.nav-link { display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 46px; border-radius: 10px; font-weight: 700; color: var(--muted); transition: background-color .15s, color .15s; }
+.nav-link { display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 42px; border-radius: 10px; font-weight: 700; color: var(--muted); transition: background-color .15s, color .15s; }
 .nav-link svg { width: 22px; height: 22px; }
 .nav-link:hover { background: var(--surface-2); color: var(--ink); }
 .nav-link.active { background: var(--accent-soft); color: var(--accent-text); }
