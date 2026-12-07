@@ -112,8 +112,7 @@ export const FRAMES = [
   { id: 'gold', name: 'Gold', test: u => (u.stats?.wins || 0) >= 25, hint: 'Win 25 games' },
   { id: 'flame', name: 'Flame', test: u => (u.stats?.bestStreak || 0) >= 5, hint: 'Win 5 in a row' },
   { id: 'champion', name: 'Champion', test: u => Object.values(u.trophies || {}).some(x => x.place === 1), hint: 'Win a tournament' },
-  // One frame per bot, won by beating it. leaf/oak/redwood are older ids kept so frames already worn stay valid.
-  { id: 'horse', name: 'Horse', test: u => !!u.bots?.pebble?.w, hint: 'Beat the Horse' },
+  // One frame per bot (except the Horse), won by beating it. leaf/oak/redwood are older ids kept so frames already worn stay valid.
   { id: 'peasant', name: 'Peasant', test: u => !!u.bots?.sprout?.w, hint: 'Beat the Peasant' },
   { id: 'troll', name: 'Troll', test: u => !!u.bots?.clover?.w, hint: 'Beat the Troll' },
   { id: 'leaf', name: 'Squire', test: u => !!u.bots?.fern?.w, hint: 'Beat the Squire' },

@@ -137,7 +137,6 @@ p { margin: 0; }
 [data-frame='gold'] { --fr: linear-gradient(135deg, #fff1a8, #d4a72c 40%, #8b6a1f 60%, #f0cf5a); }
 [data-frame='flame'] { --fr: linear-gradient(0deg, #e2513c, #f59e3b 50%, #f7d548); }
 /* one frame per bot */
-[data-frame='horse'] { --fr: repeating-linear-gradient(90deg, #8a5a2e 0 5px, #f3e2c4 5px 7px, #8a5a2e 7px 12px); } /* stitched saddle leather */
 [data-frame='peasant'] { --fr: repeating-linear-gradient(45deg, #f3d77a 0 3px, #c9a227 3px 6px); } /* woven straw */
 [data-frame='troll'] { --fr: linear-gradient(135deg, #9bbf4a, #4a6b2a 30%, #7d8f6a 50%, #3b5222 75%, #8fae4a); } /* mossy stone */
 [data-frame='leaf'] { --fr: linear-gradient(135deg, #e8f0f8, #6f8fb5 35%, #2f4f7a 55%, #c9d6e6 75%, #4f6f9a); } /* polished shield steel */
@@ -151,7 +150,7 @@ p { margin: 0; }
   content: var(--em, none); position: absolute; z-index: 1; right: calc(var(--s) * -.24); bottom: calc(var(--s) * -.24);
   font-size: max(10px, calc(var(--s) * .42)); line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); pointer-events: none;
 }
-.av[data-frame='horse'] { --em: '🐴'; } .av[data-frame='peasant'] { --em: '🌾'; } .av[data-frame='troll'] { --em: '🧌'; }
+.av[data-frame='peasant'] { --em: '🌾'; } .av[data-frame='troll'] { --em: '🧌'; }
 .av[data-frame='leaf'] { --em: '🛡️'; } .av[data-frame='elf'] { --em: '🏹'; } .av[data-frame='oak'] { --em: '🔮'; }
 .av[data-frame='redwood'] { --em: '⚔️'; } .av[data-frame='dragon'] { --em: '🐉'; }
 @keyframes ang { to { --ang: 360deg; } }

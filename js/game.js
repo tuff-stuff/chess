@@ -381,7 +381,7 @@ export class GameView {
       // A win with hints or takebacks isn't recorded, so it can't earn badges or avatar frames.
       if (fresh && this.online?.me?.uid && !(won && (this.hints || this.takebacks))) {
         const first = await this.online.recordBot(this.botDef.id, draw ? 'd' : won ? 'w' : 'l').catch(() => false);
-        if (first && won) toast(`First win against the ${this.botDef.name}! You unlocked the ${this.botDef.name} avatar frame.`, { timeout: 5000 });
+        if (first && won) toast(`First win against the ${this.botDef.name}!${this.botDef.id === 'pebble' ? '' : ` You unlocked the ${this.botDef.name} avatar frame.`}`, { timeout: 5000 });
       }
     }
     this.ratingChange = rating;
