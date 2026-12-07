@@ -108,14 +108,19 @@ function hydrate() {
 // Frames unlock from your record and the bots you've beaten.
 export const FRAMES = [
   { id: 'none', name: 'None', test: () => true, hint: '' },
-  { id: 'mint', name: 'Mint', test: () => true, hint: '' },
   { id: 'silver', name: 'Silver', test: u => (u.stats?.played || 0) >= 10, hint: 'Play 10 games' },
   { id: 'gold', name: 'Gold', test: u => (u.stats?.wins || 0) >= 25, hint: 'Win 25 games' },
   { id: 'flame', name: 'Flame', test: u => (u.stats?.bestStreak || 0) >= 5, hint: 'Win 5 in a row' },
-  { id: 'leaf', name: 'Leaf', test: u => !!u.bots?.fern?.w, hint: 'Beat the Squire' },
-  { id: 'oak', name: 'Oak', test: u => !!u.bots?.oak?.w, hint: 'Beat the Wizard' },
   { id: 'champion', name: 'Champion', test: u => Object.values(u.trophies || {}).some(x => x.place === 1), hint: 'Win a tournament' },
-  { id: 'redwood', name: 'Prism', test: u => !!u.bots?.redwood?.w, hint: 'Beat the Knight' },
+  // One frame per bot, won by beating it. leaf/oak/redwood are older ids kept so frames already worn stay valid.
+  { id: 'horse', name: 'Horse', test: u => !!u.bots?.pebble?.w, hint: 'Beat the Horse' },
+  { id: 'peasant', name: 'Peasant', test: u => !!u.bots?.sprout?.w, hint: 'Beat the Peasant' },
+  { id: 'troll', name: 'Troll', test: u => !!u.bots?.clover?.w, hint: 'Beat the Troll' },
+  { id: 'leaf', name: 'Squire', test: u => !!u.bots?.fern?.w, hint: 'Beat the Squire' },
+  { id: 'elf', name: 'Elf', test: u => !!u.bots?.willow?.w, hint: 'Beat the Elf' },
+  { id: 'oak', name: 'Wizard', test: u => !!u.bots?.oak?.w, hint: 'Beat the Wizard' },
+  { id: 'redwood', name: 'Knight', test: u => !!u.bots?.redwood?.w, hint: 'Beat the Knight' },
+  { id: 'dragon', name: 'Dragon', test: u => !!u.bots?.dragon?.w, hint: 'Beat the Dragon' },
 ];
 
 export const BANNERS = [

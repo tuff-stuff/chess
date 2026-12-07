@@ -46,9 +46,9 @@ export const BOTS = [
     hi: 'Draw your sword.', win: 'Victory is mine. GG', lose: 'I yield. A worthy knight!',
   },
   {
-    id: 'dragon', name: 'Dragon', rating: 2200, look: { k: 'emoji', e: '🐉', c: 'fire', f: 'redwood' },
+    id: 'dragon', name: 'Dragon', rating: 2300, look: { k: 'emoji', e: '🐉', c: 'fire', f: 'dragon' },
     blurb: 'The final boss. Full strength, thinks the longest, no mercy.',
-    cfg: { depth: 64, noise: 0, blunder: 0, timeMs: 4000, book: true },
+    cfg: { depth: 64, noise: 0, blunder: 0, timeMs: 5000, book: true },
     hi: 'Your kingdom is mine.', win: 'As expected. GG', lose: 'Impossible… a true knight of TGS!',
   },
 ];

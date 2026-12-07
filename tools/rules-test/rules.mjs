@@ -49,6 +49,9 @@ await t('trophy winner', set(ref(A, 'users/alice/trophies/t1'), { name: 'T', ico
 await t('trophy 2nd', set(ref(B, 'users/bob/trophies/t1'), { name: 'T', icon: '🏆', place: 2, format: 'ko', at: now }), true);
 await t('frame mint', set(ref(A, 'users/alice/look'), { k: 'emoji', e: '🦊', f: 'mint' }), true);
 await t('frame oak after beating oak', set(ref(A, 'users/alice/look'), { k: 'emoji', e: '🦊', f: 'oak' }), true);
+await t('dragon frame before beating the dragon', set(ref(A, 'users/alice/look'), { k: 'emoji', e: '🦊', f: 'dragon' }), false);
+await t('dragon bot record', runTransaction(ref(A, 'users/alice/bots/dragon'), b => { b = b || { w: 0, l: 0, d: 0 }; b.w++; b.at = Date.now(); return b; }), true);
+await t('dragon frame after beating the dragon', set(ref(A, 'users/alice/look'), { k: 'emoji', e: '🦊', f: 'dragon' }), true);
 await t('new open game', set(ref(A, 'games/n1'), { status: 'open', creator: 'alice', tc: '3+2', moves: '' }), true);
 await t('new active game', set(ref(A, 'games/n2'), { status: 'active', white: 'alice', black: 'bob', moves: '' }), true);
 await t('end own game', update(ref(A, 'games/n2'), { status: 'over', result: '0-1', reason: 'resign', endedAt: now }), true);

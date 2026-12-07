@@ -133,14 +133,27 @@ p { margin: 0; }
   background: var(--fr); pointer-events: none;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
 }
-[data-frame='mint'] { --fr: linear-gradient(135deg, #b4f0cf, #4fb38a); }
 [data-frame='silver'] { --fr: linear-gradient(135deg, #f4f6f8, #9aa3ad 45%, #e3e7eb 60%, #7c8792); }
 [data-frame='gold'] { --fr: linear-gradient(135deg, #fff1a8, #d4a72c 40%, #8b6a1f 60%, #f0cf5a); }
 [data-frame='flame'] { --fr: linear-gradient(0deg, #e2513c, #f59e3b 50%, #f7d548); }
-[data-frame='leaf'] { --fr: linear-gradient(135deg, #d4f08a, #3f9a55); }
-[data-frame='oak'] { --fr: linear-gradient(135deg, #d9ad74, #6b4a2b); }
+/* one frame per bot */
+[data-frame='horse'] { --fr: repeating-linear-gradient(90deg, #8a5a2e 0 5px, #f3e2c4 5px 7px, #8a5a2e 7px 12px); } /* stitched saddle leather */
+[data-frame='peasant'] { --fr: repeating-linear-gradient(45deg, #f3d77a 0 3px, #c9a227 3px 6px); } /* woven straw */
+[data-frame='troll'] { --fr: linear-gradient(135deg, #9bbf4a, #4a6b2a 30%, #7d8f6a 50%, #3b5222 75%, #8fae4a); } /* mossy stone */
+[data-frame='leaf'] { --fr: linear-gradient(135deg, #e8f0f8, #6f8fb5 35%, #2f4f7a 55%, #c9d6e6 75%, #4f6f9a); } /* polished shield steel */
+[data-frame='elf'] { --fr: linear-gradient(135deg, #f7e27a, #5ab05a 30%, #2f7a4a 55%, #c9e27a 80%, #3f9a55); } /* forest leaves and gold */
 @property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-.av[data-frame='redwood']::after { --fr: conic-gradient(from var(--ang), #e2513c, #f7c548, #5ad19a, #3fb4c4, #8a55b8, #e2513c); animation: ang 4s linear infinite; }
+.av[data-frame='oak']::after { --fr: conic-gradient(from var(--ang), #5a3fb0, #b98cf0, #3fb4c4, #f0e6ff, #5a3fb0); animation: ang 5s linear infinite; } /* swirling spell */
+.av[data-frame='redwood']::after { --fr: conic-gradient(from var(--ang), #f0cf5a, #3a4048, #c9ced6, #24292e, #d4a72c, #3a4048, #f0cf5a); animation: ang 6s linear infinite; } /* armour with gold trim */
+.av[data-frame='dragon']::after { --fr: conic-gradient(from var(--ang), #8b1a1a, #e2513c, #ff9a2e, #f7d548, #ff9a2e, #e2513c, #8b1a1a); animation: ang 2.4s linear infinite; } /* dragon fire */
+/* each bot's frame carries its emblem in the corner */
+.av[data-frame]::before {
+  content: var(--em, none); position: absolute; z-index: 1; right: calc(var(--s) * -.24); bottom: calc(var(--s) * -.24);
+  font-size: max(10px, calc(var(--s) * .42)); line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); pointer-events: none;
+}
+.av[data-frame='horse'] { --em: '🐴'; } .av[data-frame='peasant'] { --em: '🌾'; } .av[data-frame='troll'] { --em: '🧌'; }
+.av[data-frame='leaf'] { --em: '🛡️'; } .av[data-frame='elf'] { --em: '🏹'; } .av[data-frame='oak'] { --em: '🔮'; }
+.av[data-frame='redwood'] { --em: '⚔️'; } .av[data-frame='dragon'] { --em: '🐉'; }
 @keyframes ang { to { --ang: 360deg; } }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--draw); margin-left: 6px; vertical-align: middle; }
 .dot.on { background: #58c25a; box-shadow: 0 0 0 3px rgba(88,194,90,.2); }
