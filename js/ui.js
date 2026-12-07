@@ -112,10 +112,10 @@ export const FRAMES = [
   { id: 'silver', name: 'Silver', test: u => (u.stats?.played || 0) >= 10, hint: 'Play 10 games' },
   { id: 'gold', name: 'Gold', test: u => (u.stats?.wins || 0) >= 25, hint: 'Win 25 games' },
   { id: 'flame', name: 'Flame', test: u => (u.stats?.bestStreak || 0) >= 5, hint: 'Win 5 in a row' },
-  { id: 'leaf', name: 'Leaf', test: u => !!u.bots?.fern?.w, hint: 'Beat Fern' },
-  { id: 'oak', name: 'Oak', test: u => !!u.bots?.oak?.w, hint: 'Beat Oak' },
+  { id: 'leaf', name: 'Leaf', test: u => !!u.bots?.fern?.w, hint: 'Beat the Squire' },
+  { id: 'oak', name: 'Oak', test: u => !!u.bots?.oak?.w, hint: 'Beat the Wizard' },
   { id: 'champion', name: 'Champion', test: u => Object.values(u.trophies || {}).some(x => x.place === 1), hint: 'Win a tournament' },
-  { id: 'redwood', name: 'Prism', test: u => !!u.bots?.redwood?.w, hint: 'Beat Redwood' },
+  { id: 'redwood', name: 'Prism', test: u => !!u.bots?.redwood?.w, hint: 'Beat the Black Knight' },
 ];
 
 export const BANNERS = [
