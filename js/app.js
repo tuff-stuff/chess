@@ -279,6 +279,7 @@ function home() {
             <button class="btn" data-act="bots">${icon('bot')}Play a bot</button>
             <button class="btn" data-act="local">${svgDevice()}Pass and play</button>
           </div>
+          <p class="feedback-hint">Found a bug or have an idea? <button class="link" type="button" data-act="feedback">Send feedback</button></p>
         </div>
         <div class="seeking" hidden>
           <div class="seek-pulse">${knightLogo()}</div>
@@ -358,6 +359,7 @@ function home() {
     if (a === 'friend') challengeDialog(selected);
     if (a === 'local') nav(`#/local/${selected}`);
     if (a === 'bots') nav('#/bots');
+    if (a === 'feedback') openReport({ online });
   };
 
   const seekParam = new URLSearchParams(location.hash.split('?')[1]).get('seek');
