@@ -368,6 +368,10 @@ export async function applyResult(gid, g) {
     rating = Math.max(100, rating + delta);
     upd[`${p}/ratings/${g.cat}`] = rating;
     upd[`${p}/games/${g.cat}`] = (u.games?.[g.cat] || 0) + 1;
+    // Per-category results for the leaderboard; only counted from now on (older games aren't split by category).
+    const r = { w: 0, l: 0, d: 0, ...u.record?.[g.cat] };
+    r[score === 1 ? 'w' : score === 0 ? 'l' : 'd']++;
+    upd[`${p}/record/${g.cat}`] = r;
   }
   try { await update(ref(db), upd); } catch (e) { console.error(gid, e); return counted(); } // e.g. another tab counted it first
   const result = score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
@@ -543,6 +547,8 @@ export async function adminDeleteGame(gid) {
         if (u.applied?.[gid]) delete u.applied[gid];
         if (!g.unrated && e.delta && u.ratings?.[g.cat] != null) u.ratings[g.cat] = Math.max(100, u.ratings[g.cat] - e.delta);
         if (!g.unrated && u.games?.[g.cat]) u.games[g.cat]--;
+        const rk = e.result[0] === 'w' ? 'w' : e.result[0] === 'l' ? 'l' : 'd';
+        if (!g.unrated && u.record?.[g.cat]?.[rk]) u.record[g.cat][rk]--;
         if (u.stats) { u.stats.played = Math.max(0, (u.stats.played || 0) - 1); u.stats[key] = Math.max(0, (u.stats[key] || 0) - 1); }
         return u;
       });

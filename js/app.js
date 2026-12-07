@@ -798,11 +798,12 @@ function leaderboard() {
       const me = online.me.uid;
       view.querySelector('tbody').innerHTML = list.length ? list.map((u, i) => {
         const s = u.stats || {};
+        const r = cat === 'wins' ? { w: s.wins || 0, l: s.losses || 0, d: s.draws || 0 } : u.record?.[cat]; // no record yet: games from before it was kept
         return `<tr class="${u.id === me ? 'me' : ''} ${i < 3 ? `top top${i + 1}` : ''}">
           <td class="rank">${i < 3 ? `<span class="medal">${i + 1}</span>` : i + 1}</td>
           <td><a class="person" href="#/profile/${u.id}">${avatar(u.name, 32, u.id)}<b>${esc(u.name)}</b>${(s.streak || 0) >= 3 ? `<span class="flame" title="${s.streak} win streak">${icon('flame')}${s.streak}</span>` : ''}</a></td>
           <td class="num"><b>${cat === 'wins' ? s.wins || 0 : u.ratings[cat]}</b></td>
-          <td class="num hide-sm"><span class="w">${s.wins || 0}</span> / <span class="l">${s.losses || 0}</span> / <span class="d">${s.draws || 0}</span></td>
+          <td class="num hide-sm">${r ? `<span class="w">${r.w || 0}</span> / <span class="l">${r.l || 0}</span> / <span class="d">${r.d || 0}</span>` : '–'}</td>
           <td class="num hide-sm">${cat === 'wins' ? s.bestStreak || 0 : u.games[cat]}</td></tr>`;
       }).join('') : `<tr><td colspan="5" class="hint">No one has played ${cat === 'wins' ? 'a game' : `a ${cat} game`} yet. Your name could be first.</td></tr>`;
     });
