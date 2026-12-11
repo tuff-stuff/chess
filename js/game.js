@@ -65,6 +65,8 @@ export class GameView {
     root.innerHTML = TEMPLATE;
     this.$ = sel => root.querySelector(sel);
     this.$$ = sel => root.querySelectorAll(sel);
+    this.clockEls = { bottom: this.$('.pbar.bottom .clock'), top: this.$('.pbar.top .clock') };
+    this.firstMoveEl = this.$('.first-move');
     this.board = new Board(this.$('.board-host'), {
       orientation: 'w',
       movable: () => this.movable(),
@@ -75,7 +77,7 @@ export class GameView {
     });
     this.board.setPosition(this.fens[0], { animate: false });
     this.bind();
-    this.timer = setInterval(() => this.tick(), 100);
+    if (!(this.local && this.untimed)) this.timer = setInterval(() => this.tick(), 100);
     this.keys = e => this.onKey(e);
     document.addEventListener('keydown', this.keys);
     root.querySelector('.game').classList.toggle('untimed', this.untimed);
@@ -206,7 +208,7 @@ export class GameView {
     if (prev?.status === 'open' && g.status === 'active') { this.oriented = false; this.onData(g); sound.play('start'); return; }
     const added = this.sync(g.moves);
     if (this.live) {
-      this.board.setPosition(this.fens[this.ply], { lastMove: this.lasts[this.ply], check: this.checks[this.ply], animate: !!prev });
+      if (!this.justMoved || added.length) this.board.setPosition(this.fens[this.ply], { lastMove: this.lasts[this.ply], check: this.checks[this.ply], animate: !!prev });
       const last = added[added.length - 1];
       if (last && prev && !this.justMoved) moveSound(last, this.chess);
     }
@@ -281,7 +283,7 @@ export class GameView {
     const outcome = this.outcome(m.color);
     const next = { ...g, clock: this.untimed ? g.clock : clockAfterMove(g, now), moves: g.moves ? `${g.moves} ${uci}` : uci, lastMoveAt: now };
     if (outcome) Object.assign(next, { status: 'over', endedAt: now }, outcome);
-    if (this.autoFlip && !outcome) setTimeout(() => this.board.setOrientation(this.turn), 250);
+    if (this.autoFlip && !outcome) setTimeout(() => { if (!this.destroyed) this.board.setOrientation(this.turn); }, 250);
     this.justMoved = true;
     this.board.arrows.clear(); this.board.renderArrows();
     this.onData(next);
@@ -292,6 +294,7 @@ export class GameView {
   async botMove() {
     const g = this.g;
     if (!g || g.status !== 'active' || this.turn === this.humanColor) return;
+    const seq = (this.botSeq = (this.botSeq || 0) + 1);
     const ply = this.ply, cfg = this.botDef.cfg;
     let timeMs = cfg.timeMs;
     if (!this.untimed) {
@@ -302,11 +305,12 @@ export class GameView {
     this.renderSide();
     const started = Date.now();
     const uci = await this.engine.ask({ ...cfg, fen: START_FEN, moves: this.uci, timeMs });
+    if (!uci || this.destroyed || this.botSeq !== seq || this.ply !== ply || this.g.status !== 'active') return;
     // Fast bots still "think" a little, less when short on time.
     const minWait = this.untimed || clocks(this.g, Date.now())[this.turn] > 30000 ? 350 + Math.random() * 600 : 80;
     const wait = Math.max(0, minWait - (Date.now() - started));
     if (wait) await new Promise(r => setTimeout(r, wait));
-    if (!uci || this.destroyed || this.ply !== ply || this.g.status !== 'active') return;
+    if (this.destroyed || this.botSeq !== seq || this.ply !== ply || this.g.status !== 'active') return;
     this.thinking = false;
     let m;
     try { m = this.applyUci(uci); } catch { return; }
@@ -329,7 +333,7 @@ export class GameView {
     if (!this.premove || !this.myColor || this.turn !== this.myColor || this.g.status !== 'active') return;
     const [f, t, p] = this.premove;
     this.clearPremove();
-    if (this.chess.moves({ square: f, verbose: true }).some(m => m.to === t)) setTimeout(() => this.userMove(f, t, p), 0);
+    if (this.chess.moves({ square: f, verbose: true }).some(m => m.to === t)) setTimeout(() => { if (!this.destroyed) this.userMove(f, t, p); }, 0);
   }
 
   saveBot() {
@@ -344,8 +348,7 @@ export class GameView {
     if (!g || g.status !== 'active') return;
     this.renderClocks();
     if (this.local) {
-      const ply = plyCount(g.moves);
-      if (!this.untimed && ply >= 2 && clocks(g, this.now)[this.turn] <= 0) {
+      if (!this.untimed && this.ply >= 2 && clocks(g, this.now)[this.turn] <= 0) {
         const winner = this.turn === 'w' ? 'b' : 'w';
         const draw = !canMateAfter(g.moves, winner);
         this.onData({ ...g, status: 'over', endedAt: Date.now(), clock: clocks(g, this.now), result: draw ? '1/2-1/2' : winner === 'w' ? '1-0' : '0-1', reason: draw ? 'timeoutvsinsufficient' : 'timeout' });
@@ -362,6 +365,8 @@ export class GameView {
 
   async gameOver(fresh) {
     this.finished = true;
+    clearInterval(this.timer);
+    this.timer = null;
     this.clearPremove();
     const g = this.g;
     const mine = this.myColor;
@@ -374,7 +379,7 @@ export class GameView {
     if (!this.local && mine) rating = await this.online.applyResult(this.opts.gid, g).catch(() => null);
     if (g.tid) this.online.reportTournamentGame(g.tid, g.mid, this.opts.gid, g).catch(e => console.error(e));
     if (this.botDef) {
-      this.engine.cancel();
+      this.engine.destroy();
       this.thinking = false;
       const draw = g.result === '1/2-1/2';
       this.botLine = draw ? 'A draw! Good game.' : won ? this.botDef.lose : this.botDef.win;
@@ -384,6 +389,7 @@ export class GameView {
         if (first && won) toast(`First win against the ${this.botDef.name}!${this.botDef.id === 'pebble' ? '' : ` You unlocked the ${this.botDef.name} avatar frame.`}`, { timeout: 5000 });
       }
     }
+    if (this.destroyed) return;
     this.ratingChange = rating;
     if (fresh) this.showOverCard();
     this.render();
@@ -475,22 +481,24 @@ export class GameView {
     const t = tc(g.tc);
     const c = g.status === 'active' ? clocks(g, this.now) : g.clock;
     const bottom = this.board.orientation;
+    const ply = this.ply;
     for (const [pos, color] of [['bottom', bottom], ['top', bottom === 'w' ? 'b' : 'w']]) {
-      const el = this.$(`.pbar.${pos} .clock`);
+      const el = this.clockEls[pos];
       const ms = c[color];
-      const running = g.status === 'active' && this.turn === color && plyCount(g.moves) >= 2;
-      el.textContent = formatClock(ms, !!t.days);
+      const running = g.status === 'active' && this.turn === color && ply >= 2;
+      const text = formatClock(ms, !!t.days);
+      if (el.textContent !== text) el.textContent = text;
       el.classList.toggle('running', g.status === 'active' && this.turn === color);
       el.classList.toggle('low', !t.days && ms < Math.min(20000, baseMs(t) * 0.1 + 5000));
       if (running && color === this.myColor && !t.days && ms < 10000 && !this.lowWarned) { this.lowWarned = true; sound.play('lowtime'); }
     }
-    const fm = this.$('.first-move');
-    const ply = plyCount(g.moves);
+    const fm = this.firstMoveEl;
     if (!this.local && g.status === 'active' && ply < 2 && !t.days) {
       const left = Math.max(0, Math.ceil((30000 - (this.now - (g.lastMoveAt || g.startedAt))) / 1000));
       const side = ply === 0 ? 'w' : 'b';
+      const msg = side === this.myColor ? `Make your first move · ${left}s` : `${side === 'w' ? g.wName : g.bName} has ${left}s to move`;
       fm.hidden = false;
-      fm.textContent = side === this.myColor ? `Make your first move · ${left}s` : `${esc(side === 'w' ? g.wName : g.bName)} has ${left}s to move`;
+      if (fm.textContent !== msg) fm.textContent = msg;
     } else fm.hidden = true;
   }
 
@@ -499,14 +507,15 @@ export class GameView {
     const cur = this.viewPly ?? this.ply;
     let html = '';
     for (let i = 0; i < this.sans.length; i += 2) {
-      html += `<li><span class="mn">${i / 2 + 1}.</span>${mv(i + 1, this.sans[i], cur)}${this.sans[i + 1] ? mv(i + 2, this.sans[i + 1], cur) : ''}</li>`;
+      html += `<li><span class="mn">${i / 2 + 1}.</span>${mv(i + 1, this.sans[i])}${this.sans[i + 1] ? mv(i + 2, this.sans[i + 1]) : ''}</li>`;
     }
     if (this.g?.status === 'over' && this.g.result !== '*') html += `<li class="mres">${this.g.result.replace(/1\/2/g, '½')}</li>`;
     if (html !== this.movesHtml) {
       this.movesHtml = html;
       list.innerHTML = html || '<li class="hint">Moves will appear here</li>';
     }
-    list.querySelectorAll('.mv').forEach(b => b.classList.toggle('cur', +b.dataset.ply === cur));
+    list.querySelector('.mv.cur')?.classList.remove('cur');
+    list.querySelector(`.mv[data-ply="${cur}"]`)?.classList.add('cur');
     showCurrent(list);
   }
 
@@ -653,11 +662,12 @@ export class GameView {
       case 'hint': {
         if (!this.botDef || g.status !== 'active' || this.turn !== this.humanColor || this.thinking) break;
         if (!this.hints && !this.takebacks && !localStorage.getItem(HINT_WARN) && !(await helpWarning('hint'))) break;
+        if (this.destroyed || this.g.status !== 'active' || this.turn !== this.humanColor || this.thinking) break;
         btn.disabled = true;
         const ply = this.ply;
         const u = await this.engine.ask({ fen: START_FEN, moves: this.uci, timeMs: 700, book: true });
         btn.disabled = false;
-        if (!u || this.ply !== ply) break;
+        if (!u || this.destroyed || this.g.status !== 'active' || this.ply !== ply) break;
         this.hints++;
         this.saveBot();
         this.showPly(this.ply, false);
@@ -670,8 +680,9 @@ export class GameView {
         const can = () => this.g.status === 'active' && this.ply - back() >= (this.humanColor === 'b' ? 1 : 0);
         if (!can()) break;
         if (!this.hints && !this.takebacks && !localStorage.getItem(HINT_WARN) && !(await helpWarning('takeback'))) break;
-        if (!can()) break;
+        if (this.destroyed || !can()) break;
         const n = back();
+        this.botSeq = (this.botSeq || 0) + 1;
         this.engine.cancel();
         this.thinking = false;
         this.clearPremove();
@@ -715,8 +726,8 @@ export class GameView {
   }
 }
 
-function mv(ply, san, cur) {
-  return `<button class="mv${ply === cur ? ' cur' : ''}" data-ply="${ply}">${figurine(san, ply % 2 ? 'w' : 'b')}</button>`;
+function mv(ply, san) {
+  return `<button class="mv" data-ply="${ply}">${figurine(san, ply % 2 ? 'w' : 'b')}</button>`;
 }
 
 function figurine(san, color) {
@@ -740,13 +751,18 @@ function kingSquare(chess) {
 
 // Pieces this color has captured (shown next to their name), plus their material lead.
 function captured(fen, color) {
-  const board = fen.split(' ')[0];
-  const count = c => [...board].filter(x => x === c).length;
+  const counts = {};
+  const sp = fen.indexOf(' ');
+  const end = sp === -1 ? fen.length : sp;
+  for (let i = 0; i < end; i++) {
+    const ch = fen[i];
+    if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')) counts[ch] = (counts[ch] || 0) + 1;
+  }
   const opp = color === 'w' ? 'b' : 'w';
   let html = '', mat = 0;
   for (const p of ['p', 'n', 'b', 'r', 'q']) {
-    const theirs = count(opp === 'w' ? p.toUpperCase() : p);
-    const ours = count(color === 'w' ? p.toUpperCase() : p);
+    const theirs = counts[opp === 'w' ? p.toUpperCase() : p] || 0;
+    const ours = counts[color === 'w' ? p.toUpperCase() : p] || 0;
     mat += (ours - theirs) * VALUES[p];
     const n = Math.max(0, START[p] - theirs);
     if (n) html += `<span class="cap-group">${`<i class="cap p-${opp}${p.toUpperCase()}"></i>`.repeat(n)}</span>`;

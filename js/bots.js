@@ -63,28 +63,45 @@ export class Engine {
   constructor() {
     this.seq = 0;
     this.waiting = new Map();
-    this.start();
+    this.worker = null;
+    this.destroyed = false;
   }
   start() {
+    if (this.worker || this.destroyed) return;
     this.worker = new Worker('js/engine.js');
     this.worker.onmessage = e => {
       const w = this.waiting.get(e.data.id);
       this.waiting.delete(e.data.id);
       w?.resolve(w.full ? e.data : e.data.move);
     };
+    this.worker.onerror = err => {
+      console.error('Engine worker error', err);
+      for (const w of this.waiting.values()) w.resolve(null);
+      this.waiting.clear();
+      this.worker?.terminate();
+      this.worker = null;
+    };
   }
   ask(job) {
+    if (this.destroyed) return Promise.resolve(null);
+    this.start();
     const id = ++this.seq;
     // Analysis jobs resolve with { move, score, mate }; move requests with just the move.
     return new Promise(resolve => { this.waiting.set(id, { resolve, full: !!job.analyze }); this.worker.postMessage({ id, ...job }); });
   }
-  // Stops any search in progress (a fresh worker is quicker than waiting for it to finish).
+  // Stops any search in progress (a fresh worker is spun up on the next ask).
   cancel() {
     if (!this.waiting.size) return;
     for (const w of this.waiting.values()) w.resolve(null);
     this.waiting.clear();
-    this.worker.terminate();
-    this.start();
+    this.worker?.terminate();
+    this.worker = null;
   }
-  destroy() { for (const w of this.waiting.values()) w.resolve(null); this.waiting.clear(); this.worker.terminate(); }
+  destroy() {
+    this.destroyed = true;
+    for (const w of this.waiting.values()) w.resolve(null);
+    this.waiting.clear();
+    this.worker?.terminate();
+    this.worker = null;
+  }
 }

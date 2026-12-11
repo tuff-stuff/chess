@@ -9,7 +9,7 @@ let listPromise = null;
 export const loadPuzzles = () => (listPromise ||= fetch('data/puzzles.json').then(r => (r.ok ? r.json() : [])).catch(() => { listPromise = null; return []; }));
 
 const LOCAL = 'puzzle-progress'; // progress for players who aren't signed in
-const localProgress = () => JSON.parse(localStorage.getItem(LOCAL) || 'null');
+const localProgress = () => { try { return JSON.parse(localStorage.getItem(LOCAL) || 'null'); } catch { return null; } };
 const ok = '<img class="cls-ic" src="img/review/best.png" alt="Right">';
 const no = '<img class="cls-ic" src="img/review/mistake.png" alt="Wrong">';
 const sideName = c => (c === 'w' ? 'White' : 'Black');
@@ -18,6 +18,7 @@ const THEMES = { mateIn1: 'Mate in 1', mateIn2: 'Mate in 2', mateIn3: 'Mate in 3
 export async function puzzleView(view, { online, cleanups }) {
   view.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
   const list = await loadPuzzles();
+  if (!view.isConnected) return;
   const key = dayKey();
   const p = puzzleFor(key, list);
   if (!p) { view.innerHTML = '<div class="empty"><h3>Couldn’t load today’s puzzle</h3><p class="muted">Check your connection and try again.</p><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
@@ -25,6 +26,12 @@ export async function puzzleView(view, { online, cleanups }) {
   const progress = () => (signedIn ? online.me.profile.puzzle : localProgress());
   const solvedToday = () => progress()?.last === key;
   const gaveUpKey = `puzzle-gaveup:${key}`;
+  const timers = new Set();
+  const later = (fn, ms) => {
+    const id = setTimeout(() => { timers.delete(id); if (view.isConnected) fn(); }, ms);
+    timers.add(id);
+  };
+  cleanups.push(() => { timers.forEach(clearTimeout); timers.clear(); });
 
   const chess = new Chess(p.fen);
   const me = chess.turn();
@@ -82,7 +89,8 @@ export async function puzzleView(view, { online, cleanups }) {
 
   async function play(uci) {
     const expected = p.moves[step];
-    const mv = uciMove(uci);
+    let mv;
+    try { mv = uciMove(uci); } catch { return; }
     if (!mv) return;
     const right = isRight(uci, expected, chess.isCheckmate());
     if (!right) {
@@ -92,7 +100,7 @@ export async function puzzleView(view, { online, cleanups }) {
       board.setBadge(mv.to, no);
       status('<b>Not quite.</b> That isn’t the best move here. Try again.', 'bad');
       busy = true;
-      setTimeout(() => { chess.undo(); board.setBadge(null); show(step ? [p.moves[step - 1].slice(0, 2), p.moves[step - 1].slice(2, 4)] : last); busy = false; }, 900);
+      later(() => { chess.undo(); board.setBadge(null); show(step ? [p.moves[step - 1].slice(0, 2), p.moves[step - 1].slice(2, 4)] : last); busy = false; }, 900);
       return;
     }
     sound.play(mv.captured ? 'capture' : 'move');
@@ -102,7 +110,7 @@ export async function puzzleView(view, { online, cleanups }) {
     if (step >= p.moves.length || chess.isCheckmate()) { solved(); return; }
     status('<b>Good move!</b> Keep going…', 'good');
     busy = true;
-    setTimeout(() => {
+    later(() => {
       const reply = uciMove(p.moves[step]);
       step++;
       board.setBadge(null);
@@ -141,16 +149,16 @@ export async function puzzleView(view, { online, cleanups }) {
       else { board.hint(u.slice(0, 2), u.slice(2, 4)); status('<b>Hint:</b> follow the green arrow.', 'hint'); }
       actions();
     }
-    if (a === 'giveup') {
+    if (a === 'giveup' && !busy) {
       if (!done) { gaveUp = true; localStorage.setItem(gaveUpKey, '1'); }
       busy = true;
       chess.load(p.fen); show(last, false);
       let i = 0;
       const next = () => {
         if (i >= p.moves.length) { busy = false; replaying = false; status(`<b>That’s the solution.</b> ${done ? '' : 'Come back tomorrow for a new puzzle and to start a streak.'}`, 'hint'); actions(); return; }
-        const m = uciMove(p.moves[i++]); sound.play(m.captured ? 'capture' : 'move'); show([m.from, m.to]); setTimeout(next, 800);
+        const m = uciMove(p.moves[i++]); sound.play(m.captured ? 'capture' : 'move'); show([m.from, m.to]); later(next, 800);
       };
-      setTimeout(next, 500);
+      later(next, 500);
     }
   };
 

@@ -9,8 +9,10 @@ export async function archiveView(view, who, { online, cleanups }) {
   view.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
   let uid = who || online.me.uid;
   if (who && who.length <= 16) uid = (await online.findUser(who).catch(() => null))?.uid;
+  if (!view.isConnected) return;
   if (!uid) { view.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
   const name = uid === online.me.uid ? online.me.name : (await online.getOnce(`users/${uid}/name`).catch(() => null)) || '?';
+  if (!view.isConnected) return;
   const mine = uid === online.me.uid;
   const f = { cat: 'all', result: 'all', color: 'all', q: '' };
   let rows = [], shown = PAGE;

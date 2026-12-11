@@ -502,9 +502,17 @@ export function tournamentView(view, tid, { online, cleanups, nav }) {
   function crosstablePane() {
     const st = standings(t);
     const ids = st.map(s => s.uid);
+    const byPair = new Map();
+    for (const m of Object.values(t.matches || {})) {
+      if (!m.a || !m.b) continue;
+      const k = m.a < m.b ? `${m.a}|${m.b}` : `${m.b}|${m.a}`;
+      let list = byPair.get(k);
+      if (!list) { list = []; byPair.set(k, list); }
+      list.push(m);
+    }
     const cell = (a, b) => {
       if (a === b) return '<td class="x-self"></td>';
-      const ms = Object.values(t.matches).filter(m => (m.a === a && m.b === b) || (m.a === b && m.b === a));
+      const ms = byPair.get(a < b ? `${a}|${b}` : `${b}|${a}`) || [];
       return `<td class="x-cell">${ms.map(m => {
         const side = m.a === a ? 'a' : 'b';
         if (m.status === 'live') return `<a class="x-r live" href="#/game/${m.gid}"><span class="live-dot"></span></a>`;
@@ -528,13 +536,17 @@ export function tournamentView(view, tid, { online, cleanups, nav }) {
   }
 
   // ---------- timers ----------
+  let starting = false;
   function tickCountdown() {
     const el = view.querySelector('.countdown');
     if (!el) return;
     const ms = +el.dataset.at - online.serverNow();
     if (ms <= 0) {
       el.textContent = players(t).length >= 2 ? 'Starting…' : 'Waiting for at least 2 players';
-      if (players(t).length >= 2 && t.status === 'open') online.startTournament(tid).catch(() => {});
+      if (players(t).length >= 2 && t.status === 'open' && !starting) {
+        starting = true;
+        online.startTournament(tid).catch(() => {}).finally(() => { starting = false; });
+      }
       return;
     }
     const s = Math.floor(ms / 1000);
@@ -548,7 +560,11 @@ export function tournamentView(view, tid, { online, cleanups, nav }) {
     if (left <= 0) { paintMyMatch(); return; }
     el.textContent = `You can claim the win in ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
   }
-  const timer = setInterval(() => { if (t) { tickCountdown(); tickNoShow(); } }, 1000);
+  const timer = setInterval(() => {
+    if (!t) return;
+    if (t.status === 'done' || t.status === 'cancelled') { clearInterval(timer); return; }
+    tickCountdown(); tickNoShow();
+  }, 1000);
   cleanups.push(() => clearInterval(timer));
 
   // Watch live games so a finished one is counted even if its players closed the tab.
