@@ -54,7 +54,7 @@ export function clocks(g, now) {
   const out = { w: g.clock.w, b: g.clock.b };
   if (g.status === 'active' && ply >= 2) {
     const turn = ply % 2 ? 'b' : 'w';
-    out[turn] = Math.max(0, out[turn] - (now - g.lastMoveAt));
+    out[turn] = Math.max(0, out[turn] - Math.max(0, now - g.lastMoveAt));
   }
   return out;
 }
@@ -66,14 +66,17 @@ export function clockAfterMove(g, now) {
   const mover = ply % 2 ? 'b' : 'w';
   const clock = { ...g.clock };
   if (ply >= 2) {
-    clock[mover] = t.days ? baseMs(t) : clock[mover] - (now - g.lastMoveAt) + t.inc * 1000;
+    clock[mover] = t.days ? baseMs(t) : Math.max(0, clock[mover] - Math.max(0, now - g.lastMoveAt)) + t.inc * 1000;
   }
   if (t.days) clock[mover === 'w' ? 'b' : 'w'] = baseMs(t); // daily: the next mover gets a fresh N days
   return clock;
 }
 
 export function plyCount(moves) {
-  return moves ? moves.split(' ').length : 0;
+  if (!moves) return 0;
+  let n = 1;
+  for (let i = 0; i < moves.length; i++) if (moves.charCodeAt(i) === 32) n++;
+  return n;
 }
 
 // Seconds a player has to make their first move before the game is aborted.

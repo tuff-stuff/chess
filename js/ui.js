@@ -62,8 +62,17 @@ function avHtml(n, size, look, uid) {
 export function setAvatarSource(s) {
   source = s;
   let queued = false;
-  new MutationObserver(() => {
-    if (queued) return;
+  const hasPendingAvatar = records => {
+    for (const r of records) {
+      for (const n of r.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        if (n.matches?.('.av[data-uid]:not([data-h])') || n.querySelector?.('.av[data-uid]:not([data-h])')) return true;
+      }
+    }
+    return false;
+  };
+  new MutationObserver(records => {
+    if (queued || !hasPendingAvatar(records)) return;
     queued = true;
     setTimeout(() => { queued = false; hydrate(); }, 30);
   }).observe(document.body, { childList: true, subtree: true });

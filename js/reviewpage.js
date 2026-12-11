@@ -19,7 +19,8 @@ const badge = cls => `<img class="cls-ic" src="img/review/${cls}.png" alt="${CLA
 export function reviewView(view, game, { cleanups }) {
   const replay = buildMoves(game.moves);
   const n = replay.length;
-  let ply = n ? 1 : 0, evals = null, results = null, sums = null, showBest = false, retry = null;
+  const op = opening(game.moves);
+  let ply = n ? 1 : 0, evals = null, results = null, sums = null, showBest = false, retry = null, movesBuilt = -1;
   const engine = new Engine();
   cleanups.push(() => engine.destroy());
 
@@ -66,7 +67,7 @@ export function reviewView(view, game, { cleanups }) {
   const board = new Board($('.board-host'), {
     orientation: game.myColor || 'w',
     movable: () => (retry && !retry.done ? retry.color : null),
-    dests: sq => ({ moves: retry ? new Chess(retry.fen).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })) : [] }),
+    dests: sq => ({ moves: retry ? retry.chess.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })) : [] }),
     onMove: (f, t, p) => tryRetry(f + t + (p || '')),
   });
 
@@ -102,15 +103,17 @@ export function reviewView(view, game, { cleanups }) {
 
   function paintBoard(animate = true) {
     const m = replay[ply - 1];
-    board.setPosition(fenAt(ply), { lastMove: m ? [m.from, m.to] : null, check: m?.check || null, animate });
-    board.arrows.clear();
-    board.setBadge(results && m ? m.to : null, results && m ? badge(results[ply - 1].cls) : '');
     if (showBest && evals && ply > 0 && evals[ply - 1].move) {
       const b = evals[ply - 1].move;
       board.setPosition(fenAt(ply - 1), { lastMove: null, animate });
       board.setBadge(null);
       board.hint(b.slice(0, 2), b.slice(2, 4));
-    } else board.renderArrows();
+    } else {
+      board.setPosition(fenAt(ply), { lastMove: m ? [m.from, m.to] : null, check: m?.check || null, animate });
+      board.arrows.clear();
+      board.setBadge(results && m ? m.to : null, results && m ? badge(results[ply - 1].cls) : '');
+      board.renderArrows();
+    }
   }
 
   function coachSay(html, cls = null) {
@@ -127,7 +130,6 @@ export function reviewView(view, game, { cleanups }) {
     const before = evals[i], after = evals[i + 1];
     const best = before.move ? sanOf(m.fenBefore, before.move) : null;
     const reply = after.move ? sanOf(m.fenAfter, after.move) : null;
-    const op = opening(game.moves);
     let text = coachLine({
       cls: r.cls, ply, san: m.san, bestSan: best?.san || '', captured: m.captured,
       replySan: reply?.san, replyCaptured: reply?.captured, replyMate: after.mate, bestMate: before.mate, bestCaptured: best?.captured,
@@ -139,14 +141,20 @@ export function reviewView(view, game, { cleanups }) {
 
   function paintMoves() {
     const list = $('.rv-moves');
-    let html = '';
-    for (let i = 0; i < n; i += 2) {
-      html += `<li><span class="mn">${i / 2 + 1}.</span>${mv(i)}${i + 1 < n ? mv(i + 1) : ''}</li>`;
+    const stage = results ? 1 : 0;
+    if (movesBuilt !== stage) {
+      movesBuilt = stage;
+      let html = '';
+      for (let i = 0; i < n; i += 2) {
+        html += `<li><span class="mn">${i / 2 + 1}.</span>${mv(i)}${i + 1 < n ? mv(i + 1) : ''}</li>`;
+      }
+      list.innerHTML = html;
     }
-    list.innerHTML = html;
+    list.querySelector('.mv.cur')?.classList.remove('cur');
+    list.querySelector(`.mv[data-ply="${ply}"]`)?.classList.add('cur');
     showCurrent(list);
   }
-  const mv = i => `<button class="mv ${i + 1 === ply ? 'cur' : ''}" data-ply="${i + 1}">${results ? `<img class="cls-mini" src="img/review/${results[i].cls}.png" alt="" title="${CLASSES[results[i].cls].name}">` : ''}${esc(replay[i].san)}</button>`;
+  const mv = i => `<button class="mv" data-ply="${i + 1}">${results ? `<img class="cls-mini" src="img/review/${results[i].cls}.png" alt="" title="${CLASSES[results[i].cls].name}">` : ''}${esc(replay[i].san)}</button>`;
 
   function paintSummary() {
     const el = $('.rv-summary');
@@ -206,7 +214,7 @@ export function reviewView(view, game, { cleanups }) {
   // ---------- retry ----------
   function startRetry() {
     const i = ply - 1, m = replay[i];
-    retry = { fen: m.fenBefore, color: m.color, i, done: false, tries: 0 };
+    retry = { fen: m.fenBefore, chess: new Chess(m.fenBefore), color: m.color, i, done: false, tries: 0 };
     board.setPosition(m.fenBefore, { lastMove: null, animate: true });
     board.setBadge(null);
     board.arrows.clear(); board.renderArrows();
@@ -227,8 +235,8 @@ export function reviewView(view, game, { cleanups }) {
     if (!good) {
       coachSay('Hmm, let me check that…');
       const a = await engine.ask({ analyze: true, fen: START, moves: [...game.moves.slice(0, r.i), uci], timeMs: 500 });
-      if (retry !== r) return;
-      good = a && winPct(results[r.i].bestCp) - winPct(-toCp(a)) < 2.5;
+      if (!a || retry !== r) return;
+      good = winPct(results[r.i].bestCp) - winPct(-toCp(a)) < 2.5;
     }
     if (good) {
       r.done = true;
@@ -295,7 +303,6 @@ export function reviewView(view, game, { cleanups }) {
     results = classify(replay.map(m => ({ uci: m.uci, color: m.color, to: m.to, fenAfter: m.fenAfter, capturedValue: VALUE[m.captured] || 0 })), evals, game.moves);
     sums = { w: summary(results, 'w'), b: summary(results, 'b') };
     $('.rv-progress').hidden = true;
-    const op = opening(game.moves);
     $('.rv-opening').textContent = op ? op.name : '';
     ply = 0;
     paintSummary(); paintGraph(); paintPlayers();

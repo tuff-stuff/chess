@@ -1,7 +1,7 @@
 // Run: node --test test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tc, category, clocks, clockAfterMove, newRating, canMate, formatClock, label } from '../js/logic.js';
+import { tc, category, clocks, clockAfterMove, newRating, canMate, formatClock, label, plyCount } from '../js/logic.js';
 
 test('categories match chess.com buckets', () => {
   assert.equal(category(tc('1+0')), 'bullet');
@@ -52,4 +52,14 @@ test('clock format', () => {
   assert.equal(formatClock(9500), '0:09.5');
   assert.equal(formatClock(3600000), '1:00:00');
   assert.equal(formatClock(3 * 86400000 + 3600000, true), '3d 1h');
+});
+
+test('plyCount and clock skew clamping', () => {
+  assert.equal(plyCount(''), 0);
+  assert.equal(plyCount('e2e4'), 1);
+  assert.equal(plyCount('e2e4 e7e5 g1f3'), 3);
+  const g = { tc: '3+0', status: 'active', clock: { w: 100000, b: 100000 }, moves: 'e2e4 e7e5', lastMoveAt: 5000 };
+  // Client clock slightly behind server timestamp should not add free time.
+  assert.equal(clocks(g, 4800).w, 100000);
+  assert.equal(clockAfterMove(g, 4800).w, 100000);
 });

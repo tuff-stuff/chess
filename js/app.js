@@ -4,18 +4,11 @@ import { sound } from './sound.js';
 import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg, bannerStyle } from './ui.js';
 import { BOTS, BOT_TCS, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
-import { customizeView } from './customize.js';
-import { reviewView } from './reviewpage.js';
-import { friendsView } from './friends.js';
-import { adminView } from './admin.js';
-import { archiveView } from './archive.js';
-import { openReport } from './report.js';
-import { tournamentsView, createTournamentView, tournamentView } from './tournaments.js';
 import { GameView, canMateAfter, savedBotGame } from './game.js';
 import { mountChat } from './chat.js';
 import { Board } from './board.js';
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
-import { achievements, earnedIds } from './achievements.js';
+import { achievements } from './achievements.js';
 import { puzzleView, puzzleCard } from './puzzlepage.js';
 
 let view = document.getElementById('view');
@@ -43,7 +36,11 @@ const soundBtn = document.getElementById('sound-btn');
 const paintSound = () => { soundBtn.classList.toggle('off', !sound.on); soundBtn.setAttribute('aria-pressed', String(sound.on)); soundBtn.title = sound.on ? 'Sound on' : 'Sound off'; };
 soundBtn.onclick = () => { sound.toggle(); paintSound(); if (sound.on) sound.play('move'); };
 paintSound();
-document.getElementById('feedback-btn').onclick = () => { if (online && user) openReport({ online }); };
+const showReport = () => {
+  if (!online || !user) return;
+  import('./report.js').then(m => m.openReport({ online })).catch(e => { console.error(e); toast('Could not open feedback form.'); });
+};
+document.getElementById('feedback-btn').onclick = showReport;
 document.getElementById('signout-btn').onclick = async () => { const s = stopSession; stopSession = null; await s?.(); fb.signOut(fb.auth); location.hash = '#/'; };
 
 // ---------- boot ----------
@@ -93,13 +90,32 @@ async function boot() {
   });
 }
 
+let lastUserChip = '';
 function paintUser(p) {
   const chip = document.getElementById('user-chip');
-  if (!p) { chip.innerHTML = ''; return; }
+  if (!p) { lastUserChip = ''; chip.innerHTML = ''; return; }
   // Show your best rating (the first category wins a tie).
   const best = CATEGORIES.reduce((a, c) => ((p.ratings?.[c] ?? START_RATING) > (p.ratings?.[a] ?? START_RATING) ? c : a), CATEGORIES[0]);
-  chip.innerHTML = `${avatar(p.name, 32, online.me.uid)}<div><b>${esc(p.name)}</b><span>${p.ratings?.[best] ?? START_RATING} ${best}</span></div>`;
+  const rating = p.ratings?.[best] ?? START_RATING;
+  const key = `${online.me.uid}|${p.name}|${rating}|${best}`;
+  if (key === lastUserChip) return;
+  lastUserChip = key;
+  chip.innerHTML = `${avatar(p.name, 32, online.me.uid)}<div><b>${esc(p.name)}</b><span>${rating} ${best}</span></div>`;
   chip.href = `#/profile/${encodeURIComponent(p.name)}`;
+}
+
+// Loads a page module on demand so startup doesn't download unused pages.
+function lazyView(path, run) {
+  const target = view;
+  const pageCleanups = cleanups;
+  target.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
+  import(path).then(m => {
+    if (!target.isConnected) return;
+    run(m, target, pageCleanups);
+  }).catch(e => {
+    console.error(e);
+    if (target.isConnected) target.innerHTML = '<div class="empty"><h3>Could not load this page</h3><p class="muted">Check your connection and try again.</p><a class="btn btn-primary" href="#/">Back to play</a></div>';
+  });
 }
 
 // ---------- routing ----------
@@ -111,14 +127,14 @@ const routes = [
   [/^#\/puzzle/, () => puzzleView(view, { online: user ? online : null, cleanups })],
   [/^#\/bots/, () => botsView()],
   [/^#\/bot\/(\w+)/, m => botGame(m[1])],
-  [/^#\/customize/, () => needAuth(() => customizeView(view, { online, cleanups }))],
-  [/^#\/tournaments\/new/, () => needAuth(() => createTournamentView(view, { online, cleanups, nav }))],
-  [/^#\/tournaments/, () => needAuth(() => tournamentsView(view, { online, cleanups, nav }))],
-  [/^#\/t\/([\w-]+)/, m => needAuth(() => tournamentView(view, m[1], { online, cleanups, nav }))],
+  [/^#\/customize/, () => needAuth(() => lazyView('./customize.js', (m, v, c) => m.customizeView(v, { online, cleanups: c })))],
+  [/^#\/tournaments\/new/, () => needAuth(() => lazyView('./tournaments.js', (m, v, c) => m.createTournamentView(v, { online, cleanups: c, nav })))],
+  [/^#\/tournaments/, () => needAuth(() => lazyView('./tournaments.js', (m, v, c) => m.tournamentsView(v, { online, cleanups: c, nav })))],
+  [/^#\/t\/([\w-]+)/, m => needAuth(() => lazyView('./tournaments.js', (mod, v, c) => mod.tournamentView(v, m[1], { online, cleanups: c, nav })))],
   [/^#\/game\/([\w-]+)/, m => needAuth(() => gameView(m[1]))],
-  [/^#\/games\/?([\w-]*)/, m => needAuth(() => archiveView(view, m[1], { online, cleanups }))],
-  [/^#\/admin/, () => needAuth(() => adminView(view, { online, cleanups, nav }))],
-  [/^#\/friends/, () => needAuth(() => friendsView(view, { online, cleanups, challenge: t => challengeDialog(localStorage.getItem('tc') || '10+0', t) }))],
+  [/^#\/games\/?([\w-]*)/, m => needAuth(() => lazyView('./archive.js', (mod, v, c) => mod.archiveView(v, m[1], { online, cleanups: c })))],
+  [/^#\/admin/, () => needAuth(() => lazyView('./admin.js', (m, v, c) => m.adminView(v, { online, cleanups: c, nav })))],
+  [/^#\/friends/, () => needAuth(() => lazyView('./friends.js', (m, v, c) => m.friendsView(v, { online, cleanups: c, challenge: t => challengeDialog(localStorage.getItem('tc') || '10+0', t) })))],
   [/^#\/leaderboard/, () => needAuth(leaderboard)],
   [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profileByIdOrName(m[1]))],
   [/^#\/(play)?(\?.*)?$/, () => (user ? home() : authView())],
@@ -359,24 +375,23 @@ function home() {
     if (a === 'friend') challengeDialog(selected);
     if (a === 'local') nav(`#/local/${selected}`);
     if (a === 'bots') nav('#/bots');
-    if (a === 'feedback') openReport({ online });
+    if (a === 'feedback') showReport();
   };
 
   const seekParam = new URLSearchParams(location.hash.split('?')[1]).get('seek');
   if (seekParam) { history.replaceState(null, '', '#/play'); startSeek(seekParam); }
 
-  // Online players
-  cleanups.push(online.watch('status', s => {
+  // Online players and friends share one status subscription.
+  let friends = {}, status = {};
+  const paintOnline = () => {
     const list = view.querySelector('#online-list');
-    const rows = Object.entries(s || {}).filter(([uid]) => uid !== online.me.uid).sort((a, b) => (b[1].rating || 0) - (a[1].rating || 0));
+    const rows = Object.entries(status).filter(([uid]) => uid !== online.me.uid).sort((a, b) => (b[1].rating || 0) - (a[1].rating || 0));
     view.querySelector('#online-count').textContent = rows.length + 1;
     list.innerHTML = rows.length
       ? rows.map(([uid, r]) => `<li>${avatar(r.name, 32, uid)}<a class="person" href="#/profile/${uid}"><b>${esc(r.name)}</b><span>${r.rating ?? START_RATING}</span></a>
           ${r.playing ? `<a class="btn btn-sm btn-ghost" href="#/game/${r.playing}"><span class="live-dot"></span>Watch</a>` : `<button class="btn btn-sm" data-challenge="${uid}" data-name="${esc(r.name)}">Challenge</button>`}</li>`).join('')
       : '<li class="hint">No one else is online right now. Send a friend a challenge link.</li>';
-  }));
-  // Friends, online ones first
-  let friends = {}, status = {};
+  };
   const paintFriends = () => {
     const rows = Object.entries(friends).sort(([a, x], [b, y]) => (!!status[b] - !!status[a]) || x.name.localeCompare(y.name));
     const on = rows.filter(([uid]) => status[uid]).length;
@@ -390,7 +405,7 @@ function home() {
       : '<li class="hint">Add friends by username to challenge them in one click.</li>';
   };
   cleanups.push(online.watch(`friends/${online.me.uid}`, v => { friends = v || {}; paintFriends(); }));
-  cleanups.push(online.watch('status', v => { status = v || {}; paintFriends(); }));
+  cleanups.push(online.watch('status', v => { status = v || {}; paintOnline(); paintFriends(); }));
   view.querySelector('#friend-list').onclick = e => {
     const b = e.target.closest('[data-challenge]');
     if (b) challengeDialog(selected, { uid: b.dataset.challenge, name: b.dataset.name });
@@ -400,24 +415,17 @@ function home() {
     if (b) challengeDialog(selected, { uid: b.dataset.challenge, name: b.dataset.name });
   };
 
-  // My active games (mostly daily games waiting for a move)
-  let repaintGames = () => {};
-  cleanups.push(online.watch(`userGames/${online.me.uid}`, list => {
-    const active = Object.entries(list || {}).filter(([, e]) => e.active).sort((a, b) => b[1].at - a[1].at);
-    const card2 = view.querySelector('#my-games-card');
-    card2.hidden = !active.length;
-    const paintGames = () => {
-      const turnOf = gid => (myTurns.get(gid) ? '<em class="turn-mine">Your move</em>' : myTurns.has(gid) ? '<em class="turn-theirs">Their move</em>' : '<em>Open</em>');
-      view.querySelector('#my-games').innerHTML = active
-        .sort((a, b) => (myTurns.get(b[0]) ? 1 : 0) - (myTurns.get(a[0]) ? 1 : 0))
-        .map(([gid, e]) => `<li><a href="#/game/${gid}">${avatar(e.oppName, 28, e.opp)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${e.color === 'w' ? 'White' : 'Black'}</small></span>${turnOf(gid)}</a></li>`).join('');
-    };
-    paintGames();
-    repaintGames = paintGames;
-  }));
-  const onTurns = () => repaintGames();
-  window.addEventListener('myturns', onTurns);
-  cleanups.push(() => window.removeEventListener('myturns', onTurns));
+  // My active games (reuses the session-wide userGames subscription from listenMyTurns).
+  const paintGames = () => {
+    const active = Object.entries(myActiveGames).sort((a, b) => (myTurns.get(b[0]) ? 1 : 0) - (myTurns.get(a[0]) ? 1 : 0) || b[1].at - a[1].at);
+    view.querySelector('#my-games-card').hidden = !active.length;
+    const turnOf = gid => (myTurns.get(gid) ? '<em class="turn-mine">Your move</em>' : myTurns.has(gid) ? '<em class="turn-theirs">Their move</em>' : '<em>Open</em>');
+    view.querySelector('#my-games').innerHTML = active
+      .map(([gid, e]) => `<li><a href="#/game/${gid}">${avatar(e.oppName, 28, e.opp)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${e.color === 'w' ? 'White' : 'Black'}</small></span>${turnOf(gid)}</a></li>`).join('');
+  };
+  paintGames();
+  window.addEventListener('myturns', paintGames);
+  cleanups.push(() => window.removeEventListener('myturns', paintGames));
 
   puzzleCard(view.querySelector('.pz-card'), { online });
   feed(view.querySelector('#feed'), 8);
@@ -600,6 +608,7 @@ function bannedView() {
 // Watches your active games and keeps track of the ones waiting for your move: a count on the
 // Play link and the tab title, and a pop-up when an opponent moves in a daily game.
 const myTurns = new Map(); // gid -> true when it's your move
+let myActiveGames = {};
 function listenMyTurns() {
   const subs = new Map();
   let ready = false;
@@ -614,6 +623,7 @@ function listenMyTurns() {
   };
   const unsub = online.watch(`userGames/${online.me.uid}`, list => {
     const active = Object.fromEntries(Object.entries(list || {}).filter(([, e]) => e.active));
+    myActiveGames = active;
     for (const [gid, stop] of subs) if (!active[gid]) { stop(); subs.delete(gid); myTurns.delete(gid); }
     for (const [gid, e] of Object.entries(active)) {
       if (subs.has(gid)) continue;
@@ -635,7 +645,7 @@ function listenMyTurns() {
     setTimeout(() => { ready = true; }, 3000);
   });
   const prev = stopSession;
-  stopSession = () => { unsub(); subs.forEach(s => s()); subs.clear(); myTurns.clear(); paint(); prev?.(); };
+  stopSession = () => { unsub(); subs.forEach(s => s()); subs.clear(); myTurns.clear(); myActiveGames = {}; paint(); prev?.(); };
 }
 
 function listenFriendRequests() {
@@ -674,21 +684,23 @@ function localGame(tcId) {
 // ---------- game review ----------
 
 async function reviewOnline(gid) {
-  view.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
-  const g = await online.getOnce(`games/${gid}`);
+  const target = view, pageCleanups = cleanups;
+  target.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
+  const [g, { reviewView }] = await Promise.all([online.getOnce(`games/${gid}`), import('./reviewpage.js')]);
+  if (!target.isConnected) return;
   if (!g || g.status !== 'over' || !g.moves) { toast('That game can’t be reviewed yet.'); nav(`#/game/${gid}`); return; }
   const me = online.me.uid;
-  reviewView(view, {
+  reviewView(target, {
     moves: g.moves.split(' '), wName: g.wName, bName: g.bName, wSrc: g.white, bSrc: g.black,
     result: g.result, reason: g.reason, myColor: g.white === me ? 'w' : g.black === me ? 'b' : null,
-  }, { cleanups });
+  }, { cleanups: pageCleanups });
 }
 
 function reviewLocal() {
   let game = null;
   try { game = JSON.parse(sessionStorage.getItem('review')); } catch { /* ignore */ }
   if (!game?.moves?.length) { nav('#/'); return; }
-  reviewView(view, game, { cleanups });
+  lazyView('./reviewpage.js', (m, v, c) => m.reviewView(v, game, { cleanups: c }));
 }
 
 // ---------- bots ----------
@@ -835,12 +847,14 @@ function badgesCard(u, mine) {
 function checkNewBadges(p) {
   if (!p) return;
   const key = `badges:${online.me.uid}`;
-  const now = earnedIds(p, BOT_IDS);
-  const before = JSON.parse(localStorage.getItem(key) || 'null');
+  const earned = achievements(p, BOT_IDS).filter(a => a.got);
+  const now = earned.map(a => a.id);
+  let before = null;
+  try { before = JSON.parse(localStorage.getItem(key) || 'null'); } catch { before = null; }
   localStorage.setItem(key, JSON.stringify(now));
   if (!before) return;
-  const fresh = achievements(p, BOT_IDS).filter(a => a.got && !before.includes(a.id));
-  for (const a of fresh) {
+  for (const a of earned) {
+    if (before.includes(a.id)) continue;
     sound.play('notify');
     toast(`<span class="ach-toast">${a.emoji}</span><div><b>New badge: ${esc(a.name)}</b><small>${esc(a.how)}</small></div>`, { html: true, timeout: 6000, cls: 'challenge' });
   }
@@ -849,20 +863,25 @@ function checkNewBadges(p) {
 async function profileByIdOrName(x) {
   if (!x) return profile(online.me.uid);
   if (x.length > 16) return profile(x); // account ids are 28 characters; usernames at most 16
-  view.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
+  const target = view;
+  target.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
   const u = await online.findUser(x).catch(() => null);
-  if (!u) { view.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
+  if (!target.isConnected) return;
+  if (!u) { target.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
   return profile(u.uid);
 }
 
 async function profile(uid) {
-  view.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
+  const target = view;
+  target.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
   const mine = uid === online.me.uid;
   cleanups.push(online.watch(`users/${uid}`, async u => {
+    if (!target.isConnected) return;
     if (u?.name && location.hash.startsWith('#/profile') && !location.hash.startsWith(`#/profile/${u.name}`)) history.replaceState(null, '', `#/profile/${encodeURIComponent(u.name)}`);
-    if (!u) { view.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
+    if (!u) { target.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
     primeLook(uid, u.look);
     const [h2h, games] = await Promise.all([online.getOnce(`h2h/${uid}`), online.getOnce(`userGames/${uid}`)]);
+    if (!target.isConnected) return;
     const s = u.stats || {};
     const rivals = Object.entries(h2h || {}).map(([id, r]) => ({ id, ...r, n: r.w + r.l + r.d })).sort((a, b) => b.n - a.n);
     const rival = rivals[0];

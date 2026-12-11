@@ -2,6 +2,7 @@
 import { prefs } from './prefs.js';
 
 const FILES = 'abcdefgh';
+let nextMarkerId = 0;
 
 const sqXY = sq => [FILES.indexOf(sq[0]), +sq[1] - 1];
 const xySq = (f, r) => FILES[f] + (r + 1);
@@ -33,9 +34,11 @@ export class Board {
     this.marks = new Set();
     this.hintSq = null; // the piece a puzzle hint points at, until the position changes
     this.arrows = new Set();
+    this.markerId = `ah-${++nextMarkerId}`;
+    this.hoverEl = null;
     el.classList.add('board');
     el.innerHTML = `<div class="coords"></div><div class="hl"></div><div class="pcs"></div>
-      <svg class="arrows" viewBox="0 0 8 8"><defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.4" markerHeight="2.4" orient="auto"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs><g></g></svg>
+      <svg class="arrows" viewBox="0 0 8 8"><defs><marker id="${this.markerId}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.4" markerHeight="2.4" orient="auto"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs><g></g></svg>
       <div class="promo" hidden></div><div class="badges"></div>`;
     this.hlEl = el.querySelector('.hl');
     this.pcsEl = el.querySelector('.pcs');
@@ -60,8 +63,7 @@ export class Board {
     el.style.transform = `translate(${x * 100}%, ${y * 100}%)`;
   }
 
-  squareAt(e) {
-    const r = this.el.getBoundingClientRect();
+  squareAt(e, r = this.el.getBoundingClientRect()) {
     const x = Math.floor(((e.clientX - r.left) / r.width) * 8);
     const y = Math.floor(((e.clientY - r.top) / r.height) * 8);
     if (x < 0 || x > 7 || y < 0 || y > 7) return null;
@@ -89,6 +91,7 @@ export class Board {
   }
 
   setPosition(fen, { lastMove = null, check = null, animate = true } = {}) {
+    this.cancelPromo?.();
     this.hintSq = null;
     const next = parseFen(fen);
     const old = new Map(this.pieces);
@@ -98,6 +101,7 @@ export class Board {
       const el = old.get(sq);
       if (el && el.dataset.p === p) { result.set(sq, el); old.delete(sq); } else pending.push([sq, p]);
     }
+    const instantEls = [];
     for (const [sq, p] of pending) {
       // Reuse the nearest piece of the same kind so moves (and castling rooks) slide instead of blinking.
       let best = null, bestD = 99;
@@ -112,9 +116,8 @@ export class Board {
         el = old.get(best);
         old.delete(best);
         const instant = !animate || el === this.dropped;
-        if (instant) el.style.transition = 'none';
+        if (instant) { el.style.transition = 'none'; instantEls.push(el); }
         this.place(el, sq);
-        if (instant) { el.offsetWidth; el.style.transition = ''; }
       } else {
         el = document.createElement('div');
         el.className = `piece p-${p}`;
@@ -122,10 +125,14 @@ export class Board {
         el.style.transition = 'none';
         this.place(el, sq);
         this.pcsEl.append(el);
-        el.offsetWidth;
-        el.style.transition = '';
+        instantEls.push(el);
       }
       result.set(sq, el);
+    }
+    // One reflow for every newly placed or instant piece instead of one per piece.
+    if (instantEls.length) {
+      this.pcsEl.offsetWidth;
+      for (const el of instantEls) el.style.transition = '';
     }
     for (const el of old.values()) {
       if (animate) { el.classList.add('gone'); setTimeout(() => el.remove(), 160); } else el.remove();
@@ -170,7 +177,7 @@ export class Board {
     if (own) {
       const wasSelected = this.selected === sq;
       this.select(sq);
-      this.drag = { sq, el: this.pieces.get(sq), x: e.clientX, y: e.clientY, moved: false, wasSelected, touch: e.pointerType === 'touch' };
+      this.drag = { sq, el: this.pieces.get(sq), x: e.clientX, y: e.clientY, rect: this.el.getBoundingClientRect(), moved: false, wasSelected, touch: e.pointerType === 'touch' };
       this.el.setPointerCapture(e.pointerId);
     } else {
       this.selected = null;
@@ -184,14 +191,14 @@ export class Board {
     if (!d) return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < (d.touch ? 10 : 4)) return;
     d.moved = true;
-    const r = this.el.getBoundingClientRect();
+    const r = d.rect;
     const size = r.width / 8;
     d.el.classList.add('dragging');
     d.el.style.transition = 'none';
     // On a phone the piece is drawn bigger so it shows around the finger.
     d.el.style.transform = `translate(${e.clientX - r.left - size / 2}px, ${e.clientY - r.top - size / 2}px)${d.touch ? ' scale(1.5)' : ''}`;
-    const hover = this.squareAt(e);
-    if (hover !== this.hover) { this.hover = hover; this.renderHighlights(); }
+    const hover = this.squareAt(e, r);
+    if (hover !== this.hover) { this.hover = hover; this.renderHover(); }
   }
 
   up(e) {
@@ -210,8 +217,9 @@ export class Board {
     if (!d) return;
     this.drag = null;
     this.hover = null;
+    this.renderHover();
     d.el.classList.remove('dragging');
-    const target = this.squareAt(e);
+    const target = this.squareAt(e, d.rect);
     if (d.moved) {
       if (target && target !== d.sq && this.destsFrom(d.sq).moves.some(m => m.to === target)) {
         this.dropped = d.el;
@@ -230,6 +238,8 @@ export class Board {
     this.snap(this.drag.el, this.drag.sq);
     this.drag.el.classList.remove('dragging');
     this.drag = null;
+    this.hover = null;
+    this.renderHover();
   }
 
   snap(el, sq) {
@@ -286,7 +296,8 @@ export class Board {
       if (top) strip.append(close); else strip.prepend(close);
       this.promoEl.append(strip);
       this.promoEl.onpointerdown = ev => { if (ev.target === this.promoEl) done(null); };
-      const done = v => { this.promoEl.hidden = true; resolve(v); };
+      const done = v => { this.cancelPromo = null; this.promoEl.hidden = true; resolve(v); };
+      this.cancelPromo = () => done(null);
     });
   }
 
@@ -324,8 +335,19 @@ export class Board {
         add(m.to, this.pieceAt(m.to) ? 'dest cap' : 'dest');
       }
     }
-    if (this.hover && this.drag?.moved) add(this.hover, 'hover');
     this.hlEl.replaceChildren(frag);
+    this.hoverEl = null;
+    this.renderHover();
+  }
+
+  renderHover() {
+    if (!this.hover || !this.drag?.moved) { this.hoverEl?.remove(); this.hoverEl = null; return; }
+    if (!this.hoverEl) {
+      this.hoverEl = document.createElement('div');
+      this.hoverEl.className = 'sq hover';
+      this.hlEl.append(this.hoverEl);
+    }
+    this.place(this.hoverEl, this.hover);
   }
 
   // A green arrow suggesting a move (cleared by the next click like any arrow).
@@ -351,10 +373,10 @@ export class Board {
       if (knight) {
         const corner = Math.abs(dy) > Math.abs(dx) ? [s[0], e[1]] : [e[0], s[1]];
         const ux = Math.sign(e[0] - corner[0]), uy = Math.sign(e[1] - corner[1]);
-        html += `<polyline points="${s} ${corner} ${e[0] - ux * back},${e[1] - uy * back}" marker-end="url(#ah)"/>`;
+        html += `<polyline points="${s} ${corner} ${e[0] - ux * back},${e[1] - uy * back}" marker-end="url(#${this.markerId})"/>`;
       } else {
         const len = Math.hypot(dx, dy);
-        html += `<line x1="${s[0] + (dx / len) * 0.2}" y1="${s[1] + (dy / len) * 0.2}" x2="${e[0] - (dx / len) * back}" y2="${e[1] - (dy / len) * back}" marker-end="url(#ah)"/>`;
+        html += `<line x1="${s[0] + (dx / len) * 0.2}" y1="${s[1] + (dy / len) * 0.2}" x2="${e[0] - (dx / len) * back}" y2="${e[1] - (dy / len) * back}" marker-end="url(#${this.markerId})"/>`;
       }
     }
     this.arrowsEl.innerHTML = html;

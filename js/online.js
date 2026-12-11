@@ -390,11 +390,13 @@ async function settlePending() {
   for (const [gid, e] of Object.entries(list)) {
     if (!e.active) continue;
     try {
-      const g = await getOnce(`games/${gid}`);
+      let g = await getOnce(`games/${gid}`);
       if (!g || g.status === 'declined' || g.status === 'cancelled') { await update(ref(db, `userGames/${me.uid}/${gid}`), { active: false, result: 'aborted' }); continue; }
-      if (g.status === 'active') await claimIfOver(gid, g);
-      const fresh = await getOnce(`games/${gid}`);
-      if (fresh?.status === 'over') await applyResult(gid, fresh);
+      if (g.status === 'active') {
+        const res = await claimIfOver(gid, g);
+        if (res?.committed) g = res.snapshot.val();
+      }
+      if (g?.status === 'over') await applyResult(gid, g);
     } catch (err) { console.error(gid, err); } // one refused game shouldn't stop the rest
   }
 }

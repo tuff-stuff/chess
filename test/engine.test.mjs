@@ -59,3 +59,26 @@ test('analysis reports mate and material', () => {
   const mated = analyze({ fen: 'R5k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 1' });
   assert.equal(mated.mate, 0);
 });
+
+test('parse handles promotions, castling, en passant and illegal moves', () => {
+  const promo = new Pos('4k3/P7/8/8/8/8/8/4K3 w - - 0 1');
+  const q = promo.parse('a7a8q');
+  assert.ok(q && promo.uci(q) === 'a7a8q');
+  const n = promo.parse('a7a8n');
+  assert.ok(n && promo.uci(n) === 'a7a8n');
+  assert.equal(promo.parse('a7a8'), undefined);
+
+  const ep = new Pos('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1');
+  const cap = ep.parse('e5d6');
+  assert.ok(cap && ep.make(cap));
+  ep.unmake();
+
+  const castle = new Pos('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+  assert.ok(castle.parse('e1g1'));
+  assert.ok(castle.parse('e1c1'));
+
+  // Pinned rook cannot move off the file exposing the king.
+  const pinned = new Pos('4k3/8/8/8/8/4r3/4R3/4K3 w - - 0 1');
+  assert.equal(pinned.parse('e2a2'), undefined);
+  assert.ok(pinned.parse('e2e3'));
+});
