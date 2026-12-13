@@ -1,5 +1,5 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { ref, set, update, get, remove, runTransaction } from 'firebase/database';
+import { ref, set, update, get, remove, runTransaction, serverTimestamp } from 'firebase/database';
 import fs from 'fs';
 const env = await initializeTestEnvironment({ projectId: 'demo-chess', database: { host: '127.0.0.1', port: 9123, rules: fs.readFileSync(new URL('../../database.rules.json', import.meta.url), 'utf8') } });
 const now = Date.now();
@@ -89,6 +89,28 @@ await t('fake champion trophy', set(ref(B, 'users/bob/trophies/t1'), { place: 1 
 await t('trophy for tournament not in', set(ref(C, 'users/cara/trophies/t2'), { place: 2 }), false);
 await t('gold frame with no wins', set(ref(A, 'users/alice/look'), { k: 'emoji', f: 'gold' }), false);
 await t('edit other player', set(ref(B, 'users/alice/ratings/blitz'), 800), false);
+// direct messages (mirrors sendDM: one multi-path update)
+const dm = (db, from, fromName, to, toName, text = 'hi') => {
+  const key = [from, to].sort().join('_'), at = serverTimestamp();
+  return update(ref(db), {
+    [`dm/${key}/m${Math.random().toString(36).slice(2)}`]: { uid: from, name: fromName, text, at },
+    [`inbox/${from}/${to}`]: { name: toName, text, at, from, unread: false },
+    [`inbox/${to}/${from}`]: { name: fromName, text, at, from, unread: true },
+  });
+};
+await t('send a direct message', dm(A, 'alice', 'alice', 'bob', 'bob'), true);
+await t('reply to a direct message', dm(B, 'bob', 'bob', 'alice', 'alice'), true);
+await t('read own conversation', get(ref(B, 'dm/alice_bob')), true);
+await t('read someone else\'s conversation', get(ref(C, 'dm/alice_bob')), false);
+await t('read someone else\'s inbox', get(ref(C, 'inbox/bob')), false);
+await t('mark own message read', set(ref(B, 'inbox/bob/alice/unread'), false), true);
+await t('message as someone else', dm(C, 'alice', 'alice', 'bob', 'bob'), false);
+await t('fake name in their inbox', set(ref(C, 'inbox/bob/cara'), { name: 'alice', text: 'hi', at: serverTimestamp(), from: 'cara', unread: true }), false);
+await t('write into another pair', set(ref(C, 'dm/alice_bob/x'), { uid: 'cara', name: 'cara', text: 'hi', at: serverTimestamp() }), false);
+await t('wipe their inbox row', remove(ref(A, 'inbox/bob/alice')), false);
+await t('message too long', dm(A, 'alice', 'alice', 'bob', 'bob', 'x'.repeat(201)), false);
+await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'bans/alice'), { name: 'alice', reason: '', by: 'x', at: now }));
+await t('banned player sends a message', dm(A, 'alice', 'alice', 'bob', 'bob'), false);
 console.log(`\n${pass} passed, ${fail} failed`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

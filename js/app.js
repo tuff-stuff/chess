@@ -5,7 +5,7 @@ import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, ba
 import { BOTS, BOT_TCS, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
 import { GameView, canMateAfter, savedBotGame } from './game.js';
-import { mountChat } from './chat.js';
+import { mountChat, clean } from './chat.js';
 import { Board } from './board.js';
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { achievements } from './achievements.js';
@@ -83,6 +83,7 @@ async function boot() {
       listenChallenges();
       listenTournaments();
       listenFriendRequests();
+      listenMessages();
       listenMyTurns();
       document.body.classList.toggle('is-admin', !!online.me.admin);
       watchBan();
@@ -135,6 +136,8 @@ const routes = [
   [/^#\/games\/?([\w-]*)/, m => needAuth(() => lazyView('./archive.js', (mod, v, c) => mod.archiveView(v, m[1], { online, cleanups: c })))],
   [/^#\/admin/, () => needAuth(() => lazyView('./admin.js', (m, v, c) => m.adminView(v, { online, cleanups: c, nav })))],
   [/^#\/friends/, () => needAuth(() => lazyView('./friends.js', (m, v, c) => m.friendsView(v, { online, cleanups: c, challenge: t => challengeDialog(localStorage.getItem('tc') || '10+0', t) })))],
+  [/^#\/messages\/?([\w-]*)/, m => needAuth(() => lazyView('./messages.js', (mod, v, c) => mod.messagesView(v, m[1], { online, cleanups: c, nav })))],
+  [/^#\/modes/, () => lazyView('./modes.js', (m, v) => m.modesView(v))],
   [/^#\/leaderboard/, () => needAuth(leaderboard)],
   [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profileByIdOrName(m[1]))],
   [/^#\/(play)?(\?.*)?$/, () => (user ? home() : authView())],
@@ -648,6 +651,33 @@ function listenMyTurns() {
   stopSession = () => { unsub(); subs.forEach(s => s()); subs.clear(); myTurns.clear(); myActiveGames = {}; paint(); prev?.(); };
 }
 
+// New direct messages: a count on the Messages link, and a pop-up unless that conversation is open.
+function listenMessages() {
+  const seen = new Map(); // uid -> time of the newest message already noticed
+  let first = true;
+  const unsub = online.watch(`inbox/${online.me.uid}`, all => {
+    const rows = Object.entries(all || {});
+    const n = rows.filter(([, c]) => c.unread).length;
+    const link = document.querySelector('.nav a[data-route="#/messages"]');
+    let b = link.querySelector('.badge');
+    if (n && !b) { b = document.createElement('span'); b.className = 'badge turn-badge'; link.append(b); }
+    if (b) { if (n) { b.textContent = n; b.title = `${n} unread ${n === 1 ? 'conversation' : 'conversations'}`; } else b.remove(); }
+    for (const [uid, c] of rows) {
+      const fresh = c.unread && c.from === uid && c.at > (seen.get(uid) || 0);
+      seen.set(uid, c.at);
+      if (first || !fresh || location.hash.startsWith(`#/messages/${uid}`)) continue;
+      sound.play('chat');
+      toast(`${avatar(c.name, 36, uid)}<div><b>${esc(c.name)}</b><small>${esc(clean(c.text || ''))}</small></div>`, {
+        html: true, timeout: 6000, cls: 'challenge',
+        actions: [{ label: 'Reply', primary: true, onClick: () => nav(`#/messages/${uid}`) }],
+      });
+    }
+    first = false;
+  });
+  const prev = stopSession;
+  stopSession = () => { unsub(); document.querySelector('.nav a[data-route="#/messages"] .badge')?.remove(); prev?.(); };
+}
+
 function listenFriendRequests() {
   const shown = new Map();
   const unsub = online.watch(`friendReqs/${online.me.uid}`, all => {
@@ -899,7 +929,7 @@ async function profile(uid) {
             <p class="muted">Joined ${u.createdAt ? new Date(u.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'recently'} · ${s.played || 0} games</p>
           </div>
           <div class="prof-streak">${icon('flame')}<b>${s.streak || 0}</b><span>streak<br>best ${s.bestStreak || 0}</span></div>
-          ${mine ? `<a class="btn" href="#/customize">${icon('brush')}Customize</a>` : `<span class="prof-btns"><span class="fr-slot"></span><button class="btn btn-primary" data-challenge>Challenge</button></span>`}
+          ${mine ? `<a class="btn" href="#/customize">${icon('brush')}Customize</a>` : `<span class="prof-btns"><span class="fr-slot"></span><a class="btn" href="#/messages/${uid}">Message</a><button class="btn btn-primary" data-challenge>Challenge</button></span>`}
         </div>
       </header>
       <div class="rating-cards">

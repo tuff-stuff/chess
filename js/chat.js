@@ -9,8 +9,8 @@ export const clean = text => text.replace(BLOCK_RE, w => '*'.repeat(w.length));
 
 const QUICK = ['Good luck!', 'Have fun!', 'Nice move', 'Oops', 'GG', 'Thanks!', 'Rematch?'];
 
-// opts: { room, online, canSend: bool, quick: bool, onUnread(n) }
-export function mountChat(el, { room, online, canSend, quick = false, onUnread }) {
+// opts: { room, online, canSend: bool, quick: bool, onUnread(n), send(text) to replace the normal send }
+export function mountChat(el, { room, online, canSend, quick = false, onUnread, send: sendText = t => online.sendChat(room, t) }) {
   el.classList.add('chat');
   el.innerHTML = `
     <ol class="chat-log" aria-live="polite"><li class="hint">No messages yet. Say hi.</li></ol>
@@ -42,7 +42,7 @@ export function mountChat(el, { room, online, canSend, quick = false, onUnread }
     if (!text) return;
     if (Date.now() - lastSent < 1500) return; // light spam guard
     lastSent = Date.now();
-    try { await online.sendChat(room, text); } catch { log.insertAdjacentHTML('beforeend', '<li class="hint">Message not sent.</li>'); }
+    try { await sendText(text); } catch { log.insertAdjacentHTML('beforeend', '<li class="hint">Message not sent.</li>'); }
   };
   el.querySelector('.chat-form')?.addEventListener('submit', e => {
     e.preventDefault();
