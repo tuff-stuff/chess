@@ -167,7 +167,7 @@ body { padding-left: var(--nav-w); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 18px; font-weight: 800; font-size: 20px; letter-spacing: -.02em; }
 .brand .logo, .brand-lg .logo { width: 40px; height: 40px; object-fit: contain; }
 [data-theme="dark"] .logo { filter: drop-shadow(0 0 1px rgba(220, 240, 210, .55)) drop-shadow(0 0 6px rgba(120, 180, 100, .25)); }
-.nav-link { display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 42px; border-radius: 10px; font-weight: 700; color: var(--muted); transition: background-color .15s, color .15s; }
+.nav-link { display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 39px; border-radius: 10px; font-weight: 700; color: var(--muted); transition: background-color .15s, color .15s; }
 .nav-link svg { width: 22px; height: 22px; }
 .nav-link:hover { background: var(--surface-2); color: var(--ink); }
 .nav-link.active { background: var(--accent-soft); color: var(--accent-text); }
@@ -1428,6 +1428,8 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent); ou
 .nav-link .turn-badge { margin-left: auto; border: 2px solid var(--ink-line); min-width: 22px; height: 22px; font-weight: 800; font-size: 12px; }
 .games-list em.turn-mine { background: var(--c-blitz); color: #3a2400; border: 2px solid var(--ink-line); border-radius: 99px; padding: 1px 9px; font-size: 13px; font-weight: 800; }
 .games-list em.turn-theirs { color: var(--muted); font-weight: 600; font-size: 13px; }
+/* the profile is one click away on your name at the bottom of the side menu, so the link only shows in the phone bar */
+@media (min-width: 861px) { .nav-profile { display: none !important; } }
 @media (max-width: 860px) { .nav-link { position: relative; } .nav-link .turn-badge { position: absolute; top: 2px; right: 6px; margin: 0; } }
 
 /* achievements */
