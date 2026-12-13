@@ -7,7 +7,7 @@ export function messagesView(view, other, { online, cleanups, nav }) {
   if (other === me) { nav('#/messages'); return; }
   view.innerHTML = `
   <section class="dm-page">
-    <header class="page-head"><h1>Messages</h1><p class="muted">Message anyone on TGS Chess. Be kind: if someone bothers you, tell an admin with the Feedback button.</p></header>
+    <header class="page-head"><h1>Messages</h1></header>
     <div class="dm-wrap ${other ? 'has-chat' : ''}">
       <div class="card dm-side">
         <form class="dm-new" novalidate>
@@ -28,7 +28,8 @@ export function messagesView(view, other, { online, cleanups, nav }) {
       <a class="person" href="#/messages/${uid}">${avatar(c.name, 36, uid)}<span><b>${esc(c.name)}</b><span>${c.from === me ? 'You: ' : ''}${esc(clean(c.text || ''))}</span></span></a>
       <small class="muted">${timeAgo(c.at)}</small></li>`).join('') : '<li class="hint">No messages yet.</li>';
     if (other && v?.[other]?.unread) online.markDMRead(other).catch(() => {});
-  }));
+  }, () => { $('.dm-list').innerHTML = '<li class="hint">Could not load your messages. If this keeps happening, the site’s new database rules may not be published yet.</li>'; }));
+
 
   $('.dm-new').onsubmit = async e => {
     e.preventDefault();

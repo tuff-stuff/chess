@@ -1044,10 +1044,16 @@ a.tn-card:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,
 .ch-friend:hover { border-color: var(--accent); }
 .ch-friend.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .ch-err:empty { display: none; }
-@media (max-width: 520px) { .fr-row { flex-direction: column; } }
+@media (max-width: 520px) {
+  .fr-row { flex-direction: column; }
+  .fr-list li { flex-wrap: wrap; }
+  .fr-list .person { flex: 1; min-width: 0; }
+  .fr-list .fr-btns { width: 100%; padding-left: 46px; flex-wrap: wrap; }
+}
 
 /* direct messages */
 .dm-page { max-width: 1000px; }
+.dm-page .page-head h1 { margin-bottom: 16px; }
 .dm-wrap { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
 .dm-side { display: flex; flex-direction: column; gap: 10px; }
 .dm-list { max-height: 60vh; overflow-y: auto; margin: 0 -8px; }
