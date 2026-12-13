@@ -63,8 +63,8 @@ export const getOnce = async path => (await get(ref(db, path))).val();
 
 // ---- Chat (room = game id or 'lobby') ----
 
-// Tournament rooms (t_<tid>) live at tchat/<tid>; everything else at chat/<room>.
-const chatPath = room => (room.startsWith('t_') ? `tchat/${room.slice(2)}` : `chat/${room}`);
+// Tournament rooms (t_<tid>) live at tchat/<tid>, direct messages (dm_<a_b>) at dm/<a_b>; everything else at chat/<room>.
+const chatPath = room => (room.startsWith('t_') ? `tchat/${room.slice(2)}` : room.startsWith('dm_') ? `dm/${room.slice(3)}` : `chat/${room}`);
 
 const LOBBY_TTL = 12 * 3600 * 1000; // lobby messages disappear after 12 hours
 
@@ -97,6 +97,20 @@ async function clearOldLobby() {
 }
 
 export const deleteChat = (room, id) => remove(ref(db, `${chatPath(room)}/${id}`));
+// ---- Direct messages ----
+// dm/{a_b}/{msgId} = { uid, name, text, at }        a_b = both account ids, sorted, so each pair has one room
+// inbox/{uid}/{otherUid} = { name, text, at, from, unread }  one row per conversation, newest message only
+export const dmRoom = other => `dm_${[me.uid, other].sort().join('_')}`;
+export function sendDM(other, otherName, text) {
+  const key = dmRoom(other).slice(3), at = serverTimestamp();
+  return update(ref(db), {
+    [`dm/${key}/${push(ref(db, `dm/${key}`)).key}`]: { uid: me.uid, name: me.name, text, at },
+    [`inbox/${me.uid}/${other}`]: { name: otherName, text, at, from: me.uid, unread: false },
+    [`inbox/${other}/${me.uid}`]: { name: me.name, text, at, from: me.uid, unread: true },
+  });
+}
+export const markDMRead = other => set(ref(db, `inbox/${me.uid}/${other}/unread`), false);
+
 export const sendChat = (room, text) => set(push(ref(db, chatPath(room))), { uid: me.uid, name: me.name, text, at: serverTimestamp() });
 
 // ---- Customization ----
