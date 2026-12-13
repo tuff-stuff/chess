@@ -7,7 +7,7 @@ export function messagesView(view, other, { online, cleanups, nav }) {
   if (other === me) { nav('#/messages'); return; }
   view.innerHTML = `
   <section class="dm-page">
-    <header class="page-head"><h1>Messages</h1><p class="muted">Message anyone on TGS Chess. Be kind: if someone bothers you, tell an admin with the Feedback button.</p></header>
+    <header class="page-head"><h1>Messages</h1></header>
     <div class="dm-wrap ${other ? 'has-chat' : ''}">
       <div class="card dm-side">
         <form class="dm-new" novalidate>
@@ -15,7 +15,6 @@ export function messagesView(view, other, { online, cleanups, nav }) {
           <div class="fr-row"><input id="dm-name" name="name" maxlength="17" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Type a username"><button class="btn btn-primary" type="submit">Message</button></div>
           <p class="fr-msg" role="status"></p>
         </form>
-        <div class="dm-friends" hidden><h3 class="field-label">Friends</h3><div class="ch-friends"></div></div>
         <ul class="people dm-list"><li class="hint">Loading…</li></ul>
       </div>
       <div class="card dm-main">${other ? '<header class="dm-head"><a class="btn btn-sm btn-ghost dm-back" href="#/messages">‹ All</a><span class="dm-who"></span></header><div class="dm-chat"></div>' : '<p class="hint dm-empty">Pick a conversation, or type a username to start one.</p>'}</div>
@@ -31,12 +30,6 @@ export function messagesView(view, other, { online, cleanups, nav }) {
     if (other && v?.[other]?.unread) online.markDMRead(other).catch(() => {});
   }, () => { $('.dm-list').innerHTML = '<li class="hint">Could not load your messages. If this keeps happening, the site’s new database rules may not be published yet.</li>'; }));
 
-  // Friends as one-click chips, so you don't have to type their username.
-  cleanups.push(online.watch(`friends/${me}`, v => {
-    const list = Object.entries(v || {}).sort((a, b) => a[1].name.localeCompare(b[1].name));
-    $('.dm-friends').hidden = !list.length;
-    $('.dm-friends .ch-friends').innerHTML = list.map(([uid, f]) => `<a class="ch-friend ${uid === other ? 'on' : ''}" href="#/messages/${uid}">${avatar(f.name, 24, uid)}${esc(f.name)}</a>`).join('');
-  }));
 
   $('.dm-new').onsubmit = async e => {
     e.preventDefault();
