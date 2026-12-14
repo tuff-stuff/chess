@@ -39,6 +39,42 @@ export const OPENINGS = [
     ['Nxc6', 'Trade off Black’s active knight.'],
     ['bxc6', 'Black recaptures, but the pawns are now doubled and weaker.'],
   ] },
+  { id: 'kings-gambit', name: 'King’s Gambit', side: 'w', level: 1, blurb: 'Offer a pawn on move two for a fast attack.', moves: [
+    ['e4', 'Take the center.'],
+    ['e5', 'Black takes it too.'],
+    ['f4', 'The gambit. You offer the f-pawn to pull Black’s e-pawn away and open the f-file.'],
+    ['exf4', 'Black accepts the pawn.'],
+    ['Nf3', 'Develop and stop ...Qh4+.'],
+    ['g5', 'Black tries to keep the extra pawn.'],
+    ['h4', 'Attack the g5 pawn right away.'],
+    ['g4', 'Black pushes forward and attacks your knight.'],
+    ['Ne5', 'Jump into the center. Your knight is strong here.'],
+    ['Nf6', 'Black develops and watches your knight.'],
+  ] },
+  { id: 'vienna', name: 'Vienna Game', side: 'w', level: 1, blurb: 'Develop the knight first, then break with f4.', moves: [
+    ['e4', 'Take the center.'],
+    ['e5', 'Black takes it too.'],
+    ['Nc3', 'Develop and support e4, so f4 comes with less risk.'],
+    ['Nf6', 'Black develops and attacks e4.'],
+    ['f4', 'Strike at e5 and build a big center.'],
+    ['d5', 'Black hits back in the center.'],
+    ['fxe5', 'Take the pawn.'],
+    ['Nxe4', 'Black takes your center pawn.'],
+    ['Nf3', 'Develop and guard against a quick ...Qh4+.'],
+    ['Be7', 'Black gets ready to castle.'],
+  ] },
+  { id: 'catalan', name: 'Catalan Opening', side: 'w', level: 1, blurb: 'A long-range bishop that squeezes Black’s queenside.', moves: [
+    ['d4', 'Take the center.'],
+    ['Nf6', 'Black develops and watches e4.'],
+    ['c4', 'Add space in the center.'],
+    ['e6', 'Black opens the bishop and prepares ...d5.'],
+    ['g3', 'Get ready for the bishop on the long diagonal.'],
+    ['d5', 'Black takes the center.'],
+    ['Bg2', 'The Catalan bishop pressures d5 and the queenside.'],
+    ['Be7', 'Black gets ready to castle.'],
+    ['Nf3', 'Develop and get ready to castle.'],
+    ['O-O', 'Black castles to safety.'],
+  ] },
   { id: 'sicilian', name: 'Sicilian Defense', side: 'b', level: 1, blurb: 'The most popular reply to 1. e4. Fight for the center from the side.', moves: [
     ['e4', 'White takes the center.'],
     ['c5', 'Don’t copy White. Attack the d4 square from the side so you get an unbalanced game.'],
@@ -147,6 +183,42 @@ export const OPENINGS = [
     ['a4', 'White stops ...b5, so you can’t hold the extra pawn.'],
     ['Bf5', 'Get your bishop out before closing the pawns with ...e6.'],
   ] },
+  { id: 'dutch', name: 'Dutch Defense', side: 'b', level: 1, blurb: 'Answer 1. d4 with ...f5 and fight for the e4 square.', moves: [
+    ['d4', 'White takes the center.'],
+    ['f5', 'The Dutch. You take control of e4 right away.'],
+    ['g3', 'White gets ready to put a bishop on the long diagonal.'],
+    ['Nf6', 'Develop and watch e4.'],
+    ['Bg2', 'White develops the bishop.'],
+    ['e6', 'Support the f5 pawn and open your bishop.'],
+    ['Nf3', 'White develops.'],
+    ['Be7', 'Get ready to castle.'],
+    ['O-O', 'White castles.'],
+    ['O-O', 'You castle too. Your king is safe, and your plan is ...d5 or ...d6.'],
+  ] },
+  { id: 'petroff', name: 'Petroff Defense', side: 'b', level: 0, blurb: 'Copy White’s knight move. Very safe and hard to beat.', moves: [
+    ['e4', 'White takes the center.'],
+    ['e5', 'You take it too.'],
+    ['Nf3', 'White attacks e5.'],
+    ['Nf6', 'Instead of defending, you counterattack e4.'],
+    ['Nxe5', 'White takes the pawn.'],
+    ['d6', 'Kick the knight away. Do not take e4 too soon.'],
+    ['Nf3', 'The knight retreats.'],
+    ['Nxe4', 'Now you can take e4 safely.'],
+    ['d4', 'White builds a center.'],
+    ['d5', 'Your pawn holds the center and protects your knight.'],
+  ] },
+  { id: 'nimzo', name: 'Nimzo-Indian Defense', side: 'b', level: 1, blurb: 'Pin the knight on c3 so White can’t control e4.', moves: [
+    ['d4', 'White takes the center.'],
+    ['Nf6', 'Develop and watch e4.'],
+    ['c4', 'White adds space.'],
+    ['e6', 'Open your bishop and get ready for ...Bb4.'],
+    ['Nc3', 'White develops and controls e4.'],
+    ['Bb4', 'The Nimzo pin. The knight on c3 is now tied down.'],
+    ['e3', 'White builds a solid center and opens the bishop.'],
+    ['O-O', 'Castle early.'],
+    ['Bd3', 'White develops the bishop.'],
+    ['d5', 'Take your share of the center.'],
+  ] },
 ];
 
 export const VIDEOS = [
@@ -160,8 +232,8 @@ export const VIDEOS = [
   { id: 'mtsabsZ4wG4', title: 'How To Play The Queen’s Gambit', note: 'Full lesson', opening: 'queens-gambit' },
   { id: 'Qdyik5UwBtM', title: 'Learn to CRUSH with 1. e4', note: '10-Minute Chess Openings', opening: 'italian' },
   { id: 'Up9c5bbMJvE', title: 'CRUSH People with the Scandinavian Defense!', note: 'Full lesson', opening: 'scandi' },
-  { id: 'nMuvv1HksL4', title: 'How to play the Catalan', note: '10-Minute Chess Openings' },
-  { id: 'ogmGNIk6W7I', title: 'Learn the Dutch Defense Setup', note: '10-Minute Chess Openings' },
+  { id: 'nMuvv1HksL4', title: 'How to play the Catalan', note: '10-Minute Chess Openings', opening: 'catalan' },
+  { id: 'ogmGNIk6W7I', title: 'Learn the Dutch Defense Setup', note: '10-Minute Chess Openings', opening: 'dutch' },
 ];
 
 // Notation like "Nf3+" and "Nf3" are the same move.
@@ -169,6 +241,31 @@ export const sameMove = (a, b) => a.replace(/[+#!?]/g, '') === b.replace(/[+#!?]
 
 // Opening lessons you are meant to play: the side the lesson is for moves on even (White) or odd (Black) plies.
 export const isYourMove = (o, i) => (i % 2 === 0) === (o.side === 'w');
+
+// Icon for each lesson card: a flag drawn with CSS (flag emoji show as letters on Windows) or an emoji.
+const bars = (dir, ...c) => `linear-gradient(${dir},${c.map((x, i) => `${x} ${i * 100 / c.length}% ${(i + 1) * 100 / c.length}%`)})`;
+const cross = (w, col) => `linear-gradient(90deg,transparent ${50 - w}%,${col} ${50 - w}% ${50 + w}%,transparent ${50 + w}%),linear-gradient(transparent ${50 - w}%,${col} ${50 - w}% ${50 + w}%,transparent ${50 + w}%)`;
+const diag = col => `linear-gradient(45deg,transparent 42%,${col} 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,${col} 42% 58%,transparent 58%)`;
+export const ICONS = {
+  italian: { bg: bars('90deg', '#009246', '#fff', '#ce2b37') },
+  ruy: { bg: 'linear-gradient(#aa151b 25%,#f1bf00 25% 75%,#aa151b 75%)' },
+  scotch: { bg: `${diag('#fff')},#0065bd` },
+  sicilian: { bg: 'linear-gradient(135deg,#d62828 50%,#f7c600 50%)' },
+  french: { bg: bars('90deg', '#0055a4', '#fff', '#ef4135') },
+  caro: { bg: 'linear-gradient(#ed2939 33%,#fff 33% 67%,#ed2939 67%)' },
+  scandi: { bg: `${cross(7, '#fff')},#c8102e` },
+  'queens-gambit': { bg: '#f3d36b', emoji: '👑' },
+  london: { bg: `${cross(9, '#c8102e')},#fff` },
+  english: { bg: `${cross(8, '#c8102e')},${cross(15, '#fff')},${diag('#fff')},#012169` },
+  kid: { bg: '#e8d5f5', emoji: '🤴' },
+  slav: { bg: bars('0deg', '#d52b1e', '#0039a6', '#fff') },
+  'kings-gambit': { bg: '#d9e3f0', emoji: '⚔️' },
+  vienna: { bg: '#f5e1c8', emoji: '🎻' },
+  catalan: { bg: 'repeating-linear-gradient(90deg,#fcdd09 0 11.1%,#da121a 11.1% 22.2%)' },
+  dutch: { bg: 'linear-gradient(#ae1c28 33%,#fff 33% 67%,#21468b 67%)' },
+  petroff: { bg: bars('0deg', '#d52b1e', '#0039a6', '#fff') },
+  nimzo: { bg: 'linear-gradient(#ff9933 33%,#fff 33% 67%,#138808 67%)' },
+};
 
 export const opening = id => OPENINGS.find(o => o.id === id);
 export const video = id => VIDEOS.find(v => v.id === id);

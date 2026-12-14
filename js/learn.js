@@ -3,7 +3,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
 import { sound } from './sound.js';
 import { esc, confetti } from './ui.js';
-import { OPENINGS, VIDEOS, LEVELS, opening, video, sameMove, isYourMove } from './openings.js';
+import { OPENINGS, VIDEOS, LEVELS, ICONS, opening, video, sameMove, isYourMove } from './openings.js';
 
 const DONE = 'learn-done'; // finished lessons, kept on this device
 const done = () => { try { return JSON.parse(localStorage.getItem(DONE)) || []; } catch { return []; } };
@@ -16,25 +16,34 @@ export function learnView(view, route, { cleanups }) {
   const [kind, id] = route.split('/');
   if (kind === 'o' && opening(id)) return lessonView(view, opening(id), cleanups);
   if (kind === 'v' && video(id)) return videoView(view, video(id));
-  listView(view);
+  listView(view, kind);
 }
 
-function listView(view) {
+// Three separate pages: #/learn (White openings), #/learn/black, #/learn/videos.
+function listView(view, page) {
   const finished = done();
-  const card = o => `<a class="card learn-card" href="#/learn/o/${o.id}">
-      <span class="learn-side side-${o.side}" aria-hidden="true"></span>
+  const icon = o => { const i = ICONS[o.id]; return `<span class="learn-icon" style="background:${i.bg}" aria-hidden="true">${i.emoji || ''}</span>`; };
+  const card = o => `<a class="card learn-card" href="#/learn/o/${o.id}">${icon(o)}
       <span class="learn-card-text"><b>${esc(o.name)}</b><span class="muted small">${esc(o.blurb)}</span>
-      <span class="small">Play as ${sideName(o.side)} · ${o.moves.length} moves${finished.includes(o.id) ? ' · <b class="learn-done">✓ Done</b>' : ''}</span></span></a>`;
+      <span class="small">${o.moves.length} moves${finished.includes(o.id) ? ' · <b class="learn-done">✓ Done</b>' : ''}</span></span></a>`;
+  const tabs = [['', 'Openings as White'], ['black', 'Openings as Black'], ['videos', 'Gotham Chess videos']];
+  let body;
+  if (page === 'videos') {
+    body = `<p class="muted small">Watch on the left and practice on the board beside it.</p>
+    <div class="learn-grid">${VIDEOS.map(v => `<a class="card learn-card learn-video" href="#/learn/v/${v.id}">
+      <img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy" width="160" height="90">
+      <span class="learn-card-text"><b>${esc(v.title)}</b><span class="muted small">${esc(v.note)}</span></span></a>`).join('')}</div>`;
+  } else {
+    const side = page === 'black' ? 'b' : 'w';
+    const mine = OPENINGS.filter(o => o.side === side);
+    body = `<p class="muted">First we walk you through it, then you play it yourself. ${finished.filter(id => opening(id)?.side === side).length} of ${mine.length} done.</p>
+    ${LEVELS.map((name, lv) => `<h2>${name}</h2><div class="learn-grid">${mine.filter(o => o.level === lv).map(card).join('')}</div>`).join('')}`;
+  }
   view.innerHTML = `
   <section class="learn">
     <header class="learn-head"><h1>Learn</h1>
-      <p class="muted">Pick an opening. First we walk you through it, then you play it yourself. ${finished.length} of ${OPENINGS.length} done.</p></header>
-    ${LEVELS.map((name, lv) => `<h2>${name} openings</h2><div class="learn-grid">${OPENINGS.filter(o => o.level === lv).map(card).join('')}</div>`).join('')}
-    <h2>Video lessons from Gotham Chess</h2>
-    <p class="muted small">Watch on the left and practice on the board beside it.</p>
-    <div class="learn-grid">${VIDEOS.map(v => `<a class="card learn-card learn-video" href="#/learn/v/${v.id}">
-      <img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy" width="160" height="90">
-      <span class="learn-card-text"><b>${esc(v.title)}</b><span class="muted small">${esc(v.note)}</span></span></a>`).join('')}</div>
+      <nav class="learn-tabs" aria-label="Learn pages">${tabs.map(([p, t]) => `<a class="btn ${p === (page || '') ? 'btn-primary' : ''}" href="#/learn${p ? `/${p}` : ''}" ${p === (page || '') ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav></header>
+    ${body}
   </section>`;
 }
 
@@ -50,7 +59,7 @@ function lessonView(view, o, cleanups) {
   <section class="pz learn-lesson">
     <div class="pz-board-col"><div class="pz-board"></div></div>
     <aside class="card pz-side">
-      <header class="pz-head"><a class="muted small" href="#/learn">← All lessons</a>
+      <header class="pz-head"><a class="muted small" href="#/learn${mine === 'b' ? '/black' : ''}">← All lessons</a>
         <h1>${esc(o.name)}</h1><p class="muted">You play ${sideName(mine)}. ${esc(o.blurb)}</p></header>
       <div class="learn-dots" aria-hidden="true"></div>
       <div class="pz-status" aria-live="polite"></div>
@@ -145,7 +154,7 @@ function videoView(view, v) {
   view.innerHTML = `
   <section class="learn-watch">
     <div class="learn-watch-video">
-      <a class="muted small" href="#/learn">← All lessons</a>
+      <a class="muted small" href="#/learn/videos">← All videos</a>
       <div class="learn-frame"><iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0" title="${esc(v.title)}" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
       <h1>${esc(v.title)}</h1>
       <p class="muted small">By <a href="https://www.youtube.com/@GothamChess" target="_blank" rel="noopener">GothamChess</a> on YouTube. ${o ? `<a href="#/learn/o/${o.id}">Step-by-step ${esc(o.name)} lesson</a>` : ''}</p>
