@@ -3,7 +3,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
 import { sound } from './sound.js';
 import { esc, confetti } from './ui.js';
-import { OPENINGS, VIDEOS, LEVELS, ICONS, opening, video, sameMove, isYourMove } from './openings.js';
+import { OPENINGS, VIDEOS, VIDEO_KINDS, LEVELS, ICONS, opening, video, sameMove, isYourMove } from './openings.js';
 
 const DONE = 'learn-done'; // finished lessons, kept on this device
 const done = () => { try { return JSON.parse(localStorage.getItem(DONE)) || []; } catch { return []; } };
@@ -30,9 +30,9 @@ function listView(view, page) {
   let body;
   if (page === 'videos') {
     body = `<p class="muted small">Watch on the left and practice on the board beside it.</p>
-    <div class="learn-grid">${VIDEOS.map(v => `<a class="card learn-card learn-video" href="#/learn/v/${v.id}">
+    ${Object.entries(VIDEO_KINDS).map(([k, name]) => `<h2>${name}</h2><div class="learn-grid">${VIDEOS.filter(v => v.kind === k).map(v => `<a class="card learn-card learn-video" href="#/learn/v/${v.id}">
       <img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy" width="160" height="90">
-      <span class="learn-card-text"><b>${esc(v.title)}</b><span class="muted small">${esc(v.note)}</span></span></a>`).join('')}</div>`;
+      <span class="learn-card-text"><b>${esc(v.title)}</b><span class="muted small">${esc(v.note)}</span></span></a>`).join('')}</div>`).join('')}`;
   } else {
     const side = page === 'black' ? 'b' : 'w';
     const mine = OPENINGS.filter(o => o.side === side);

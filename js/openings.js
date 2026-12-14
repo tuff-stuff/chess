@@ -221,19 +221,21 @@ export const OPENINGS = [
   ] },
 ];
 
+// kind: which group the video is shown under on the videos page (see VIDEO_KINDS).
+export const VIDEO_KINDS = { w: 'Openings to play as White', b: 'Openings to play as Black' };
 export const VIDEOS = [
-  { id: 'qM4e7g2RukI', title: 'The Sicilian Defense', note: '10-Minute Chess Openings', opening: 'sicilian' },
-  { id: '5pec-u6PSvA', title: 'Learn the French Defense', note: '10-Minute Chess Openings', opening: 'french' },
-  { id: 'rmbU97iftC8', title: 'Learn the Caro-Kann Defense', note: '10-Minute Chess Openings', opening: 'caro' },
-  { id: '49H728S_VjM', title: 'Learn the London System', note: '10-Minute Chess Openings', opening: 'london' },
-  { id: 'va0s92praEM', title: 'How to play the English Opening', note: '10-Minute Chess Openings', opening: 'english' },
-  { id: 'kK0cq6UBt1Y', title: 'Learn the King’s Indian Setup', note: '10-Minute Chess Openings', opening: 'kid' },
-  { id: 'cs54KXnGc-0', title: 'Learn the Slav Defense', note: '10-Minute Chess Openings', opening: 'slav' },
-  { id: 'mtsabsZ4wG4', title: 'How To Play The Queen’s Gambit', note: 'Full lesson', opening: 'queens-gambit' },
-  { id: 'Qdyik5UwBtM', title: 'Learn to CRUSH with 1. e4', note: '10-Minute Chess Openings', opening: 'italian' },
-  { id: 'Up9c5bbMJvE', title: 'CRUSH People with the Scandinavian Defense!', note: 'Full lesson', opening: 'scandi' },
-  { id: 'nMuvv1HksL4', title: 'How to play the Catalan', note: '10-Minute Chess Openings', opening: 'catalan' },
-  { id: 'ogmGNIk6W7I', title: 'Learn the Dutch Defense Setup', note: '10-Minute Chess Openings', opening: 'dutch' },
+  { id: 'qM4e7g2RukI', title: 'The Sicilian Defense', note: '10-Minute Chess Openings', opening: 'sicilian', kind: 'b' },
+  { id: '5pec-u6PSvA', title: 'Learn the French Defense', note: '10-Minute Chess Openings', opening: 'french', kind: 'b' },
+  { id: 'rmbU97iftC8', title: 'Learn the Caro-Kann Defense', note: '10-Minute Chess Openings', opening: 'caro', kind: 'b' },
+  { id: '49H728S_VjM', title: 'Learn the London System', note: '10-Minute Chess Openings', opening: 'london', kind: 'w' },
+  { id: 'va0s92praEM', title: 'How to play the English Opening', note: '10-Minute Chess Openings', opening: 'english', kind: 'w' },
+  { id: 'kK0cq6UBt1Y', title: 'Learn the King’s Indian Setup', note: '10-Minute Chess Openings', opening: 'kid', kind: 'b' },
+  { id: 'cs54KXnGc-0', title: 'Learn the Slav Defense', note: '10-Minute Chess Openings', opening: 'slav', kind: 'b' },
+  { id: 'mtsabsZ4wG4', title: 'How To Play The Queen’s Gambit', note: 'Full lesson', opening: 'queens-gambit', kind: 'w' },
+  { id: 'Qdyik5UwBtM', title: 'Learn to CRUSH with 1. e4', note: '10-Minute Chess Openings', opening: 'italian', kind: 'w' },
+  { id: 'Up9c5bbMJvE', title: 'CRUSH People with the Scandinavian Defense!', note: 'Full lesson', opening: 'scandi', kind: 'b' },
+  { id: 'nMuvv1HksL4', title: 'How to play the Catalan', note: '10-Minute Chess Openings', opening: 'catalan', kind: 'w' },
+  { id: 'ogmGNIk6W7I', title: 'Learn the Dutch Defense Setup', note: '10-Minute Chess Openings', opening: 'dutch', kind: 'b' },
 ];
 
 // Notation like "Nf3+" and "Nf3" are the same move.

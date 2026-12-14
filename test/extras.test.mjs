@@ -66,7 +66,7 @@ test('puzzle streaks', () => {
   assert.deepEqual([p.streak, p.best], [1, 2]);
 });
 
-import { OPENINGS, VIDEOS, ICONS, sameMove, isYourMove, opening } from '../js/openings.js';
+import { OPENINGS, VIDEOS, VIDEO_KINDS, ICONS, sameMove, isYourMove, opening } from '../js/openings.js';
 
 test('learn: lessons and videos are well formed', () => {
   assert.equal(new Set(OPENINGS.map(o => o.id)).size, OPENINGS.length);
@@ -78,6 +78,7 @@ test('learn: lessons and videos are well formed', () => {
   }
   for (const v of VIDEOS) {
     assert.match(v.id, /^[\w-]{11}$/);
+    assert.ok(VIDEO_KINDS[v.kind], `${v.id} needs a kind`);
     if (v.opening) assert.ok(opening(v.opening), v.id);
   }
 });
