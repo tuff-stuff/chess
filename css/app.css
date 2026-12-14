@@ -1573,3 +1573,26 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent); ou
   .bots-page { padding-bottom: 76px; }
   .bot-setup [data-act=play] { position: fixed; left: 14px; right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; width: auto; min-height: 58px; font-size: 21px; margin: 0 !important; }
 }
+
+/* Learn tab */
+.learn { display: flex; flex-direction: column; gap: 14px; max-width: 1000px; margin: 0 auto; }
+.learn h2 { margin-top: 10px; }
+.learn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.learn-card { display: flex; gap: 14px; align-items: center; padding: 14px; text-decoration: none; color: inherit; }
+.learn-card:hover, .learn-card:focus-visible { border-color: var(--ink-line); }
+.learn-card-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.learn-side { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ink-line); }
+.side-w { background: #fbfaf4; }
+.side-b { background: #2a2f2b; }
+.learn-done { color: var(--accent-text); }
+.learn-video img { flex: none; width: 112px; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
+.learn-dots { display: flex; gap: 5px; flex-wrap: wrap; }
+.learn-dots i { width: 14px; height: 6px; border-radius: 3px; background: var(--line); }
+.learn-dots i.on { background: var(--accent-text); }
+.learn-watch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, min(calc(100vh - 140px), 520px)); gap: 24px; align-items: start; }
+.learn-watch-video { display: flex; flex-direction: column; gap: 10px; }
+.learn-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.learn-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.learn-practice { display: flex; flex-direction: column; gap: 10px; }
+.learn-practice .pz-actions .btn { flex: 1; }
+@media (max-width: 900px) { .learn-watch { grid-template-columns: minmax(0, 1fr); } }
