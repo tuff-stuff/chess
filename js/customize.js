@@ -73,7 +73,7 @@ export function customizeView(view, { online, cleanups }) {
           <div class="cz-toggles">
             ${toggle('dots', 'Show legal moves', 'Dots on the squares a piece can move to')}
             ${toggle('coords', 'Show coordinates', 'Letters and numbers on the board edge')}
-            ${toggle('premove', 'Premoves', 'Queue a move while your opponent is thinking')}
+            ${toggle('premove', 'Premoves', 'Queue one or more moves while your opponent is thinking')}
             ${toggle('autoQueen', 'Auto-queen', 'Promote straight to a queen without asking')}
           </div>
           <h3>Piece animation</h3>
