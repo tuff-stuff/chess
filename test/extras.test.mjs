@@ -65,3 +65,25 @@ test('puzzle streaks', () => {
   p = afterSolve(p, '2026-12-05', true);
   assert.deepEqual([p.streak, p.best], [1, 2]);
 });
+
+import { OPENINGS, VIDEOS, sameMove, isYourMove, opening } from '../js/openings.js';
+
+test('learn: lessons and videos are well formed', () => {
+  assert.equal(new Set(OPENINGS.map(o => o.id)).size, OPENINGS.length);
+  assert.equal(new Set(VIDEOS.map(v => v.id)).size, VIDEOS.length);
+  for (const o of OPENINGS) {
+    assert.ok(o.moves.length >= 6 && o.moves.every(([san, why]) => san && why), o.id);
+    assert.ok(o.moves.some((_, i) => isYourMove(o, i)), o.id);
+  }
+  for (const v of VIDEOS) {
+    assert.match(v.id, /^[\w-]{11}$/);
+    if (v.opening) assert.ok(opening(v.opening), v.id);
+  }
+});
+
+test('learn: check marks do not matter and the player moves on their own plies', () => {
+  assert.ok(sameMove('Nf3+', 'Nf3'));
+  assert.ok(!sameMove('Nf3', 'Nc3'));
+  assert.ok(isYourMove({ side: 'w' }, 0) && !isYourMove({ side: 'w' }, 1));
+  assert.ok(!isYourMove({ side: 'b' }, 0) && isYourMove({ side: 'b' }, 1));
+});

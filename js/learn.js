@@ -1,0 +1,181 @@
+// The Learn tab: step-by-step opening lessons, then Gotham Chess videos with a practice board beside them.
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+import { Board } from './board.js';
+import { sound } from './sound.js';
+import { esc, confetti } from './ui.js';
+import { OPENINGS, VIDEOS, LEVELS, opening, video, sameMove, isYourMove } from './openings.js';
+
+const DONE = 'learn-done'; // finished lessons, kept on this device
+const done = () => { try { return JSON.parse(localStorage.getItem(DONE)) || []; } catch { return []; } };
+const markDone = id => { const d = done(); if (!d.includes(id)) localStorage.setItem(DONE, JSON.stringify([...d, id])); };
+
+const kingSquare = chess => chess.board().flat().find(x => x && x.type === 'k' && x.color === chess.turn())?.square || null;
+const sideName = c => (c === 'w' ? 'White' : 'Black');
+
+export function learnView(view, route, { cleanups }) {
+  const [kind, id] = route.split('/');
+  if (kind === 'o' && opening(id)) return lessonView(view, opening(id), cleanups);
+  if (kind === 'v' && video(id)) return videoView(view, video(id));
+  listView(view);
+}
+
+function listView(view) {
+  const finished = done();
+  const card = o => `<a class="card learn-card" href="#/learn/o/${o.id}">
+      <span class="learn-side side-${o.side}" aria-hidden="true"></span>
+      <span class="learn-card-text"><b>${esc(o.name)}</b><span class="muted small">${esc(o.blurb)}</span>
+      <span class="small">Play as ${sideName(o.side)} · ${o.moves.length} moves${finished.includes(o.id) ? ' · <b class="learn-done">✓ Done</b>' : ''}</span></span></a>`;
+  view.innerHTML = `
+  <section class="learn">
+    <header class="learn-head"><h1>Learn</h1>
+      <p class="muted">Pick an opening. First we walk you through it, then you play it yourself. ${finished.length} of ${OPENINGS.length} done.</p></header>
+    ${LEVELS.map((name, lv) => `<h2>${name} openings</h2><div class="learn-grid">${OPENINGS.filter(o => o.level === lv).map(card).join('')}</div>`).join('')}
+    <h2>Video lessons from Gotham Chess</h2>
+    <p class="muted small">Watch on the left and practice on the board beside it.</p>
+    <div class="learn-grid">${VIDEOS.map(v => `<a class="card learn-card learn-video" href="#/learn/v/${v.id}">
+      <img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy" width="160" height="90">
+      <span class="learn-card-text"><b>${esc(v.title)}</b><span class="muted small">${esc(v.note)}</span></span></a>`).join('')}</div>
+  </section>`;
+}
+
+function lessonView(view, o, cleanups) {
+  const mine = o.side;
+  const chess = new Chess();
+  let n = 0, practice = false, busy = false, wrong = 0;
+  const timers = new Set();
+  const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (view.isConnected) fn(); }, ms); timers.add(t); };
+  cleanups.push(() => { timers.forEach(clearTimeout); timers.clear(); });
+
+  view.innerHTML = `
+  <section class="pz learn-lesson">
+    <div class="pz-board-col"><div class="pz-board"></div></div>
+    <aside class="card pz-side">
+      <header class="pz-head"><a class="muted small" href="#/learn">← All lessons</a>
+        <h1>${esc(o.name)}</h1><p class="muted">You play ${sideName(mine)}. ${esc(o.blurb)}</p></header>
+      <div class="learn-dots" aria-hidden="true"></div>
+      <div class="pz-status" aria-live="polite"></div>
+      <div class="pz-actions"></div>
+    </aside>
+  </section>`;
+  const $ = s => view.querySelector(s);
+  const status = (html, cls = '') => { $('.pz-status').className = `pz-status ${cls}`; $('.pz-status').innerHTML = html; };
+  const fullName = i => `${i % 2 ? `${Math.ceil(i / 2)}...` : `${i / 2 + 1}.`} ${o.moves[i][0]}`;
+
+  const board = new Board($('.pz-board'), {
+    orientation: mine,
+    movable: () => (practice && !busy && n < o.moves.length && isYourMove(o, n) ? mine : null),
+    dests: sq => ({ moves: chess.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })) }),
+    onMove: (from, to, promo) => tryMove(from, to, promo),
+  });
+  const show = (animate = true) => {
+    const h = chess.history({ verbose: true }).at(-1);
+    board.setPosition(chess.fen(), { lastMove: h ? [h.from, h.to] : null, check: chess.inCheck() ? kingSquare(chess) : null, animate });
+  };
+  const dots = () => { $('.learn-dots').innerHTML = o.moves.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); };
+  const play = i => { const mv = chess.move(o.moves[i][0]); sound.play(mv.captured ? 'capture' : 'move'); n = i + 1; show(); dots(); };
+
+  function learnStep() {
+    practice = false;
+    const last = n ? `<b>${fullName(n - 1)}</b> ${esc(o.moves[n - 1][1])}` : 'Press <b>Next</b> to see the first move.';
+    status(n >= o.moves.length ? `${last}<br><br><b>That’s the opening!</b> Now try it yourself.` : last, n && isYourMove(o, n - 1) ? `turn-${mine}` : '');
+    $('.pz-actions').innerHTML = `<button class="btn" data-act="back" ${n ? '' : 'disabled'}>Back</button>
+      ${n >= o.moves.length ? '<button class="btn btn-primary" data-act="practice">Practice it</button>' : '<button class="btn btn-primary" data-act="next">Next</button>'}`;
+  }
+
+  function startPractice() {
+    chess.reset(); n = 0; wrong = 0; practice = true; busy = false;
+    show(false); dots();
+    $('.pz-actions').innerHTML = '<button class="btn" data-act="restart">Watch again</button>';
+    advance();
+  }
+
+  // Plays the other side's moves, then waits for the player.
+  function advance() {
+    if (n >= o.moves.length) { finish(); return; }
+    if (isYourMove(o, n)) {
+      busy = false;
+      status(`<b>Your move.</b> What does ${sideName(mine)} play here?`, `turn-${mine}`);
+      return;
+    }
+    busy = true;
+    later(() => { play(n); advance(); }, n ? 650 : 250);
+  }
+
+  function tryMove(from, to, promo) {
+    let mv;
+    try { mv = chess.move({ from, to, promotion: promo }); } catch { return; }
+    if (!mv) return;
+    if (sameMove(mv.san, o.moves[n][0])) {
+      sound.play(mv.captured ? 'capture' : 'move');
+      const i = n; n++; show(); dots();
+      status(`<b>Good move!</b> ${esc(o.moves[i][1])}`, 'good');
+      busy = true;
+      later(advance, 900);
+      return;
+    }
+    chess.undo(); wrong++;
+    sound.play('illegal');
+    show();
+    status(wrong >= 2 ? `<b>Not this one.</b> The move here is <b>${esc(o.moves[n][0])}</b>. ${esc(o.moves[n][1])}` : '<b>Not quite.</b> That isn’t the move from this opening. Try again.', 'bad');
+  }
+
+  function finish() {
+    markDone(o.id);
+    status(`<b>You know the ${esc(o.name)}!</b> Try it in a real game, or watch a video on it.`, 'good');
+    const v = VIDEOS.find(x => x.opening === o.id);
+    $('.pz-actions').innerHTML = `<button class="btn" data-act="restart">Watch again</button><button class="btn" data-act="practice">Practice again</button>
+      ${v ? `<a class="btn" href="#/learn/v/${v.id}">Watch the video</a>` : ''}<a class="btn btn-primary" href="#/bots">Play a bot</a>`;
+    confetti($('.pz-board-col'));
+  }
+
+  view.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'next' && n < o.moves.length) { play(n); learnStep(); }
+    else if (act === 'back' && n) { chess.undo(); n--; show(); dots(); learnStep(); }
+    else if (act === 'practice') startPractice();
+    else if (act === 'restart') { timers.forEach(clearTimeout); timers.clear(); chess.reset(); n = 0; show(false); dots(); learnStep(); }
+  });
+
+  show(false); dots(); learnStep();
+}
+
+function videoView(view, v) {
+  const chess = new Chess();
+  const o = v.opening && opening(v.opening);
+  view.innerHTML = `
+  <section class="learn-watch">
+    <div class="learn-watch-video">
+      <a class="muted small" href="#/learn">← All lessons</a>
+      <div class="learn-frame"><iframe src="https://www.youtube-nocookie.com/embed/${v.id}?rel=0" title="${esc(v.title)}" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <h1>${esc(v.title)}</h1>
+      <p class="muted small">By <a href="https://www.youtube.com/@GothamChess" target="_blank" rel="noopener">GothamChess</a> on YouTube. ${o ? `<a href="#/learn/o/${o.id}">Step-by-step ${esc(o.name)} lesson</a>` : ''}</p>
+    </div>
+    <aside class="card learn-practice">
+      <h2>Practice board</h2>
+      <p class="muted small">Try the moves from the video. Move for both sides.</p>
+      <div class="pz-board"></div>
+      <div class="pz-actions"><button class="btn" data-act="undo">Undo</button><button class="btn" data-act="flip">Flip</button><button class="btn" data-act="reset">Reset</button></div>
+    </aside>
+  </section>`;
+  const board = new Board(view.querySelector('.pz-board'), {
+    orientation: 'w',
+    movable: () => (chess.isGameOver() ? null : chess.turn()),
+    dests: sq => ({ moves: chess.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })) }),
+    onMove: (from, to, promo) => {
+      let mv;
+      try { mv = chess.move({ from, to, promotion: promo }); } catch { return; }
+      if (mv) { sound.play(mv.captured ? 'capture' : 'move'); show(); }
+    },
+  });
+  const show = (animate = true) => {
+    const h = chess.history({ verbose: true }).at(-1);
+    board.setPosition(chess.fen(), { lastMove: h ? [h.from, h.to] : null, check: chess.inCheck() ? kingSquare(chess) : null, animate });
+  };
+  view.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'undo') { chess.undo(); show(); }
+    else if (act === 'reset') { chess.reset(); show(false); }
+    else if (act === 'flip') board.setOrientation(board.orientation === 'w' ? 'b' : 'w');
+  });
+  show(false);
+}

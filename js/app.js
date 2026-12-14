@@ -126,6 +126,7 @@ const routes = [
   [/^#\/review\/g\/([\w-]+)/, m => needAuth(() => reviewOnline(m[1]))],
   [/^#\/review\/local/, () => reviewLocal()],
   [/^#\/puzzle/, () => puzzleView(view, { online: user ? online : null, cleanups })],
+  [/^#\/learn\/?(.*)/, m => lazyView('./learn.js', (mod, v, c) => mod.learnView(v, m[1], { cleanups: c }))],
   [/^#\/bots/, () => botsView()],
   [/^#\/bot\/(\w+)/, m => botGame(m[1])],
   [/^#\/customize/, () => needAuth(() => lazyView('./customize.js', (m, v, c) => m.customizeView(v, { online, cleanups: c })))],
