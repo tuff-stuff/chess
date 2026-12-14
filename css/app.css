@@ -1581,9 +1581,8 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent); ou
 .learn-card { display: flex; gap: 14px; align-items: center; padding: 14px; text-decoration: none; color: inherit; }
 .learn-card:hover, .learn-card:focus-visible { border-color: var(--ink-line); }
 .learn-card-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.learn-side { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ink-line); }
-.side-w { background: #fbfaf4; }
-.side-b { background: #2a2f2b; }
+.learn-icon { flex: none; width: 52px; height: 40px; border-radius: 8px; border: 2px solid var(--ink-line); display: grid; place-items: center; font-size: 22px; }
+.learn-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .learn-done { color: var(--accent-text); }
 .learn-video img { flex: none; width: 112px; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
 .learn-dots { display: flex; gap: 5px; flex-wrap: wrap; }
