@@ -21,7 +21,7 @@ export function parseFen(fen) {
 
 export class Board {
   // opts: { orientation, movable(): 'w'|'b'|'both'|null, dests(from) -> {moves:[{to,promotion}], premove},
-  //         onMove(from,to,promo), onPremove(from,to,promo)|null, onPremoveCancel() }
+  //         onMove(from,to,promo), onPremove(from,to,promo)|null, onPremoveCancel() }; premoves can be chained
   constructor(el, opts) {
     this.el = el;
     this.opts = opts;
@@ -30,7 +30,7 @@ export class Board {
     this.lastMove = null;
     this.check = null;
     this.selected = null;
-    this.premove = null;
+    this.premoves = [];
     this.marks = new Set();
     this.hintSq = null; // the piece a puzzle hint points at, until the position changes
     this.arrows = new Set();
@@ -146,7 +146,7 @@ export class Board {
     this.renderHighlights();
   }
 
-  setPremove(pm) { this.premove = pm; this.renderHighlights(); }
+  setPremoves(list) { this.premoves = list; this.renderHighlights(); }
 
   pieceAt(sq) { return this.pieces.get(sq)?.dataset.p; }
 
@@ -181,7 +181,7 @@ export class Board {
       this.el.setPointerCapture(e.pointerId);
     } else {
       this.selected = null;
-      if (this.premove) this.opts.onPremoveCancel?.();
+      if (this.premoves.length) this.opts.onPremoveCancel?.();
       this.renderHighlights();
     }
   }
@@ -322,7 +322,7 @@ export class Board {
     };
     const frag = document.createDocumentFragment();
     if (this.lastMove) { add(this.lastMove[0], 'last'); add(this.lastMove[1], 'last'); }
-    if (this.premove) { add(this.premove[0], 'pre'); add(this.premove[1], 'pre'); }
+    for (const [a, b] of this.premoves) { add(a, 'pre'); add(b, 'pre'); }
     for (const m of this.marks) add(m, 'mark');
     if (this.hintSq) add(this.hintSq, 'hint-sq');
     if (this.check) add(this.check, 'check');

@@ -2,7 +2,7 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
 import { sound } from './sound.js';
-import { tc, label, category, clocks, clockAfterMove, plyCount, formatClock, canMate, REASONS, baseMs } from './logic.js';
+import { tc, label, category, clocks, clockAfterMove, plyCount, formatClock, canMate, REASONS, baseMs, premoveDests, applyPremoves } from './logic.js';
 import { esc, avatar, toast, confetti, icon, showCurrent } from './ui.js';
 import { mountChat } from './chat.js';
 import { Engine } from './bots.js';
@@ -60,6 +60,7 @@ export class GameView {
     this.botDef = opts.mode === 'bot' ? opts.bot : null;
     this.humanColor = opts.color;
     this.untimed = opts.tcId === 'none';
+    this.premoves = []; // queued [from, to, promo], played one by one as turns come
     this.viewPly = null; // null = following the live position
     this.resetReplay();
     root.innerHTML = TEMPLATE;
@@ -72,7 +73,7 @@ export class GameView {
       movable: () => this.movable(),
       dests: sq => this.dests(sq),
       onMove: (f, t, p) => this.userMove(f, t, p),
-      onPremove: (f, t, p) => { this.premove = [f, t, p]; this.board.setPremove([f, t]); sound.play('premove'); },
+      onPremove: (f, t, p) => { this.premoves.push([f, t, p]); this.showPremoves(); sound.play('premove'); },
       onPremoveCancel: () => this.clearPremove(),
     });
     this.board.setPosition(this.fens[0], { animate: false });
@@ -243,19 +244,8 @@ export class GameView {
       if (p[0] !== this.turn) return { moves: [] };
       return { moves: this.chess.moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })) };
     }
-    // Premove: moves this piece could make if it were its turn, plus pawn captures that may become possible.
-    const parts = this.chess.fen().split(' ');
-    parts[1] = p[0]; parts[3] = '-';
-    let moves = [];
-    try { moves = new Chess(parts.join(' '), { skipValidation: true }).moves({ square: sq, verbose: true }).map(m => ({ to: m.to, promotion: m.promotion })); } catch { /* odd position: no premoves */ }
-    if (p[1] === 'P') {
-      const f = sq.charCodeAt(0), r = +sq[1] + (p[0] === 'w' ? 1 : -1);
-      for (const df of [-1, 1]) {
-        const to = String.fromCharCode(f + df) + r;
-        if (/^[a-h][1-8]$/.test(to) && !moves.some(m => m.to === to)) moves.push({ to, promotion: r === 1 || r === 8 ? 'q' : undefined });
-      }
-    }
-    return { moves, premove: true };
+    // Premove: where this piece could go on the board as it will look after the queued premoves.
+    return { moves: premoveDests(this.board.fen, sq), premove: true };
   }
 
   userMove(from, to, promo) {
@@ -330,10 +320,12 @@ export class GameView {
   }
 
   tryPremove() {
-    if (!this.premove || !this.myColor || this.turn !== this.myColor || this.g.status !== 'active') return;
-    const [f, t, p] = this.premove;
-    this.clearPremove();
-    if (this.chess.moves({ square: f, verbose: true }).some(m => m.to === t)) setTimeout(() => { if (!this.destroyed) this.userMove(f, t, p); }, 0);
+    if (!this.premoves.length || !this.myColor || this.g.status !== 'active') return;
+    if (this.turn !== this.myColor) { this.showPremoves(); return; }
+    const [f, t, p] = this.premoves.shift();
+    // A premove that is no longer legal drops the rest of the chain too, since they were planned on it.
+    if (!this.chess.moves({ square: f, verbose: true }).some(m => m.to === t)) { this.clearPremove(); return; }
+    setTimeout(() => { if (!this.destroyed) { this.userMove(f, t, p); this.showPremoves(); } }, 0);
   }
 
   saveBot() {
@@ -341,7 +333,18 @@ export class GameView {
     else localStorage.removeItem(BOT_SAVE);
   }
 
-  clearPremove() { this.premove = null; this.board.setPremove(null); }
+  // Draws the queued premoves, with the pieces already sitting where they will land so the next one can start there.
+  showPremoves() {
+    this.board.setPremoves(this.premoves.map(m => m.slice(0, 2)));
+    if (this.premoves.length && this.viewPly === null) this.board.setPosition(applyPremoves(this.fens[this.ply], this.premoves), { lastMove: this.lasts[this.ply], check: this.checks[this.ply] });
+  }
+
+  clearPremove() {
+    const had = this.premoves.length;
+    this.premoves = [];
+    this.board.setPremoves([]);
+    if (had && this.viewPly === null && this.fens[this.ply]) this.board.setPosition(this.fens[this.ply], { lastMove: this.lasts[this.ply], check: this.checks[this.ply], animate: false });
+  }
 
   tick() {
     const g = this.g;

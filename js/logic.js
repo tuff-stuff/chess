@@ -129,3 +129,79 @@ export const REASONS = {
   timeoutvsinsufficient: 'timeout vs insufficient material',
   abort: 'aborted',
 };
+
+// ---------- premoves ----------
+
+const sqName = (f, r) => 'abcdefgh'[f] + (r + 1);
+
+function pieceMap(fen) {
+  const b = new Map();
+  fen.split(' ')[0].split('/').forEach((row, i) => {
+    let f = 0;
+    for (const c of row) {
+      if (/\d/.test(c)) f += +c;
+      else { b.set(sqName(f, 7 - i), (c === c.toUpperCase() ? 'w' : 'b') + c.toUpperCase()); f++; }
+    }
+  });
+  return b;
+}
+
+function placement(b) {
+  let out = '';
+  for (let r = 7; r >= 0; r--) {
+    let empty = 0;
+    for (let f = 0; f < 8; f++) {
+      const p = b.get(sqName(f, r));
+      if (!p) { empty++; continue; }
+      if (empty) out += empty;
+      empty = 0;
+      out += p[0] === 'w' ? p[1] : p[1].toLowerCase();
+    }
+    out += (empty || '') + (r ? '/' : '');
+  }
+  return out;
+}
+
+// Where the piece on sq could go if every other piece moved out of the way. That lets a premove
+// capture through a blocker, and recapture on a square that holds your own piece right now.
+// shortcut: no en passant and no castling-through-check rules here, the real move is checked when it plays.
+export function premoveDests(fen, sq) {
+  const p = pieceMap(fen).get(sq);
+  if (!p) return [];
+  const f = sq.charCodeAt(0) - 97, r = +sq[1] - 1, out = [];
+  const add = (df, dr) => {
+    const nf = f + df, nr = r + dr;
+    if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) out.push({ to: sqName(nf, nr), promotion: p[1] === 'P' && (nr === 0 || nr === 7) ? 'q' : undefined });
+  };
+  const ray = dirs => { for (const [a, b] of dirs) for (let i = 1; i < 8; i++) add(a * i, b * i); };
+  const diag = [[1, 1], [1, -1], [-1, 1], [-1, -1]], line = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  if (p[1] === 'N') for (const [a, b] of [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]) add(a, b);
+  else if (p[1] === 'K') {
+    for (const [a, b] of [...diag, ...line]) add(a, b);
+    if (sq === (p[0] === 'w' ? 'e1' : 'e8')) { add(2, 0); add(-2, 0); }
+  } else if (p[1] === 'B') ray(diag);
+  else if (p[1] === 'R') ray(line);
+  else if (p[1] === 'Q') ray([...diag, ...line]);
+  else {
+    const d = p[0] === 'w' ? 1 : -1;
+    add(0, d); add(-1, d); add(1, d);
+    if (r === (p[0] === 'w' ? 1 : 6)) add(0, 2 * d);
+  }
+  return out;
+}
+
+// The board as it will look once the queued premoves [from, to, promo] all play (they are guesses, not checked).
+export function applyPremoves(fen, list) {
+  const b = pieceMap(fen);
+  for (const [from, to, promo] of list) {
+    const p = b.get(from);
+    if (!p || b.get(to)?.[0] === p[0]) continue;
+    b.delete(from);
+    b.set(to, promo && p[1] === 'P' ? p[0] + promo.toUpperCase() : p);
+    if (p[1] === 'K' && Math.abs(to.charCodeAt(0) - from.charCodeAt(0)) === 2) {
+      const short = to[0] === 'g', rank = from[1], rook = b.get((short ? 'h' : 'a') + rank);
+      if (rook === p[0] + 'R') { b.delete((short ? 'h' : 'a') + rank); b.set((short ? 'f' : 'd') + rank, rook); }
+    }
+  }
+  return [placement(b), ...fen.split(' ').slice(1)].join(' ');
+}
