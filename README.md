@@ -64,6 +64,7 @@ Any static file server works, e.g. `npx serve .`, then open the printed address.
 
 - `index.html`, `css/app.css`: page shell and all styling
 - `js/app.js`: routing, sign-in, home/lobby, leaderboard, profiles
+- `sw.js`: service worker that makes browsers check for a newer copy of every file, so after an update no one gets a mix of old and new files (a blank page). A tab left open across an update reloads itself once before opening a page
 - `js/game.js`: the game screen (online and pass-and-play)
 - `js/board.js`: the interactive board
 - `js/online.js`: everything that reads or writes Firebase

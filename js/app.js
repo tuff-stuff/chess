@@ -38,7 +38,7 @@ soundBtn.onclick = () => { sound.toggle(); paintSound(); if (sound.on) sound.pla
 paintSound();
 const showReport = () => {
   if (!online || !user) return;
-  import('./report.js').then(m => m.openReport({ online })).catch(e => { console.error(e); toast('Could not open feedback form.'); });
+  freshImport('./report.js').then(m => m.openReport({ online })).catch(e => { console.error(e); toast('Could not open feedback form.'); });
 };
 document.getElementById('feedback-btn').onclick = showReport;
 document.getElementById('signout-btn').onclick = async () => { const s = stopSession; stopSession = null; await s?.(); fb.signOut(fb.auth); location.hash = '#/'; };
@@ -46,6 +46,7 @@ document.getElementById('signout-btn').onclick = async () => { const s = stopSes
 // ---------- boot ----------
 
 async function boot() {
+  navigator.serviceWorker?.register('sw.js').catch(e => console.error(e));
   try {
     fb = await import('./fb.js');
     online = await import('./online.js');
@@ -105,12 +106,29 @@ function paintUser(p) {
   chip.href = `#/profile/${encodeURIComponent(p.name)}`;
 }
 
+// The site version this tab started with: GitHub Pages stamps every file with the deploy time.
+const siteVersion = () => fetch(new URL('app.js', import.meta.url), { method: 'HEAD', cache: 'no-cache' }).then(r => r.headers.get('last-modified')).catch(() => null);
+const bootVersion = siteVersion();
+
+// Imports a page's code, but if the site was updated since this tab opened, reloads instead:
+// new page code on top of the old code already running here could break the page.
+async function freshImport(path) {
+  const [then, now] = await Promise.all([bootVersion, siteVersion()]);
+  const last = +sessionStorage.getItem('reloaded-for-update') || 0;
+  if (then && now && then !== now && Date.now() - last > 60000) {
+    sessionStorage.setItem('reloaded-for-update', Date.now());
+    location.reload();
+    return new Promise(() => {}); // the page is reloading
+  }
+  return import(path);
+}
+
 // Loads a page module on demand so startup doesn't download unused pages.
 function lazyView(path, run) {
   const target = view;
   const pageCleanups = cleanups;
   target.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
-  import(path).then(m => {
+  freshImport(path).then(m => {
     if (!target.isConnected) return;
     run(m, target, pageCleanups);
   }).catch(e => {
@@ -737,7 +755,7 @@ function localGame(tcId) {
 async function reviewOnline(gid) {
   const target = view, pageCleanups = cleanups;
   target.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
-  const [g, { reviewView }] = await Promise.all([online.getOnce(`games/${gid}`), import('./reviewpage.js')]);
+  const [g, { reviewView }] = await Promise.all([online.getOnce(`games/${gid}`), freshImport('./reviewpage.js')]);
   if (!target.isConnected) return;
   if (!g || g.status !== 'over' || !g.moves) { toast('That game can’t be reviewed yet.'); nav(`#/game/${gid}`); return; }
   const me = online.me.uid;
