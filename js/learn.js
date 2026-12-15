@@ -4,16 +4,25 @@ import { Board } from './board.js';
 import { sound } from './sound.js';
 import { esc, confetti } from './ui.js';
 import { OPENINGS, VIDEOS, LEVELS, ICONS, opening, video, sameMove, isYourMove } from './openings.js';
+import { PAGES, pageBody, moreLessonView } from './learnmore.js';
 
-const DONE = 'learn-done'; // finished lessons, kept on this device
-const done = () => { try { return JSON.parse(localStorage.getItem(DONE)) || []; } catch { return []; } };
-const markDone = id => { const d = done(); if (!d.includes(id)) localStorage.setItem(DONE, JSON.stringify([...d, id])); };
+const DONE = 'learn-done'; // finished lessons on this device; signed-in players also keep them at users/{uid}/learn
+let online = null;
+const local = () => { try { return JSON.parse(localStorage.getItem(DONE)) || []; } catch { return []; } };
+const done = () => [...new Set([...local(), ...Object.keys(online?.me?.profile?.learn || {})])];
+const markDone = id => {
+  const d = local();
+  if (!d.includes(id)) localStorage.setItem(DONE, JSON.stringify([...d, id]));
+  if (online?.me?.profile && !online.me.profile.learn?.[id]) online.saveLearn(id).catch(e => console.error(e));
+};
 
 const kingSquare = chess => chess.board().flat().find(x => x && x.type === 'k' && x.color === chess.turn())?.square || null;
 const sideName = c => (c === 'w' ? 'White' : 'Black');
 
-export function learnView(view, route, { cleanups }) {
+export function learnView(view, route, { cleanups, online: o }) {
+  online = o;
   const [kind, id] = route.split('/');
+  if (kind === 'l' && moreLessonView(view, id, { cleanups, markDone })) return;
   if (kind === 'o' && opening(id)) return lessonView(view, opening(id), cleanups);
   if (kind === 'v' && video(id)) return videoView(view, video(id));
   listView(view, kind);
@@ -26,9 +35,10 @@ function listView(view, page) {
   const card = o => `<a class="card learn-card" href="#/learn/o/${o.id}">${icon(o)}
       <span class="learn-card-text"><b>${esc(o.name)}</b><span class="muted small">${esc(o.blurb)}</span>
       <span class="small">${o.moves.length} moves${finished.includes(o.id) ? ' · <b class="learn-done">✓ Done</b>' : ''}</span></span></a>`;
-  const tabs = [['', 'Openings as White'], ['black', 'Openings as Black'], ['videos', 'Gotham Chess videos']];
+  const tabs = [['basics', 'Basics'], ['', 'Openings as White'], ['black', 'Openings as Black'], ['tactics', 'Tactics'], ['mates', 'Checkmates'], ['endgames', 'Endgames'], ['videos', 'Gotham Chess videos']];
   let body;
-  if (page === 'videos') {
+  if (PAGES[page]) body = pageBody(page, finished);
+  else if (page === 'videos') {
     body = `<p class="muted small">Watch on the left and practice on the board beside it.</p>
     <div class="learn-grid">${VIDEOS.map(v => `<a class="card learn-card learn-video" href="#/learn/v/${v.id}">
       <img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy" width="160" height="90">
