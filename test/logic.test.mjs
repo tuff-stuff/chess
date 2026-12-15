@@ -64,17 +64,12 @@ test('plyCount and clock skew clamping', () => {
   assert.equal(clockAfterMove(g, 4800).w, 100000);
 });
 
-test('premoves reach through blockers and onto your own piece, and chain on the guessed board', async () => {
-  const { premoveDests, applyPremoves } = await import('../js/logic.js');
+test('premoves reach through blockers and onto your own piece', async () => {
+  const { premoveDests } = await import('../js/logic.js');
   const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   const tos = sq => premoveDests(start, sq).map(m => m.to);
   assert.ok(tos('a1').includes('a8'), 'rook sees through every blocker');
   assert.ok(tos('a1').includes('a2'), 'can aim at a square holding your own piece (takeback)');
   assert.deepEqual(tos('e2').sort(), ['d3', 'e3', 'e4', 'f3']);
   assert.deepEqual(tos('b1').sort(), ['a3', 'c3', 'd2']);
-  const after = applyPremoves(start, [['e2', 'e4'], ['e4', 'e5'], ['e5', 'd6']]);
-  assert.equal(after.split(' ')[0], 'rnbqkbnr/pppppppp/3P4/8/8/8/PPPP1PPP/RNBQKBNR');
-  assert.equal(applyPremoves(start, [['a1', 'a2']]), start, 'onto your own piece changes nothing');
-  assert.equal(applyPremoves('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', [['e1', 'g1']]).split(' ')[0], '4k3/8/8/8/8/8/8/R4RK1');
-  assert.equal(applyPremoves('4k3/P7/8/8/8/8/8/4K3 w - - 0 1', [['a7', 'a8', 'q']]).split(' ')[0], 'Q3k3/8/8/8/8/8/8/4K3');
 });

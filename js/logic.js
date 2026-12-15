@@ -190,18 +190,3 @@ export function premoveDests(fen, sq) {
   return out;
 }
 
-// The board as it will look once the queued premoves [from, to, promo] all play (they are guesses, not checked).
-export function applyPremoves(fen, list) {
-  const b = pieceMap(fen);
-  for (const [from, to, promo] of list) {
-    const p = b.get(from);
-    if (!p || b.get(to)?.[0] === p[0]) continue;
-    b.delete(from);
-    b.set(to, promo && p[1] === 'P' ? p[0] + promo.toUpperCase() : p);
-    if (p[1] === 'K' && Math.abs(to.charCodeAt(0) - from.charCodeAt(0)) === 2) {
-      const short = to[0] === 'g', rank = from[1], rook = b.get((short ? 'h' : 'a') + rank);
-      if (rook === p[0] + 'R') { b.delete((short ? 'h' : 'a') + rank); b.set((short ? 'f' : 'd') + rank, rook); }
-    }
-  }
-  return [placement(b), ...fen.split(' ').slice(1)].join(' ');
-}
