@@ -66,7 +66,7 @@ export const getOnce = async path => (await get(ref(db, path))).val();
 // Tournament rooms (t_<tid>) live at tchat/<tid>, direct messages (dm_<a_b>) at dm/<a_b>; everything else at chat/<room>.
 const chatPath = room => (room.startsWith('t_') ? `tchat/${room.slice(2)}` : room.startsWith('dm_') ? `dm/${room.slice(3)}` : `chat/${room}`);
 
-const LOBBY_TTL = 12 * 3600 * 1000; // lobby messages disappear after 12 hours
+const LOBBY_TTL = 15 * 60 * 1000; // lobby messages disappear after 15 minutes
 
 export function watchChat(room, n, cb) {
   const lobby = room === 'lobby';
@@ -86,14 +86,14 @@ export function watchChat(room, n, cb) {
   return () => { unsub(); clearInterval(timer); };
 }
 
-// Deletes lobby messages older than 12 hours (any signed-in browser may do this; the rules allow it).
+// Deletes lobby messages older than 15 minutes (any signed-in browser may do this; the rules allow it).
 async function clearOldLobby() {
   try {
     const s = await get(query(ref(db, 'chat/lobby'), orderByChild('at'), endAt(serverNow() - LOBBY_TTL - 60000), limitToFirst(200)));
     const gone = {};
     s.forEach(c => { gone[c.key] = null; });
     if (Object.keys(gone).length) await update(ref(db, 'chat/lobby'), gone);
-  } catch { /* rules not published yet: messages are still hidden after 12 hours */ }
+  } catch { /* rules not published yet: messages are still hidden after 15 minutes */ }
 }
 
 export const deleteChat = (room, id) => remove(ref(db, `${chatPath(room)}/${id}`));

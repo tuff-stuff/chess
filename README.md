@@ -12,7 +12,7 @@ Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts
 - Head-to-head records on every profile ("who beat or stalemated who"), a school-wide results feed, and your biggest rival
 - Drag or click to move, premoves (chain several, aim at blocked pieces, plan recaptures), arrows (right-drag, or drag from an empty square or opponent piece) and right-click square marks, promotion picker, move list with replay (arrow keys), board flip (F)
 - Draw offers, resign, abort, rematch, first-move timer, timeout and every draw rule (stalemate, repetition, 50 moves, insufficient material)
-- In-game chat with quick replies (players type, spectators read) and a lobby chat, with a school-appropriate word filter
+- In-game chat with quick replies (players type, spectators read) and a lobby chat (messages disappear after 15 minutes), with a school-appropriate word filter
 - Watch anyone's live game, pass-and-play on one device, light and dark mode, board sounds made with ElevenLabs (`sounds/`)
 - Eight medieval bots from 250 to about 2300 (Horse, Peasant, Troll, Squire, Elf, Wizard, Knight, Dragon), with hints, takebacks and an optional clock. They run in the browser, so they work signed out and offline. Wins against each bot show on your profile.
 - Customize page: avatar as a letter, emoji, chess piece or uploaded photo (cropped and shrunk in the browser), avatar colour, unlockable frames (earned by games played, wins, streaks, and one for beating each bot except the Horse), profile banner and bio, 9 board themes, 6 accent colours, and gameplay settings (legal-move dots, coordinates, premoves, auto-queen, animation speed). Settings sync to your account.
