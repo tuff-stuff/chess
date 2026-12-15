@@ -6,6 +6,15 @@ import { tc, label, category, clocks, clockAfterMove, plyCount, formatClock, can
 import { esc, avatar, toast, confetti, icon, showCurrent } from './ui.js';
 import { mountChat } from './chat.js';
 import { Engine } from './bots.js';
+import { Stockfish } from './stockfish.js';
+
+// Netanyahu plays with Stockfish; this gives it the bots' Engine shape (ask -> uci) and keeps the last evaluation for his talk.
+class FullStrength {
+  constructor() { this.sf = new Stockfish(); this.last = null; }
+  async ask(job) { const r = await this.sf.ask({ fen: job.fen, moves: job.moves, timeMs: job.timeMs, depth: 30 }); this.last = r; return r?.move || null; }
+  cancel() {} // shortcut: a running search finishes (at most timeMs) and its answer is ignored
+  destroy() { this.sf.destroy(); }
+}
 import { prefs } from './prefs.js';
 
 const HINT_WARN = 'hint-warn-off';
@@ -97,7 +106,7 @@ export class GameView {
           [h === 'w' ? 'white' : 'black']: human.uid, [`${h}Name`]: human.name, [`${h}Look`]: human.look,
           [other === 'w' ? 'white' : 'black']: 'bot', [`${other}Name`]: b.name, [`${other}Look`]: b.look, [`${other}Rating`]: b.rating,
         });
-        this.engine = new Engine();
+        this.engine = b.stockfish ? new FullStrength() : new Engine();
         this.botLine = b.hi;
         this.hints = 0;
         this.takebacks = 0;
@@ -306,7 +315,22 @@ export class GameView {
     try { m = this.applyUci(uci); } catch { return; }
     if (this.viewPly === null) this.board.setPosition(this.fens[this.ply], { lastMove: this.lasts[this.ply], check: this.checks[this.ply] });
     moveSound(m, this.chess);
+    this.botTalk(m);
     this.commitLocal(m);
+  }
+
+  // Bots with lines to say (Netanyahu) comment on the game after their moves.
+  botTalk(m) {
+    const talk = this.botDef.talk, r = this.engine.last;
+    if (!talk || !r) return;
+    const score = r.mate != null ? (r.mate > 0 ? 10000 : -10000) : r.score; // r was asked on the bot's turn, so it's the bot's view
+    const jump = score - (this.botScore ?? 0);
+    this.botScore = score;
+    const kind = r.mate > 0 ? 'mate' : jump > 250 && score > 200 ? 'blunder' : this.chess.inCheck() ? 'check'
+      : m.captured && m.captured !== 'p' ? 'capture' : score > 600 && Math.random() < 0.5 ? 'winning' : Math.random() < 0.35 ? 'idle' : null;
+    if (!kind) return;
+    const lines = talk[kind].filter(l => l !== this.botLine);
+    this.botLine = lines[Math.floor(Math.random() * lines.length)];
   }
 
   outcome(mover) {
@@ -389,7 +413,7 @@ export class GameView {
       // A win with hints or takebacks isn't recorded, so it can't earn badges or avatar frames.
       if (fresh && this.online?.me?.uid && !(won && (this.hints || this.takebacks))) {
         const first = await this.online.recordBot(this.botDef.id, draw ? 'd' : won ? 'w' : 'l').catch(() => false);
-        if (first && won) toast(`First win against the ${this.botDef.name}!${this.botDef.id === 'pebble' ? '' : ` You unlocked the ${this.botDef.name} avatar frame.`}`, { timeout: 5000 });
+        if (first && won) toast(`First win against ${this.botDef.boss ? '' : 'the '}${this.botDef.name}!${this.botDef.id === 'pebble' || this.botDef.boss ? '' : ` You unlocked the ${this.botDef.name} avatar frame.`}`, { timeout: 5000 });
       }
     }
     if (this.destroyed) return;

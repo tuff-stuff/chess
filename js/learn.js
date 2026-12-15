@@ -35,7 +35,7 @@ function listView(view, page) {
   const card = o => `<a class="card learn-card" href="#/learn/o/${o.id}">${icon(o)}
       <span class="learn-card-text"><b>${esc(o.name)}</b><span class="muted small">${esc(o.blurb)}</span>
       <span class="small">${o.moves.length} moves${finished.includes(o.id) ? ' · <b class="learn-done">✓ Done</b>' : ''}</span></span></a>`;
-  const tabs = [['basics', 'Basics'], ['', 'Openings as White'], ['black', 'Openings as Black'], ['tactics', 'Tactics'], ['mates', 'Checkmates'], ['endgames', 'Endgames'], ['videos', 'Gotham Chess videos']];
+  const tabs = [['basics', 'Basics', '♟'], ['', 'White openings', '♔'], ['black', 'Black openings', '♚'], ['tactics', 'Tactics', '⚔️'], ['mates', 'Checkmates', '👑'], ['endgames', 'Endgames', '🏁'], ['videos', 'Videos', '🎬']];
   let body;
   if (PAGES[page]) body = pageBody(page, finished);
   else if (page === 'videos') {
@@ -51,10 +51,23 @@ function listView(view, page) {
   }
   view.innerHTML = `
   <section class="learn">
-    <header class="learn-head"><h1>Learn</h1>
-      <nav class="learn-tabs" aria-label="Learn pages">${tabs.map(([p, t]) => `<a class="btn ${p === (page || '') ? 'btn-primary' : ''}" href="#/learn${p ? `/${p}` : ''}" ${p === (page || '') ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav></header>
-    ${body}
+    <header class="learn-head"><h1><span aria-hidden="true">🎓</span> Learn</h1>
+      <nav class="learn-tabs" aria-label="Learn pages">${tabs.map(([p, t, e]) => `<a class="learn-tile ${p === (page || '') ? 'on' : ''}" href="#/learn${p ? `/${p}` : ''}" ${p === (page || '') ? 'aria-current="page"' : ''}><span aria-hidden="true">${e}</span>${t}</a>`).join('')}</nav></header>
+    <div class="learn-body"><div class="learn-main">${body}</div>${rankCard(finished)}</div>
   </section>`;
+}
+
+// Learning rank: a chess piece for how many lessons you've finished, like a belt in martial arts.
+const ALL_IDS = [...OPENINGS.map(o => o.id), ...Object.values(PAGES).flatMap(([, list]) => list.map(l => l.id))];
+const RANKS = [['Pawn', '♟', 0], ['Knight', '♞', 5], ['Bishop', '♝', 12], ['Rook', '♜', 20], ['Queen', '♛', 30], ['King', '♚', ALL_IDS.length]];
+function rankCard(finished) {
+  const n = ALL_IDS.filter(id => finished.includes(id)).length;
+  const at = RANKS.findLastIndex(([, , need]) => n >= need), next = RANKS[at + 1];
+  return `<aside class="card learn-rank"><h2>Learning rank</h2>
+    <ol>${RANKS.map(([name, glyph, need], i) => `<li class="${i < at ? 'got' : i === at ? 'now' : ''}"><span aria-hidden="true">${glyph}</span><b>${name}</b><small>${need ? `${need} lessons` : 'Start'}</small></li>`).reverse().join('')}</ol>
+    <p class="small"><b>${n}</b> of ${ALL_IDS.length} lessons done.${next ? ` ${next[2] - n} more to reach ${next[0]}.` : ' You finished everything!'}</p>
+    ${next ? `<div class="learn-bar"><i style="width:${Math.round(((n - RANKS[at][2]) / (next[2] - RANKS[at][2])) * 100)}%"></i></div>` : ''}
+  </aside>`;
 }
 
 function lessonView(view, o, cleanups) {

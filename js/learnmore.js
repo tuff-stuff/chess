@@ -22,7 +22,8 @@ export function pageBody(page, finished) {
   const [, list] = PAGES[page];
   return `<p class="muted">${INTRO[page]} ${list.filter(l => finished.includes(l.id)).length} of ${list.length} done.</p>
     <div class="learn-grid">${list.map(l => `<a class="card learn-card" href="#/learn/l/${l.id}"><span class="learn-icon" aria-hidden="true">${l.emoji}</span>
-      <span class="learn-card-text"><b>${esc(l.name)}</b><span class="muted small">${esc(l.text.split('. ')[0])}.</span>${finished.includes(l.id) ? '<span class="small"><b class="learn-done">✓ Done</b></span>' : ''}</span></a>`).join('')}</div>`;
+      <span class="learn-card-text"><b>${esc(l.name)}</b><span class="muted small">${esc(l.text.split('. ')[0])}.</span>
+      <span class="small">${l.theme ? '5 puzzles' : l.goal && l.moves ? `${l.moves} moves to win` : 'Try it on the board'}${finished.includes(l.id) ? ' · <b class="learn-done">✓ Done</b>' : ''}</span></span></a>`).join('')}</div>`;
 }
 
 const shell = (page, l) => `
