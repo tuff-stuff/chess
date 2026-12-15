@@ -10,7 +10,7 @@ Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts
 - Every chess.com time control: Bullet (30 sec, 1 min, 1|1, 2|1), Blitz (3 min, 3|2, 5 min, 5|5), Rapid (10 min, 10|5, 15|10, 20 min, 30 min, 60 min) and Daily (1, 3 or 7 days per move)
 - Elo ratings per category (start at 800), win streaks, a leaderboard per category plus "Most wins"
 - Head-to-head records on every profile ("who beat or stalemated who"), a school-wide results feed, and your biggest rival
-- Drag or click to move, premoves (chain several, aim at blocked pieces, plan recaptures), right-click arrows and square marks, promotion picker, move list with replay (arrow keys), board flip (F)
+- Drag or click to move, premoves (chain several, aim at blocked pieces, plan recaptures), arrows (right-drag, or drag from an empty square or opponent piece) and right-click square marks, promotion picker, move list with replay (arrow keys), board flip (F)
 - Draw offers, resign, abort, rematch, first-move timer, timeout and every draw rule (stalemate, repetition, 50 moves, insufficient material)
 - In-game chat with quick replies (players type, spectators read) and a lobby chat, with a school-appropriate word filter
 - Watch anyone's live game, pass-and-play on one device, light and dark mode, board sounds made with ElevenLabs (`sounds/`)
