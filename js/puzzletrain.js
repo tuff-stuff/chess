@@ -132,8 +132,16 @@ export function rushView(view, { online, cleanups }) {
     <div class="rush-top"></div>`);
   const $ = s => view.querySelector(s);
   const status = (html, cls = '') => { $('.pz-status').className = `pz-status ${cls}`; $('.pz-status').innerHTML = html; };
-  const pb = new PuzzleBoard($('.pz-board'), { status, retry: false, onSolved: () => { score++; hud(); next(); }, onWrong: () => { lives--; hud(); if (lives <= 0) end(); else { status(`<b>Missed!</b> ${lives} ${lives === 1 ? 'life' : 'lives'} left.`, 'bad'); pb.later(next, 900); } } });
+  const pb = new PuzzleBoard($('.pz-board'), { status, retry: false, onSolved: () => { score++; hud(); cheer(); pb.later(next, 600); }, onWrong: () => { lives--; hud(); if (lives <= 0) end(); else { status(`<b>Missed!</b> ${lives} ${lives === 1 ? 'life' : 'lives'} left.`, 'bad'); pb.later(next, 900); } } });
   const stop = () => { clearInterval(tick); tick = null; };
+  // A quick reward between puzzles: chime, green flash on the board and the score pops (the clock keeps running).
+  const replay = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  const cheer = () => {
+    status(`<b>Correct!</b> +1 · ${score} solved`, 'good');
+    sound.play('correct');
+    replay($('.pz-board-col'), 'rush-flash');
+    replay($('.rush-score').closest('.pz-stat'), 'rush-pop');
+  };
   cleanups.push(() => { stop(); pb.destroy(); });
   const paintBest = () => { $('.rush-best').innerHTML = `<p class="muted">Your best: <b>${best}</b></p>`; };
   const hud = () => {

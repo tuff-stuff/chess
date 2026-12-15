@@ -517,8 +517,8 @@ export async function renameUser(newName) {
   const old = me.name, lnew = newName.toLowerCase(), lold = old.toLowerCase();
   if (newName === old) return 'That’s already your username.';
   const last = me.profile?.nameChangedAt || 0;
-  if (lnew !== lold && serverNow() - last < 7 * 86400000) {
-    const days = Math.ceil((last + 7 * 86400000 - serverNow()) / 86400000);
+  if (lnew !== lold && serverNow() - last < 3 * 86400000) {
+    const days = Math.ceil((last + 3 * 86400000 - serverNow()) / 86400000);
     return `You can change your username again in ${days} ${days === 1 ? 'day' : 'days'}.`;
   }
   if (lnew !== lold) {

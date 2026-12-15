@@ -35,6 +35,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4v2a2 2 0 1 0 4 0V3h3v7h-2a2 2 0 1 0 0 4h2v7h-7v-2a2 2 0 1 0-4 0v2H3v-7h2a2 2 0 1 0 0-4H3V3h7z"/></svg><span>Puzzle</span></a>
     <a href="#/learn" data-route="#/learn" class="nav-link">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg><span>Learn</span></a>
+    <button type="button" class="nav-link nav-more-btn" aria-expanded="false" aria-controls="nav-more">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
+    <!-- On phones the bar shows the first four pages and More opens the rest; on wider screens this wrapper does nothing. -->
+    <div class="nav-more" id="nav-more">
     <a href="#/tournaments" data-route="#/t" class="nav-link needs-auth">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h5v4H3zM3 15h5v4H3zM8 7h3v10H8M11 12h4M15 10h6v4h-6z"/></svg><span>Tournaments</span></a>
     <a href="#/leaderboard" data-route="#/leaderboard" class="nav-link needs-auth">
@@ -66,6 +70,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
         </button>
       </div>
+    </div>
     </div>
   </nav>
   <main id="view" tabindex="-1"><div class="loading-page"><div class="spinner"></div></div></main>

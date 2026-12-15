@@ -86,7 +86,7 @@ export function adminView(view, { online, cleanups, nav }) {
   function players() {
     let bans = {};
     pane.innerHTML = `
-      <div class="card ad-find"><form class="fr-row" novalidate><input name="q" placeholder="Find a player by username" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="btn btn-primary">Find</button></form></div>
+      <div class="card ad-find"><form class="fr-row" novalidate><input name="q" aria-label="Find a player by username" placeholder="Find a player by username" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="btn btn-primary">Find</button></form></div>
       <div class="ad-player"></div>
       <div class="card"><h2>Banned players</h2><ul class="people ad-bans"><li class="hint">Loading…</li></ul></div>`;
     const box = pane.querySelector('.ad-player');
@@ -110,7 +110,7 @@ export function adminView(view, { online, cleanups, nav }) {
             <button class="btn" data-rm-photo ${photo?.d ? '' : 'disabled'}>Remove photo</button>
             <button class="btn" data-rm-banner ${banner?.d ? '' : 'disabled'}>Remove banner</button>
             <button class="btn" data-rm-bio ${u.custom?.bio ? '' : 'disabled'}>Clear bio</button>
-            ${uid === online.me.uid ? '' : ban ? '<button class="btn btn-primary" data-unban>Unban</button>' : '<input class="ad-reason" placeholder="Reason (they will see it)" maxlength="120"><button class="btn btn-danger" data-ban>Ban</button>'}
+            ${uid === online.me.uid ? '' : ban ? '<button class="btn btn-primary" data-unban>Unban</button>' : '<input class="ad-reason" aria-label="Ban reason" placeholder="Reason (they will see it)" maxlength="120"><button class="btn btn-danger" data-ban>Ban</button>'}
           </div>
           ${ban ? `<p class="muted small">Banned ${timeAgo(ban.at)} by ${esc(ban.by)}${ban.reason ? `: “${esc(ban.reason)}”` : ''}</p>` : ''}
         </div>`;

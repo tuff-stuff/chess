@@ -87,5 +87,6 @@ const SOUNDS = {
   end: t => { tone(t, 784, 0.18); tone(t + 0.12, 523, 0.35); },
   win: t => { tone(t, 523, 0.15); tone(t + 0.1, 659, 0.15); tone(t + 0.2, 1046, 0.45); },
   lowtime: t => { tone(t, 1200, 0.08, 0.1, 'square'); tone(t + 0.14, 1200, 0.08, 0.1, 'square'); },
+  correct: t => { tone(t, 784, 0.1, 0.09); tone(t + 0.07, 1175, 0.2, 0.09); },
   notify: t => { tone(t, 988, 0.12, 0.1); tone(t + 0.1, 1318, 0.25, 0.1); },
 };

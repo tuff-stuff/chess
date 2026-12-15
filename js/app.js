@@ -146,6 +146,14 @@ const routes = [
   [/^#\/(play)?(\?.*)?$/, () => (user ? home() : authView())],
 ];
 
+// Phone menu: More opens the rest of the pages; any page change, outside tap or Escape closes it.
+const navEl = document.querySelector('.nav'), moreBtn = navEl.querySelector('.nav-more-btn');
+function setNavMore(open) { navEl.classList.toggle('open', open); moreBtn.setAttribute('aria-expanded', String(open)); }
+moreBtn.addEventListener('click', () => setNavMore(!navEl.classList.contains('open')));
+navEl.querySelector('.nav-more').addEventListener('click', e => { if (e.target.closest('a, #feedback-btn')) setNavMore(false); });
+document.addEventListener('pointerdown', e => { if (navEl.classList.contains('open') && !navEl.contains(e.target)) setNavMore(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') setNavMore(false); });
+
 function route() {
   if (!authReady) return;
   cleanup();
@@ -158,6 +166,7 @@ function route() {
   stopSeek?.(); stopSeek = null;
   const h = location.hash || '#/';
   document.querySelectorAll('.nav a[data-route]').forEach(a => a.classList.toggle('active', h.startsWith(a.dataset.route) && (a.dataset.route !== '#/' || h === '#/' || h.startsWith('#/play'))));
+  setNavMore(false);
   for (const [re, fn] of routes) {
     const m = h.match(re);
     if (m) { fn(m); window.scrollTo(0, 0); return; }

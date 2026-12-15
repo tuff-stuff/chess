@@ -56,7 +56,7 @@ export function customizeView(view, { online, cleanups }) {
           <form class="acct-name" novalidate>
             <label class="field-label" for="acct-name">Username</label>
             <div class="fr-row"><input id="acct-name" name="name" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(u.name)}"><button class="btn btn-primary">Change username</button></div>
-            <p class="muted small">3 to 16 letters, numbers or underscores. You can change it once a week. Sign in with your new username afterwards.</p>
+            <p class="muted small">3 to 16 letters, numbers or underscores. You can change it once every 3 days. Sign in with your new username afterwards.</p>
             <p class="acct-msg" role="status"></p>
           </form>
           <form class="acct-pw" novalidate>

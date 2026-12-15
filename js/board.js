@@ -1,4 +1,4 @@
-// Interactive chessboard: drag or click to move, premoves, drawn arrows (right-drag or drag from an empty square), promotion picker.
+// Interactive chessboard: drag or click to move, premoves, drawn arrows and marks (right-click and drag), promotion picker.
 import { prefs } from './prefs.js';
 
 const FILES = 'abcdefgh';
@@ -21,7 +21,7 @@ export function parseFen(fen) {
 
 export class Board {
   // opts: { orientation, movable(): 'w'|'b'|'both'|null, dests(from) -> {moves:[{to,promotion}], premove},
-  //         onMove(from,to,promo), onPremove(from,to,promo)|null, onPremoveCancel() }; premoves can be chained
+  //         onMove(from,to,promo), onPremove(from,to,promo)|null, onPremoveCancel() }
   constructor(el, opts) {
     this.el = el;
     this.opts = opts;
@@ -48,7 +48,7 @@ export class Board {
     el.addEventListener('pointerdown', e => this.down(e));
     el.addEventListener('pointermove', e => this.move(e));
     el.addEventListener('pointerup', e => this.up(e));
-    el.addEventListener('pointercancel', () => { if (this.arrowDrag) { this.arrowDrag = this.preview = null; this.renderArrows(); } this.cancelDrag(); });
+    el.addEventListener('pointercancel', () => { if (this.rightStart) { this.rightStart = this.preview = null; this.renderArrows(); } this.cancelDrag(); });
     el.addEventListener('contextmenu', e => e.preventDefault());
     this.renderCoords();
   }
@@ -166,17 +166,10 @@ export class Board {
     if (!this.promoEl.hidden) return;
     const sq = this.squareAt(e);
     if (!sq) return;
-    if (e.button === 2) { this.rightStart = sq; return; }
+    if (e.button === 2) { this.rightStart = sq; this.el.setPointerCapture(e.pointerId); return; }
     if (e.button !== 0) return;
     const p = this.pieceAt(sq);
     const own = p && this.canMoveColor(p[0]);
-    const isDest = this.selected && sq !== this.selected && !own && this.destsFrom(this.selected).moves.some(m => m.to === sq);
-    // Dragging from a square you can't move draws an arrow (for screens with no right button); a plain click still clears.
-    if (!own && !isDest) {
-      this.arrowDrag = { from: sq, x: e.clientX, y: e.clientY, moved: false };
-      this.el.setPointerCapture(e.pointerId);
-      return;
-    }
     if (this.marks.size || this.arrows.size) { this.marks.clear(); this.arrows.clear(); this.renderArrows(); }
     if (this.selected && sq !== this.selected && !own) {
       if (this.destsFrom(this.selected).moves.some(m => m.to === sq)) { this.tryMove(this.selected, sq); return; }
@@ -194,13 +187,9 @@ export class Board {
   }
 
   move(e) {
-    const a = this.arrowDrag;
-    if (a) {
-      if (!a.moved && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 6) return;
-      a.moved = true;
-      const to = this.squareAt(e);
-      this.preview = to && to !== a.from ? a.from + to : null;
-      this.renderArrows();
+    if (this.rightStart) {
+      const to = this.squareAt(e), preview = to && to !== this.rightStart ? this.rightStart + to : null;
+      if (preview !== this.preview) { this.preview = preview; this.renderArrows(); }
       return;
     }
     const d = this.drag;
@@ -218,30 +207,14 @@ export class Board {
   }
 
   up(e) {
-    const a = this.arrowDrag;
-    if (a && e.button === 0) {
-      this.arrowDrag = null;
-      this.preview = null;
-      const end = this.squareAt(e);
-      if (a.moved && end && end !== a.from) toggle(this.arrows, a.from + end);
-      else {
-        this.marks.clear(); this.arrows.clear();
-        this.selected = null;
-        if (this.premoves.length) this.opts.onPremoveCancel?.();
-      }
-      this.renderArrows();
-      this.renderHighlights();
-      return;
-    }
     if (e.button === 2 && this.rightStart) {
       const end = this.squareAt(e);
-      if (end) {
-        if (end === this.rightStart) toggle(this.marks, end);
-        else toggle(this.arrows, this.rightStart + end);
-        this.renderArrows();
-        this.renderHighlights();
-      }
+      this.preview = null;
+      if (end === this.rightStart) toggle(this.marks, end);
+      else if (end) toggle(this.arrows, this.rightStart + end);
       this.rightStart = null;
+      this.renderArrows();
+      this.renderHighlights();
       return;
     }
     const d = this.drag;
