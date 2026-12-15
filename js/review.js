@@ -60,15 +60,26 @@ const OPENINGS = [
   ['Queen’s Indian Defense', 'd2d4 g8f6 c2c4 e7e6 g1f3 b7b6'], ['Grünfeld Defense', 'd2d4 g8f6 c2c4 g7g6 b1c3 d7d5'], ['Dutch Defense', 'd2d4 f7f5'],
   ['Benoni Defense', 'd2d4 g8f6 c2c4 c7c5'], ['English, Reversed Sicilian', 'c2c4 e7e5'], ['Bird Opening', 'f2f4'], ['King’s Fianchetto', 'g2g3'],
 ].map(([name, line]) => ({ name, line: line.split(' ') }));
+let lines = OPENINGS, prefixes = null;
 
-// The longest named opening this game follows, and how many of its moves were "book".
+// Swaps in a bigger list of [name, 'uci uci …'] rows (Game Review loads data/openings.json from Lichess).
+export function useOpenings(rows) {
+  lines = rows.map(([name, line]) => ({ name, line: line.split(' ') }));
+  prefixes = null;
+}
+
+// The longest named opening this game follows, and how many moves were "book": how long it stayed on any known line.
 export function opening(moves) {
   let best = null;
-  for (const o of OPENINGS) {
+  for (const o of lines) {
     if (o.line.length > moves.length) continue;
     if (o.line.every((m, i) => moves[i] === m) && (!best || o.line.length > best.line.length)) best = o;
   }
-  return best ? { name: best.name, plies: best.line.length } : null;
+  if (!best) return null;
+  if (!prefixes) { prefixes = new Set(); for (const o of lines) for (let k = 1; k <= o.line.length; k++) prefixes.add(o.line.slice(0, k).join(' ')); }
+  let plies = best.line.length;
+  while (plies < moves.length && prefixes.has(moves.slice(0, plies + 1).join(' '))) plies++;
+  return { name: best.name, plies };
 }
 
 // ---------- sacrifices ----------
@@ -137,19 +148,23 @@ export function classify(moves, evals, uciList = moves.map(m => m.uci)) {
     const isBest = before?.move === m.uci;
     const loss = isBest ? 0 : Math.max(0, winPct(bestCp) - winPct(playedCp));
     const prev = out[i - 1]?.cls;
-    let cls;
+    let cls, only = false;
     if (book && i < book.plies && loss < 6) cls = 'book';
     else if (isBest || loss < 1) {
       cls = 'best';
+      // Only move: the engine's second choice is much worse, and it isn't just taking back a piece.
+      const secondCp = before?.second ? toCp(before.second) : null;
+      const recapture = i > 0 && m.capturedValue > 0 && uciList[i - 1].slice(2, 4) === m.to;
+      only = isBest && secondCp != null && !recapture && after?.mate !== 0 && winPct(bestCp) - winPct(secondCp) >= 20 && winPct(bestCp) >= 30 && winPct(secondCp) < 90;
       if (isSacrifice(m.fenAfter, m.to, m.color, m.capturedValue) && winPct(playedCp) >= 45 && !(after?.mate === 0)) cls = 'brilliant';
-      else if ((prev === 'mistake' || prev === 'blunder') && winPct(playedCp) >= 60) cls = 'great';
+      else if (only || ((prev === 'mistake' || prev === 'blunder') && winPct(playedCp) >= 60)) cls = 'great';
     } else if (loss < 2.5) cls = 'excellent';
     else if (loss < 6) cls = 'good';
     else if ((prev === 'mistake' || prev === 'blunder' || prev === 'miss') && winPct(bestCp) >= 65 && loss >= 10) cls = 'miss';
     else if (loss < 11) cls = 'inaccuracy';
     else if (loss < 22) cls = 'mistake';
     else cls = 'blunder';
-    out.push({ cls, loss, acc: moveAccuracy(loss), bestCp, playedCp });
+    out.push({ cls, only: cls === 'great' && only, loss, acc: moveAccuracy(loss), bestCp, playedCp });
   });
   return out;
 }
@@ -170,7 +185,7 @@ export function summary(results, color, firstColor = 'w') {
 const NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 
-// c: { san, bestSan, cls, ply, piece, captured, replySan, replyCaptured, replyMate, bestMate, bestCaptured, sacrificed, opening, mated }
+// c: { san, bestSan, cls, only (the only good move), ply, piece, captured, replySan, replyCaptured, replyMate, bestMate, bestCaptured, sacrificed, opening, mated }
 export function coachLine(c) {
   const s = c.ply;
   const reason = () => {
@@ -182,7 +197,8 @@ export function coachLine(c) {
   };
   switch (c.cls) {
     case 'brilliant': return pick([`${c.san}!! Brilliant! Giving up your ${NAMES[c.sacrificed] || 'piece'} actually works.`, `Wow. ${c.san} is a real sacrifice, and it holds up. Brilliant!`], s);
-    case 'great': return pick([`${c.san} is a great move. You punished their mistake right away.`, `Great find! ${c.san} makes them pay for that slip.`], s);
+    case 'great': if (c.only) return pick([`${c.san} is a great move. It was the only move that keeps you in good shape.`, `Great find! ${c.san} is the one move that works here.`], s);
+      return pick([`${c.san} is a great move. You punished their mistake right away.`, `Great find! ${c.san} makes them pay for that slip.`], s);
     case 'best':
       if (c.mated) return pick(['Checkmate! What a finish.', `${c.san} is checkmate. Game over!`], s);
       if (c.captured) return pick([`${c.san} takes the ${NAMES[c.captured]}. That’s the best move.`, `Good eye. ${c.san} is best.`], s);

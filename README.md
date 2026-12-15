@@ -26,7 +26,7 @@ Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts
 - Achievements: 17 badges on every profile (wins, streaks, ratings, bots, tournaments, puzzles), worked out from what the profile already stores, with a pop-up when you earn one
 - Your-move alerts: the Play link and the tab title show how many games are waiting for your move, "Your games" on the home page says whose move it is, and you get a pop-up when an opponent moves in a daily game. Rematch offers also pop up wherever the other player is on the site
 - Game archive (`#/games/<name>`, linked from each profile): every finished online game with filters for time control, result, color and opponent, win/draw/loss totals, and one-click Game Review
-- Game Review with Coach Juniper: after any game, the engine checks every move and labels it (brilliant, great, best, excellent, good, book, inaccuracy, mistake, miss, blunder), gives both players an accuracy score and a game rating, draws an evaluation graph, names the opening, explains each mistake, shows the best move, and lets you retry the position
+- Game Review with Coach Juniper: after any game, Stockfish checks every move and labels it (brilliant, great, best, excellent, good, book, inaccuracy, mistake, miss, blunder), gives both players an accuracy score and a game rating, draws an evaluation graph, names the opening (from the Lichess list of about 3,900 openings), explains each mistake, shows the best move, and lets you retry the position
 - Tournaments that anyone can run: knockout (with byes, best of 1, 3 or 5, sudden death and an optional third-place match), round robin (single or double) or Swiss (3 to 9 rounds). The host picks the name, icon, banner, prize, time control, rated or casual, seeding, no-show forfeit time, rating range, open or invite-link only, and a manual or scheduled start. Knockouts get a live visual bracket (hover a player to trace their path, zoom, live game badges), round robins a crosstable, Swiss events their rounds and standings with tiebreaks. Players press Ready, the game starts on its own, results move the bracket forward, and the podium gets trophies (1st place unlocks the Champion avatar frame)
 
 ## Firebase setup (one time)
@@ -66,7 +66,9 @@ Any static file server works, e.g. `npx serve .`, then open the printed address.
 - `js/board.js`: the interactive board
 - `js/online.js`: everything that reads or writes Firebase
 - `js/logic.js`: time controls, clocks, ratings (tested in `test/`)
-- `js/engine.js`: the bots' chess engine, run as a Web Worker (tested in `test/`)
+- `js/engine.js`: the bots' chess engine, run as a Web Worker (tested in `test/`). Game Review also uses it if Stockfish can't start
+- `js/stockfish.js`, `engine/`: Stockfish for Game Review (`engine/stockfish.js` and `.wasm` are the unchanged "lite, single-threaded" build of Stockfish.js 19.0.2)
+- `data/openings.json`: opening names for Game Review, made from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
 - `js/bots.js`: bot characters and strength settings
 - `js/customize.js`, `js/prefs.js`: the Customize page and saved settings
 - `js/review.js`, `js/reviewpage.js`: move classification and the Game Review page (tested in `test/`)
@@ -82,4 +84,6 @@ Any static file server works, e.g. `npx serve .`, then open the printed address.
 
 ## Credits
 
-Logo: TGS. Sounds: generated with ElevenLabs. Pieces: "cburnett" set by Colin M.L. Burnett, GPLv2+ (via lichess.org). Rules engine: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause). Daily puzzles: the [Lichess puzzle database](https://database.lichess.org/#puzzles) (public domain).
+Logo: TGS. Sounds: generated with ElevenLabs. Pieces: "cburnett" set by Colin M.L. Burnett, GPLv2+ (via lichess.org). Rules engine: [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause). Daily puzzles: the [Lichess puzzle database](https://database.lichess.org/#puzzles) (public domain). Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
+
+Game Review runs [Stockfish](https://stockfishchess.org/) through [Stockfish.js](https://github.com/nmrugg/stockfish.js) by Nathan Rugg, which is free software under the GNU General Public License v3 (see `engine/COPYING.txt`). The engine files in `engine/` are unmodified; their source code is at https://github.com/nmrugg/stockfish.js/tree/v19.0.2 and https://github.com/official-stockfish/Stockfish.
