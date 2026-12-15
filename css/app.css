@@ -354,7 +354,8 @@ em.down, .down { color: var(--loss); font-style: normal; font-weight: 800; }
 .toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
 .game.untimed .clock { visibility: hidden; }
 .bot-say { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
-.bot-say p { background: var(--surface-2); padding: 8px 12px; border-radius: 4px 12px 12px 12px; font-size: 14px; animation: toast-in .2s; min-width: 0; }
+.bot-say p { background: var(--surface-2); padding: 8px 12px; border-radius: 4px 12px 12px 12px; font-size: 14px; min-width: 0; }
+.bot-say p.fresh { animation: toast-in .2s; }
 .bot-say p b { display: block; font-size: 12px; color: var(--muted); }
 .think-dots { display: inline-flex; gap: 3px; margin-left: 2px; }
 .think-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: blink 1s infinite; }
