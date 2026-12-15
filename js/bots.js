@@ -1,5 +1,5 @@
 // The bots: eight medieval characters from total beginner to about 1500, all powered by js/engine.js,
-// plus Hikaru and Magnus (Stockfish held to their rating; Magnus is also the Game Review coach) and Netanyahu,
+// plus Gotham, Hikaru and Magnus (Stockfish held to their rating; Magnus is also the Game Review coach) and Netanyahu,
 // who plays at full Stockfish strength and talks the whole game.
 // Ratings are rough guides; weaker bots search shallower, add noise to their judgement and sometimes blunder.
 // Ids are older names kept so wins already saved on profiles (and the frames they unlock) still count.
@@ -54,6 +54,12 @@ export const BOTS = [
     hi: 'Your kingdom is mine.', win: 'As expected. GG', lose: 'Impossible… a true knight of TGS!',
   },
   {
+    id: 'gotham', name: 'Gotham', rating: 2300, look: { k: 'img', src: 'img/coach/gotham.webp', c: 'ink' }, boss: true, stockfish: true, elo: 2300,
+    blurb: 'Knows every opening trap there is and can’t wait to show you one.',
+    cfg: { timeMs: 900 },
+    hi: 'Alright, let’s see what you’ve got.', win: 'Good game! Go check the review, you’ll learn a lot.', lose: 'Oh no. Well played, that was really good.',
+  },
+  {
     id: 'hikaru', name: 'Hikaru', rating: 2800, look: { k: 'img', src: 'img/coach/hikaru.webp', c: 'ink' }, boss: true, stockfish: true, elo: 2800,
     blurb: 'Plays fast, attacks hard and loves a wild position. Blink and your king is gone.',
     cfg: { timeMs: 1000 },
@@ -84,7 +90,7 @@ export const BOTS = [
   },
 ];
 
-// Bots that count for the "beat every bot" badge. Hikaru, Magnus and Netanyahu are bonus bots, not needed for it.
+// Bots that count for the "beat every bot" badge. Gotham, Hikaru, Magnus and Netanyahu are bonus bots, not needed for it.
 export const BEATABLE = BOTS.filter(b => !b.boss).map(b => b.id);
 
 export const bot = id => BOTS.find(b => b.id === id) || BOTS[0];
