@@ -29,22 +29,27 @@ export async function startSession(user, onProfile) {
   else if (!snap.val().lname && snap.val().name) set(ref(db, `users/${user.uid}/lname`), snap.val().name.toLowerCase()).catch(() => {});
   me.admin = !!(await get(ref(db, `admins/${user.uid}`)).then(s => s.val()).catch(() => false));
   const unsub = onValue(pRef, s => { me.profile = s.val(); if (me.profile) me.name = me.profile.name; onProfile(me.profile); });
-  // Presence: shown in "Online now" while this tab is connected.
+  // Presence: shown in "Online now" while this tab is connected, as idle while it's in the background.
   const statusRef = ref(db, `status/${user.uid}`);
   const unsubConn = onValue(ref(db, '.info/connected'), s => {
     if (!s.val()) return;
     onDisconnect(statusRef).remove().then(() => setPresence());
   });
+  const onFocus = () => { if (isIdle() !== idle) setPresence(); };
+  const events = ['visibilitychange', 'focus', 'blur'];
+  events.forEach(e => (e === 'visibilitychange' ? document : window).addEventListener(e, onFocus));
   settlePending();
-  return () => { unsub(); unsubConn(); remove(statusRef); };
+  return () => { unsub(); unsubConn(); events.forEach(e => (e === 'visibilitychange' ? document : window).removeEventListener(e, onFocus)); remove(statusRef); };
 }
 
-let playing = null;
+let playing = null, idle = false;
+const isIdle = () => document.hidden || !document.hasFocus(); // another tab, another window or minimised
 export function setPresence(gid = playing) {
   playing = gid;
   if (!me.uid) return;
+  idle = isIdle();
   set(ref(db, `status/${me.uid}`), {
-    name: me.name, rating: me.profile?.ratings?.blitz ?? START_RATING, at: serverTimestamp(), playing: gid || null,
+    name: me.name, rating: me.profile?.ratings?.blitz ?? START_RATING, at: serverTimestamp(), playing: gid || null, idle: idle || null,
   });
 }
 

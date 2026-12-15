@@ -394,7 +394,7 @@ function home() {
     const rows = Object.entries(status).filter(([uid]) => uid !== online.me.uid).sort((a, b) => (b[1].rating || 0) - (a[1].rating || 0));
     view.querySelector('#online-count').textContent = rows.length + 1;
     list.innerHTML = rows.length
-      ? rows.map(([uid, r]) => `<li>${avatar(r.name, 32, uid)}<a class="person" href="#/profile/${uid}"><b>${esc(r.name)}</b><span>${r.rating ?? START_RATING}</span></a>
+      ? rows.map(([uid, r]) => `<li>${avatar(r.name, 32, uid)}<a class="person" href="#/profile/${uid}"><b>${esc(r.name)}</b><span>${r.rating ?? START_RATING}${r.idle && !r.playing ? ' · Idle' : ''}</span></a>
           ${r.playing ? `<a class="btn btn-sm btn-ghost" href="#/game/${r.playing}"><span class="live-dot"></span>Watch</a>` : `<button class="btn btn-sm" data-challenge="${uid}" data-name="${esc(r.name)}">Challenge</button>`}</li>`).join('')
       : '<li class="hint">No one else is online right now. Send a friend a challenge link.</li>';
   };
@@ -405,7 +405,7 @@ function home() {
     view.querySelector('#friend-list').innerHTML = rows.length
       ? rows.slice(0, 8).map(([uid, f]) => {
         const st = status[uid];
-        return `<li class="${st ? '' : 'offline'}">${avatar(f.name, 32, uid)}<a class="person" href="#/profile/${uid}"><b>${esc(f.name)}</b><span>${st?.playing ? 'Playing now' : st ? 'Online' : 'Offline'}</span></a>
+        return `<li class="${st ? '' : 'offline'}">${avatar(f.name, 32, uid)}<a class="person" href="#/profile/${uid}"><b>${esc(f.name)}</b><span>${st?.playing ? 'Playing now' : st?.idle ? 'Idle' : st ? 'Online' : 'Offline'}</span></a>
           ${st?.playing ? `<a class="btn btn-sm btn-ghost" href="#/game/${st.playing}"><span class="live-dot"></span>Watch</a>` : `<button class="btn btn-sm" data-challenge="${uid}" data-name="${esc(f.name)}">Challenge</button>`}</li>`;
       }).join('')
       : '<li class="hint">Add friends by username to challenge them in one click.</li>';

@@ -156,6 +156,7 @@ p { margin: 0; }
 @keyframes ang { to { --ang: 360deg; } }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--draw); margin-left: 6px; vertical-align: middle; }
 .dot.on { background: #58c25a; box-shadow: 0 0 0 3px rgba(88,194,90,.2); }
+.dot.idle { background: #e0a526; box-shadow: 0 0 0 3px rgba(224,165,38,.2); }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #e2513c; display: inline-block; animation: pulse 1.4s infinite; box-shadow: 0 0 0 3px rgba(226,81,60,.2); }
 
 /* ---------- shell / nav ---------- */
@@ -1034,6 +1035,8 @@ a.tn-card:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,
 .fr-state.on, .fr-state.playing { color: var(--accent-text); font-weight: 700; }
 .fr-state.on::before, .fr-state.playing::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--win); margin-right: 5px; vertical-align: 1px; }
 .fr-state.playing::before { background: #e2513c; }
+.fr-state.idle { color: var(--muted); font-weight: 700; }
+.fr-state.idle::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e0a526; margin-right: 5px; vertical-align: 1px; }
 .people li.offline .av { opacity: .55; filter: grayscale(.6); }
 .fr-remove { width: 32px; padding: 0; font-size: 18px; }
 .prof-btns { display: inline-flex; gap: 8px; flex-wrap: wrap; }
