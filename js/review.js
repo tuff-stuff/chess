@@ -189,37 +189,37 @@ const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 export function coachLine(c) {
   const s = c.ply;
   const reason = () => {
-    if (c.replyMate != null && c.replyMate > 0) return c.replyMate === 1 ? `It lets your opponent checkmate you with ${c.replySan}.` : `It allows a forced mate in ${c.replyMate}.`;
-    if (c.bestMate != null && c.bestMate > 0) return `You had mate in ${c.bestMate}, starting with ${c.bestSan}.`;
-    if (c.replyCaptured) return `Now ${c.replySan} wins your ${NAMES[c.replyCaptured]}.`;
-    if (c.bestCaptured) return `${c.bestSan} would have won a ${NAMES[c.bestCaptured]}.`;
-    return pick([`${c.bestSan} was the move here.`, `Look at ${c.bestSan} instead.`, `${c.bestSan} keeps things under control.`], s);
+    if (c.replyMate != null && c.replyMate > 0) return c.replyMate === 1 ? `That opens the gates: ${c.replySan} is checkmate.` : `That allows a forced mate in ${c.replyMate}. Never leave your king unguarded.`;
+    if (c.bestMate != null && c.bestMate > 0) return `You had mate in ${c.bestMate}, starting with ${c.bestSan}. When the enemy king is exposed, strike.`;
+    if (c.replyCaptured) return `Now ${c.replySan} wins your ${NAMES[c.replyCaptured]}. Every piece is a soldier. Don’t hand them over.`;
+    if (c.bestCaptured) return `${c.bestSan} would have won a ${NAMES[c.bestCaptured]}. Take what the enemy leaves unguarded.`;
+    return pick([`${c.bestSan} was the right order.`, `The better plan was ${c.bestSan}.`, `${c.bestSan} holds the line.`], s);
   };
   switch (c.cls) {
-    case 'brilliant': return pick([`${c.san}!! Brilliant! Giving up your ${NAMES[c.sacrificed] || 'piece'} actually works.`, `Wow. ${c.san} is a real sacrifice, and it holds up. Brilliant!`], s);
-    case 'great': if (c.only) return pick([`${c.san} is a great move. It was the only move that keeps you in good shape.`, `Great find! ${c.san} is the one move that works here.`], s);
-      return pick([`${c.san} is a great move. You punished their mistake right away.`, `Great find! ${c.san} makes them pay for that slip.`], s);
+    case 'brilliant': return pick([`${c.san}!! A bold sacrifice. You gave up your ${NAMES[c.sacrificed] || 'piece'} and the attack holds. Brilliant.`, `${c.san}!! A sacrifice for victory. That is how battles are won.`], s);
+    case 'great': if (c.only) return pick([`${c.san}. The only move that holds the position. Great.`, `Great. Under pressure you found ${c.san}, the one move that works.`], s);
+      return pick([`${c.san}! The enemy slipped and you struck at once. Great.`, `Great. ${c.san} punishes the mistake without hesitation.`], s);
     case 'best':
-      if (c.mated) return pick(['Checkmate! What a finish.', `${c.san} is checkmate. Game over!`], s);
-      if (c.captured) return pick([`${c.san} takes the ${NAMES[c.captured]}. That’s the best move.`, `Good eye. ${c.san} is best.`], s);
-      return pick([`${c.san} is the best move.`, `${c.san}. Exactly what I’d play.`, `Spot on. ${c.san} is best.`, `${c.san} is the top engine choice. Nice.`], s);
-    case 'excellent': return pick([`${c.san} is excellent. Almost perfect.`, `${c.san} is a strong move.`, `Nice, ${c.san} is excellent.`], s);
-    case 'good': return pick([`${c.san} is fine, though ${c.bestSan} was a little stronger.`, `${c.san} is a good move. ${c.bestSan} was slightly better.`], s);
-    case 'book': return c.opening ? `${c.san} is a book move in the ${c.opening}.` : `${c.san} is a well-known opening move.`;
+      if (c.mated) return pick(['Checkmate. The battle is won.', `${c.san}, checkmate. Mission complete.`], s);
+      if (c.captured) return pick([`${c.san} takes the ${NAMES[c.captured]}. Best move. Good discipline.`, `${c.san}. You saw the target and took it. Best.`], s);
+      return pick([`${c.san}. The best move. Exactly as I would command.`, `${c.san}. Precise. Best move.`, `${c.san} is best. Stay on this course.`, `${c.san}. Best move. Keep the pressure on.`], s);
+    case 'excellent': return pick([`${c.san}. Excellent, nearly perfect.`, `${c.san} is a strong move. Well done.`, `Excellent. ${c.san} keeps your position solid.`], s);
+    case 'good': return pick([`${c.san} is fine, but ${c.bestSan} was a little stronger.`, `${c.san} is a good move. ${c.bestSan} was slightly sharper.`], s);
+    case 'book': return c.opening ? `${c.san} is book in the ${c.opening}. Know your openings like your battle plans.` : `${c.san} is a well-known opening move.`;
     case 'inaccuracy': return `${c.san} is an inaccuracy. ${reason()}`;
     case 'mistake': return `${c.san} is a mistake. ${reason()}`;
-    case 'miss': return `Missed chance! Your opponent slipped, but ${c.san} lets them off the hook. ${c.bestSan} was the punish.`;
-    case 'blunder': return pick([`Ouch. ${c.san} is a blunder. ${reason()}`, `${c.san}?? That one hurts. ${reason()}`], s);
+    case 'miss': return `A missed chance. The enemy slipped, but ${c.san} lets them escape. ${c.bestSan} was the strike.`;
+    case 'blunder': return pick([`${c.san} is a blunder. ${reason()}`, `${c.san}?? A costly error. ${reason()}`], s);
   }
   return '';
 }
 
 export function introLine(sum, myColor, result) {
-  if (!myColor) return 'Let’s go through this game together. Use the arrows to step through the moves.';
+  if (!myColor) return 'Let us study this battle move by move. Use the arrows to step through.';
   const acc = sum[myColor].acc;
   const c = sum[myColor].counts, slips = c.mistake + c.blunder + c.miss;
   const won = (result === '1-0' && myColor === 'w') || (result === '0-1' && myColor === 'b');
-  const lead = won ? 'Nice win!' : result === '1/2-1/2' ? 'A hard-fought draw.' : 'Tough game, but there’s lots to learn here.';
-  const note = acc >= 85 && !slips ? 'You played really accurately.' : acc >= 70 && slips <= 1 ? 'Solid play overall, with a slip or two.' : 'A few key moments decided this one. Let’s find them.';
+  const lead = won ? 'A fine victory.' : result === '1/2-1/2' ? 'A hard-fought draw.' : 'A tough loss, but every defeat teaches something.';
+  const note = acc >= 85 && !slips ? 'You played with real precision.' : acc >= 70 && slips <= 1 ? 'Solid command overall, with a slip or two.' : 'A few key moments decided this one. Let us find them.';
   return `${lead} ${note} Press the arrow to step through, or jump to your mistakes.`;
 }
