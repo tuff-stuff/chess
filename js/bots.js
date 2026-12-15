@@ -75,7 +75,7 @@ export const BOTS = [
     // Full Stockfish strength. His rating is kept a mystery on purpose.
     id: 'netanyahu', name: 'Netanyahu', rating: '????', look: { k: 'img', src: 'img/coach/netanyahu.webp', c: 'ink' },
     tag: 'Most requested', boss: true, stockfish: true,
-    blurb: 'Nobody knows how strong he really is. Maybe you’ll be the one to find out.',
+    blurb: '',
     cfg: { timeMs: 1500 },
     hi: 'So you’re the one who wanted to play me. Alright. Show me.', win: 'gg. Go check your review, there’s a lot in there.', lose: 'Well. I didn’t see that coming. Good game.',
     // Lines while playing, picked by what just happened (see botTalk in game.js).

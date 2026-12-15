@@ -770,7 +770,7 @@ function botsView() {
     setup.innerHTML = `
       ${b.tag ? `<span class="bs-tag">★ ${esc(b.tag)}</span>` : ''}
       <div class="bs-head">${avatar(b.name, 84, b.look)}<div><h2>${esc(b.name)}</h2><span class="bs-rating">${b.rating}</span></div></div>
-      <p class="bs-blurb">${esc(b.blurb)}</p>
+      ${b.blurb ? `<p class="bs-blurb">${esc(b.blurb)}</p>` : ''}
       ${r ? `<p class="bs-rec">You: <span class="w">${r.w || 0}W</span> <span class="l">${r.l || 0}L</span> <span class="d">${r.d || 0}D</span></p>` : ''}
       <label class="field-label">I play</label>
       <div class="color-pick" role="radiogroup">
