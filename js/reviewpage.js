@@ -219,7 +219,7 @@ export function reviewView(view, game, { cleanups }) {
     board.setPosition(m.fenBefore, { lastMove: null, animate: true });
     board.setBadge(null);
     board.arrows.clear(); board.renderArrows();
-    coachSay(`Back to this position. You played ${esc(m.san)}. Find a better move for ${m.color === 'w' ? 'White' : 'Black'}.`);
+    coachSay(`Let’s try this again. You played ${esc(m.san)}. Find a better move for ${m.color === 'w' ? 'White' : 'Black'}.`);
     paintButtons();
   }
 
@@ -234,7 +234,7 @@ export function reviewView(view, game, { cleanups }) {
     r.tries++;
     let good = uci === evals[r.i].move;
     if (!good) {
-      coachSay('Let me study that…');
+      coachSay('Let me check…');
       const a = await engine.ask({ analyze: true, fen: START, moves: [...game.moves.slice(0, r.i), uci], timeMs: 500 });
       if (!a || retry !== r) return;
       good = winPct(results[r.i].bestCp) - winPct(-toCp(a)) < 2.5;
@@ -245,7 +245,7 @@ export function reviewView(view, game, { cleanups }) {
       coachSay(`<b>Well done.</b> ${esc(m.san)} ${uci === evals[r.i].move ? 'is the best move.' : 'works just as well.'}`, uci === evals[r.i].move ? 'best' : 'excellent');
     } else {
       sound.play('illegal');
-      coachSay(`Not that one. ${esc(m.san)} doesn’t solve the problem. <button class="link" data-act="retry-again">Try again</button> or <button class="link" data-act="answer">show the answer</button>.`);
+      coachSay(`Not quite. ${esc(m.san)} doesn’t fix the problem. <button class="link" data-act="retry-again">Try again</button> or <button class="link" data-act="answer">show the answer</button>.`);
       r.done = true;
     }
   }

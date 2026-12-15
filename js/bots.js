@@ -1,4 +1,4 @@
-// The bots: eight medieval characters from total beginner to club strength, all powered by js/engine.js,
+// The bots: eight medieval characters from total beginner to about 1500, all powered by js/engine.js,
 // plus Hikaru and Magnus (Stockfish held to their rating; Magnus is also the Game Review coach) and Netanyahu,
 // who plays at full Stockfish strength and talks the whole game.
 // Ratings are rough guides; weaker bots search shallower, add noise to their judgement and sometimes blunder.
@@ -18,39 +18,39 @@ export const BOTS = [
     hi: 'Fresh from the fields. Let’s play!', win: 'Not bad for a farmer!', lose: 'Back to the fields for me. GG',
   },
   {
-    id: 'clover', name: 'Troll', rating: 800, look: { k: 'emoji', e: '🧌', c: 'pine' },
+    id: 'clover', name: 'Troll', rating: 600, look: { k: 'emoji', e: '🧌', c: 'pine' },
     blurb: 'Knows the basics and hits harder than you’d expect.',
-    cfg: { depth: 2, noise: 110, blunder: 0.12, timeMs: 300 },
+    cfg: { depth: 2, noise: 140, blunder: 0.16, timeMs: 250 },
     hi: 'Troll smash pawns!', win: 'Troll win! Troll happy.', lose: 'Troll… lose? GG',
   },
   {
-    id: 'fern', name: 'Squire', rating: 1100, look: { k: 'emoji', e: '🛡️', c: 'sky' },
-    blurb: 'Still in training, but plays real openings and spots most of your loose pieces.',
-    cfg: { depth: 3, noise: 55, blunder: 0.06, timeMs: 500, book: true },
-    hi: 'Good luck, my liege!', win: 'GG! Watch out for loose pieces', lose: 'Well fought. I have much to learn',
-  },
-  {
-    id: 'willow', name: 'Elf', rating: 1400, look: { k: 'emoji', e: '🧝', c: 'aurora' },
+    id: 'willow', name: 'Elf', rating: 700, look: { k: 'emoji', e: '🧝', c: 'aurora' },
     blurb: 'Sharp-eyed and patient. Very good at punishing rushed attacks.',
-    cfg: { depth: 4, noise: 28, blunder: 0.02, timeMs: 800, book: true },
+    cfg: { depth: 2, noise: 110, blunder: 0.12, timeMs: 300, book: true },
     hi: 'Take your time. I will.', win: 'Patience wins again. GG', lose: 'A fine shot. GG',
   },
   {
-    id: 'oak', name: 'Wizard', rating: 1700, look: { k: 'emoji', e: '🧙', c: 'indigo' },
+    id: 'fern', name: 'Squire', rating: 800, look: { k: 'emoji', e: '🛡️', c: 'sky' },
+    blurb: 'Still in training, but plays real openings and spots most of your loose pieces.',
+    cfg: { depth: 2, noise: 90, blunder: 0.1, timeMs: 350, book: true },
+    hi: 'Good luck, my liege!', win: 'GG! Watch out for loose pieces', lose: 'Well fought. I have much to learn',
+  },
+  {
+    id: 'oak', name: 'Wizard', rating: 1000, look: { k: 'emoji', e: '🧙', c: 'indigo' },
     blurb: 'Solid, tactical and always a few moves ahead.',
-    cfg: { depth: 64, noise: 10, blunder: 0, timeMs: 1100, book: true },
+    cfg: { depth: 3, noise: 65, blunder: 0.07, timeMs: 450, book: true },
     hi: 'Show me what you’ve got.', win: 'I foresaw this. GG', lose: 'You out-magicked me. Great game.',
   },
   {
-    id: 'redwood', name: 'Knight', rating: 2000, look: { k: 'emoji', e: '⚔️', c: 'ink' },
+    id: 'redwood', name: 'Knight', rating: 1200, look: { k: 'emoji', e: '⚔️', c: 'ink' },
     blurb: 'Armoured, strong in every part of the game and very hard to knock off its horse.',
-    cfg: { depth: 64, noise: 0, blunder: 0, timeMs: 2200, book: true },
+    cfg: { depth: 3, noise: 45, blunder: 0.05, timeMs: 600, book: true },
     hi: 'Draw your sword.', win: 'Victory is mine. GG', lose: 'I yield. A worthy knight!',
   },
   {
-    id: 'dragon', name: 'Dragon', rating: 2300, look: { k: 'emoji', e: '🐉', c: 'fire', f: 'dragon' },
-    blurb: 'The final boss. Full strength, thinks the longest, no mercy.',
-    cfg: { depth: 64, noise: 0, blunder: 0, timeMs: 5000, book: true },
+    id: 'dragon', name: 'Dragon', rating: 1500, look: { k: 'emoji', e: '🐉', c: 'fire', f: 'dragon' },
+    blurb: 'The strongest of the medieval bots. Thinks the longest and shows no mercy.',
+    cfg: { depth: 4, noise: 25, blunder: 0.02, timeMs: 900, book: true },
     hi: 'Your kingdom is mine.', win: 'As expected. GG', lose: 'Impossible… a true knight of TGS!',
   },
   {
