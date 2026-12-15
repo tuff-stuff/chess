@@ -228,7 +228,7 @@ export class GameView {
     const opp = this.myColor === 'w' ? this.g.black : this.myColor === 'b' ? this.g.white : null;
     this.unsubOpp?.();
     if (!opp) return;
-    this.unsubOpp = this.online.watch(`status/${opp}`, s => { this.oppOnline = !!s; this.renderPlayers(); });
+    this.unsubOpp = this.online.watch(`status/${opp}`, s => { this.oppOnline = s ? (s.idle ? 'idle' : 'on') : ''; this.renderPlayers(); });
   }
 
   movable() {
@@ -473,7 +473,7 @@ export class GameView {
       const rating = color === 'w' ? g.wRating : g.bRating;
       const isOpp = !this.local && uid && uid !== this.me && this.myColor;
       el.querySelector('.pb-who').innerHTML = name
-        ? `${avatar(name, 40, this.avSrc(color))}<div><div class="pb-name">${uid && !this.local ? `<a href="#/profile/${uid}">${esc(name)}</a>` : esc(name)}${rating ? `<span class="pb-rating">(${rating})</span>` : ''}${isOpp ? `<i class="dot ${this.oppOnline ? 'on' : ''}" title="${this.oppOnline ? 'Online' : 'Offline'}"></i>` : ''}</div><div class="pb-caps">${captured(fen, color)}</div></div>`
+        ? `${avatar(name, 40, this.avSrc(color))}<div><div class="pb-name">${uid && !this.local ? `<a href="#/profile/${uid}">${esc(name)}</a>` : esc(name)}${rating ? `<span class="pb-rating">(${rating})</span>` : ''}${isOpp ? `<i class="dot ${this.oppOnline}" title="${{ on: 'Online', idle: 'Idle' }[this.oppOnline] || 'Offline'}"></i>` : ''}</div><div class="pb-caps">${captured(fen, color)}</div></div>`
         : `${avatar('?', 40)}<div><div class="pb-name muted">Waiting for opponent…</div><div class="pb-caps"></div></div>`;
     }
   }
