@@ -2,10 +2,10 @@
 // move classifications, accuracy, an evaluation graph, best-move arrows and "retry" for your mistakes.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
-import { Engine } from './bots.js';
+import { Stockfish } from './stockfish.js';
 import { sound } from './sound.js';
 import { esc, avatar, toast, showCurrent } from './ui.js';
-import { CLASSES, SUMMARY_ORDER, BAD, classify, summary, coachLine, introLine, opening, toCp, winPct } from './review.js';
+import { CLASSES, SUMMARY_ORDER, BAD, classify, summary, coachLine, introLine, opening, useOpenings, toCp, winPct } from './review.js';
 import { REASONS } from './logic.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -19,9 +19,9 @@ const badge = cls => `<img class="cls-ic" src="img/review/${cls}.png" alt="${CLA
 export function reviewView(view, game, { cleanups }) {
   const replay = buildMoves(game.moves);
   const n = replay.length;
-  const op = opening(game.moves);
+  let op = opening(game.moves);
   let ply = n ? 1 : 0, evals = null, results = null, sums = null, showBest = false, retry = null, movesBuilt = -1;
-  const engine = new Engine();
+  const engine = new Stockfish();
   cleanups.push(() => engine.destroy());
 
   view.innerHTML = `
@@ -131,7 +131,7 @@ export function reviewView(view, game, { cleanups }) {
     const best = before.move ? sanOf(m.fenBefore, before.move) : null;
     const reply = after.move ? sanOf(m.fenAfter, after.move) : null;
     let text = coachLine({
-      cls: r.cls, ply, san: m.san, bestSan: best?.san || '', captured: m.captured,
+      cls: r.cls, only: r.only, ply, san: m.san, bestSan: best?.san || '', captured: m.captured,
       replySan: reply?.san, replyCaptured: reply?.captured, replyMate: after.mate, bestMate: before.mate, bestCaptured: best?.captured,
       sacrificed: m.piece, opening: op?.name, mated: after.mate === 0,
     });
@@ -282,17 +282,20 @@ export function reviewView(view, game, { cleanups }) {
   paintPlayers();
   paint(false);
   (async () => {
-    const key = `rv:${game.moves.join('')}`;
+    // The full Lichess opening list; without it the short built-in list still names the opening.
+    await fetch('data/openings.json').then(r => r.json()).then(rows => { useOpenings(rows); op = opening(game.moves); }).catch(() => {});
+    const key = `rv2:${game.moves.join('')}`; // rv2: Stockfish results with a second-best move
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(key)); } catch { /* ignore */ }
     if (cached?.length === n + 1) evals = cached;
     else {
       const out = [];
-      const timeMs = Math.max(120, Math.min(400, 15000 / (n + 1)));
+      // About 30 seconds for a whole game, at most 1 second a position; most positions finish sooner at depth 18.
+      const timeMs = Math.max(250, Math.min(1000, 30000 / (n + 1)));
       for (let p = 0; p <= n; p++) {
         const a = await engine.ask({ analyze: true, fen: START, moves: game.moves.slice(0, p), timeMs });
         if (!a) return; // page closed
-        out.push({ move: a.move, score: a.score, mate: a.mate });
+        out.push({ move: a.move, score: a.score, mate: a.mate, second: a.second && { move: a.second.move, score: a.second.score, mate: a.second.mate } });
         const pct = Math.round(((p + 1) / (n + 1)) * 100);
         $('.rv-bar i').style.width = `${pct}%`;
         $('.rv-progress b').textContent = `${pct}%`;

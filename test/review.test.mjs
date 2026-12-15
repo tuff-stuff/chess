@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toCp, winPct, classify, summary, opening, isSacrifice, gameRating, coachLine } from '../js/review.js';
+import { toCp, winPct, classify, summary, opening, useOpenings, isSacrifice, gameRating, coachLine } from '../js/review.js';
 
 test('win chance curve', () => {
   assert.equal(Math.round(winPct(0)), 50);
@@ -45,4 +45,26 @@ test('rating estimate and coach lines', () => {
   assert.ok(gameRating(90) > gameRating(70));
   const line = coachLine({ cls: 'blunder', san: 'Qh5', bestSan: 'Nf3', ply: 3, replySan: 'Nxh5', replyCaptured: 'q' });
   assert.match(line, /wins your queen/);
+});
+
+test('great: the only good move, but not a plain recapture', () => {
+  const blank = '8/8/8/8/8/8/8/8 w - - 0 1';
+  const moves = [{ uci: 'g1f3', color: 'w', to: 'f3', fenAfter: blank }, { uci: 'b8c6', color: 'b', to: 'c6', fenAfter: blank }];
+  const only = [{ move: 'g1f3', score: 50, second: { move: 'a2a3', score: -300 } }, { move: 'b8c6', score: -50 }, { move: 'x', score: 50 }];
+  assert.equal(classify(moves, only, ['h2h4', 'h7h5'])[0].cls, 'great');
+  assert.equal(classify(moves, only, ['h2h4', 'h7h5'])[0].only, true);
+  const easy = [{ move: 'g1f3', score: 50, second: { move: 'a2a3', score: 30 } }, { move: 'b8c6', score: -50 }, { move: 'x', score: 50 }];
+  assert.equal(classify(moves, easy, ['h2h4', 'h7h5'])[0].cls, 'best');
+  const retake = [{ uci: 'e2e4', color: 'w', to: 'd5', fenAfter: blank }, { uci: 'f3d5', color: 'b', to: 'd5', fenAfter: blank, capturedValue: 3 }];
+  const ev = [{ move: 'e2e4', score: 0 }, { move: 'f3d5', score: 0, second: { move: 'a7a6', score: -400 } }, { move: 'x', score: 0 }];
+  assert.equal(classify(retake, ev, ['c4d5', 'f3d5'])[1].cls, 'best');
+});
+
+test('openings: a bigger list names deeper lines and counts book moves along any known line', () => {
+  useOpenings([['Italian Game', 'e2e4 e7e5 g1f3 b8c6 f1c4'], ['Italian Game: Giuoco Piano', 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4']]);
+  const o = opening('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 a7a6'.split(' '));
+  assert.equal(o.name, 'Italian Game');
+  assert.equal(o.plies, 7); // still on the Giuoco Piano line through c2c3
+  useOpenings([]);
+  assert.equal(opening(['e2e4']), null);
 });
