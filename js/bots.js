@@ -1,5 +1,6 @@
-// The bots: eight medieval characters from total beginner to club strength, all powered by js/engine.js,
-// plus Netanyahu (also the Game Review coach), who plays at full Stockfish strength and talks the whole game.
+// The bots: eight medieval characters from total beginner to about 1500, all powered by js/engine.js,
+// plus Gotham, Hikaru and Magnus (Stockfish held to their rating; Magnus is also the Game Review coach) and Netanyahu,
+// who plays at full Stockfish strength and talks the whole game.
 // Ratings are rough guides; weaker bots search shallower, add noise to their judgement and sometimes blunder.
 // Ids are older names kept so wins already saved on profiles (and the frames they unlock) still count.
 
@@ -17,46 +18,64 @@ export const BOTS = [
     hi: 'Fresh from the fields. Let’s play!', win: 'Not bad for a farmer!', lose: 'Back to the fields for me. GG',
   },
   {
-    id: 'clover', name: 'Troll', rating: 800, look: { k: 'emoji', e: '🧌', c: 'pine' },
+    id: 'clover', name: 'Troll', rating: 600, look: { k: 'emoji', e: '🧌', c: 'pine' },
     blurb: 'Knows the basics and hits harder than you’d expect.',
-    cfg: { depth: 2, noise: 110, blunder: 0.12, timeMs: 300 },
+    cfg: { depth: 2, noise: 140, blunder: 0.16, timeMs: 250 },
     hi: 'Troll smash pawns!', win: 'Troll win! Troll happy.', lose: 'Troll… lose? GG',
   },
   {
-    id: 'fern', name: 'Squire', rating: 1100, look: { k: 'emoji', e: '🛡️', c: 'sky' },
-    blurb: 'Still in training, but plays real openings and spots most of your loose pieces.',
-    cfg: { depth: 3, noise: 55, blunder: 0.06, timeMs: 500, book: true },
-    hi: 'Good luck, my liege!', win: 'GG! Watch out for loose pieces', lose: 'Well fought. I have much to learn',
-  },
-  {
-    id: 'willow', name: 'Elf', rating: 1400, look: { k: 'emoji', e: '🧝', c: 'aurora' },
+    id: 'willow', name: 'Elf', rating: 700, look: { k: 'emoji', e: '🧝', c: 'aurora' },
     blurb: 'Sharp-eyed and patient. Very good at punishing rushed attacks.',
-    cfg: { depth: 4, noise: 28, blunder: 0.02, timeMs: 800, book: true },
+    cfg: { depth: 2, noise: 110, blunder: 0.12, timeMs: 300, book: true },
     hi: 'Take your time. I will.', win: 'Patience wins again. GG', lose: 'A fine shot. GG',
   },
   {
-    id: 'oak', name: 'Wizard', rating: 1700, look: { k: 'emoji', e: '🧙', c: 'indigo' },
+    id: 'fern', name: 'Squire', rating: 800, look: { k: 'emoji', e: '🛡️', c: 'sky' },
+    blurb: 'Still in training, but plays real openings and spots most of your loose pieces.',
+    cfg: { depth: 2, noise: 90, blunder: 0.1, timeMs: 350, book: true },
+    hi: 'Good luck, my liege!', win: 'GG! Watch out for loose pieces', lose: 'Well fought. I have much to learn',
+  },
+  {
+    id: 'oak', name: 'Wizard', rating: 1000, look: { k: 'emoji', e: '🧙', c: 'indigo' },
     blurb: 'Solid, tactical and always a few moves ahead.',
-    cfg: { depth: 64, noise: 10, blunder: 0, timeMs: 1100, book: true },
+    cfg: { depth: 3, noise: 65, blunder: 0.07, timeMs: 450, book: true },
     hi: 'Show me what you’ve got.', win: 'I foresaw this. GG', lose: 'You out-magicked me. Great game.',
   },
   {
-    id: 'redwood', name: 'Knight', rating: 2000, look: { k: 'emoji', e: '⚔️', c: 'ink' },
+    id: 'redwood', name: 'Knight', rating: 1200, look: { k: 'emoji', e: '⚔️', c: 'ink' },
     blurb: 'Armoured, strong in every part of the game and very hard to knock off its horse.',
-    cfg: { depth: 64, noise: 0, blunder: 0, timeMs: 2200, book: true },
+    cfg: { depth: 3, noise: 45, blunder: 0.05, timeMs: 600, book: true },
     hi: 'Draw your sword.', win: 'Victory is mine. GG', lose: 'I yield. A worthy knight!',
   },
   {
-    id: 'dragon', name: 'Dragon', rating: 2300, look: { k: 'emoji', e: '🐉', c: 'fire', f: 'dragon' },
-    blurb: 'The final boss. Full strength, thinks the longest, no mercy.',
-    cfg: { depth: 64, noise: 0, blunder: 0, timeMs: 5000, book: true },
+    id: 'dragon', name: 'Dragon', rating: 1500, look: { k: 'emoji', e: '🐉', c: 'fire', f: 'dragon' },
+    blurb: 'The strongest of the medieval bots. Thinks the longest and shows no mercy.',
+    cfg: { depth: 4, noise: 25, blunder: 0.02, timeMs: 900, book: true },
     hi: 'Your kingdom is mine.', win: 'As expected. GG', lose: 'Impossible… a true knight of TGS!',
+  },
+  {
+    id: 'gotham', name: 'Gotham', rating: 2300, look: { k: 'img', src: 'img/coach/gotham.webp', c: 'ink' }, boss: true, stockfish: true, elo: 2300,
+    blurb: 'Knows every opening trap there is and can’t wait to show you one.',
+    cfg: { timeMs: 900 },
+    hi: 'Alright, let’s see what you’ve got.', win: 'Good game! Go check the review, you’ll learn a lot.', lose: 'Oh no. Well played, that was really good.',
+  },
+  {
+    id: 'hikaru', name: 'Hikaru', rating: 2800, look: { k: 'img', src: 'img/coach/hikaru.webp', c: 'ink' }, boss: true, stockfish: true, elo: 2800,
+    blurb: 'Plays fast, attacks hard and loves a wild position. Blink and your king is gone.',
+    cfg: { timeMs: 1000 },
+    hi: 'Alright, let’s go. Good luck.', win: 'GG! That was fun.', lose: 'Wow. Well played, honestly.',
+  },
+  {
+    id: 'magnus', name: 'Magnus', rating: 2900, look: { k: 'img', src: 'img/coach/magnus.webp', c: 'ink' }, boss: true, stockfish: true, elo: 2900,
+    blurb: 'Your coach from Game Review. Grinds out tiny advantages until there’s nothing left.',
+    cfg: { timeMs: 1300 },
+    hi: 'Let’s play. Take your time.', win: 'Good game. Let’s look at it in the review.', lose: 'Very well played. You earned that.',
   },
   {
     // Full Stockfish strength. His rating is kept a mystery on purpose.
     id: 'netanyahu', name: 'Netanyahu', rating: '????', look: { k: 'img', src: 'img/coach/netanyahu.webp', c: 'ink' },
     tag: 'Most requested', boss: true, stockfish: true,
-    blurb: 'The coach from Game Review. Nobody knows how strong he really is. Maybe you’ll be the one to find out.',
+    blurb: 'Nobody knows how strong he really is. Maybe you’ll be the one to find out.',
     cfg: { timeMs: 1500 },
     hi: 'So you’re the one who wanted to play me. Alright. Show me.', win: 'gg. Go check your review, there’s a lot in there.', lose: 'Well. I didn’t see that coming. Good game.',
     // Lines while playing, picked by what just happened (see botTalk in game.js).
@@ -71,7 +90,7 @@ export const BOTS = [
   },
 ];
 
-// Bots that count for the "beat every bot" badge. Netanyahu is a bonus: beating him isn't needed for it.
+// Bots that count for the "beat every bot" badge. Gotham, Hikaru, Magnus and Netanyahu are bonus bots, not needed for it.
 export const BEATABLE = BOTS.filter(b => !b.boss).map(b => b.id);
 
 export const bot = id => BOTS.find(b => b.id === id) || BOTS[0];

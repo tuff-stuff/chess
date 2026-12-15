@@ -6,7 +6,9 @@ import { Engine } from './bots.js';
 const MATE = 100000;
 
 export class Stockfish {
-  constructor() {
+  // elo: play at about this strength (Stockfish's own UCI_Elo setting); leave out for full strength.
+  constructor(elo = null) {
+    this.elo = elo;
     this.worker = null;
     this.ready = null;
     this.queue = Promise.resolve();
@@ -24,7 +26,11 @@ export class Stockfish {
       w.onmessage = e => {
         const line = String(e.data);
         if (line === 'readyok') { clearTimeout(timer); resolve(); return; }
-        if (line === 'uciok') { w.postMessage('setoption name MultiPV value 2'); w.postMessage('setoption name Hash value 32'); w.postMessage('isready'); return; }
+        if (line === 'uciok') {
+          w.postMessage('setoption name MultiPV value 2'); w.postMessage('setoption name Hash value 32');
+          if (this.elo) { w.postMessage('setoption name UCI_LimitStrength value true'); w.postMessage(`setoption name UCI_Elo value ${this.elo}`); }
+          w.postMessage('isready'); return;
+        }
         this.onLine?.(line);
       };
       w.postMessage('uci');
