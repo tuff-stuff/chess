@@ -163,6 +163,7 @@ function route() {
   view.replaceWith(fresh);
   view = fresh;
   if (user && online?.me.banned) { bannedView(); return; }
+  if (user && online?.isRetired(online.me.uid)) { retiredView(); return; }
   stopSeek?.(); stopSeek = null;
   const h = location.hash || '#/';
   document.querySelectorAll('.nav a[data-route]').forEach(a => a.classList.toggle('active', h.startsWith(a.dataset.route) && (a.dataset.route !== '#/' || h === '#/' || h.startsWith('#/play'))));
@@ -419,7 +420,7 @@ function home() {
       }).join('')
       : '<li class="hint">Add friends by username to challenge them in one click.</li>';
   };
-  cleanups.push(online.watch(`friends/${online.me.uid}`, v => { friends = v || {}; paintFriends(); }));
+  cleanups.push(online.watch(`friends/${online.me.uid}`, v => { friends = online.withoutRetired(v); paintFriends(); }));
   cleanups.push(online.watch('status', v => { status = v || {}; paintOnline(); paintFriends(); }));
   view.querySelector('#friend-list').onclick = e => {
     const b = e.target.closest('[data-challenge]');
@@ -606,8 +607,16 @@ function watchBan() {
     online.me.banned = b || null;
     if (was !== !!b) route();
   });
+  let wasRetired = online.isRetired(online.me.uid);
+  online.onRetiredChange(() => { const r = online.isRetired(online.me.uid); if (r !== wasRetired) { wasRetired = r; route(); } });
   const prev = stopSession;
-  stopSession = () => { unsub(); prev?.(); online.me.banned = null; };
+  stopSession = () => { unsub(); online.onRetiredChange(null); prev?.(); online.me.banned = null; };
+}
+
+function retiredView() {
+  view.innerHTML = `<div class="empty banned"><h2>This account is retired</h2>
+    <p class="muted">It’s hidden from the site, and its games are kept. Only a site admin can bring it back.</p>
+    <button class="btn" type="button" onclick="document.getElementById('signout-btn').click()">Sign out</button></div>`;
 }
 
 function bannedView() {
@@ -849,7 +858,7 @@ function leaderboard() {
     view.querySelector('thead').innerHTML = `<tr><th>#</th><th>Player</th><th>${cat === 'wins' ? 'Wins' : 'Rating'}</th><th class="hide-sm">W / L / D</th><th class="hide-sm">${cat === 'wins' ? 'Best streak' : 'Games'}</th></tr>`;
     unsub = online.watchQuery('users', field, 100, rows => {
       rows.forEach(u => primeLook(u.id, u.look));
-      const list = rows.filter(u => (cat === 'wins' ? (u.stats?.wins || 0) > 0 : (u.games?.[cat] || 0) > 0));
+      const list = online.notRetired(rows).filter(u => (cat === 'wins' ? (u.stats?.wins || 0) > 0 : (u.games?.[cat] || 0) > 0));
       const me = online.me.uid;
       view.querySelector('tbody').innerHTML = list.length ? list.map((u, i) => {
         const s = u.stats || {};
@@ -908,7 +917,7 @@ async function profileByIdOrName(x) {
   if (x.length > 16) return profile(x); // account ids are 28 characters; usernames at most 16
   const target = view;
   target.innerHTML = '<div class="loading-page"><div class="spinner"></div></div>';
-  const u = await online.findUser(x).catch(() => null);
+  const u = await online.findUser(x, { all: online.me.admin }).catch(() => null);
   if (!target.isConnected) return;
   if (!u) { target.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
   return profile(u.uid);
@@ -922,6 +931,7 @@ async function profile(uid) {
     if (!target.isConnected) return;
     if (u?.name && location.hash.startsWith('#/profile') && !location.hash.startsWith(`#/profile/${u.name}`)) history.replaceState(null, '', `#/profile/${encodeURIComponent(u.name)}`);
     if (!u) { target.innerHTML = '<div class="empty"><h3>Player not found</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
+    if (online.isRetired(uid) && !online.me.admin) { target.innerHTML = '<div class="empty"><h3>This account is retired</h3><a class="btn btn-primary" href="#/">Back to play</a></div>'; return; }
     primeLook(uid, u.look);
     const [h2h, games] = await Promise.all([online.getOnce(`h2h/${uid}`), online.getOnce(`userGames/${uid}`)]);
     if (!target.isConnected) return;

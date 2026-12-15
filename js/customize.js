@@ -1,7 +1,7 @@
 // The Customize page: avatar (letter, emoji, piece or photo), colour, frame, banner, bio,
 // board theme, accent colour and gameplay settings. Everything saves as soon as it changes.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
-import { esc, avatar, toast, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg, bannerStyle } from './ui.js';
+import { esc, avatar, toast, confirmClick, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg, bannerStyle } from './ui.js';
 import { BOARDS, PIECE_SETS, ACCENTS, SPEEDS, prefs, setPref } from './prefs.js';
 import { clean } from './chat.js';
 import { Board } from './board.js';
@@ -65,6 +65,13 @@ export function customizeView(view, { online, cleanups }) {
             <input name="next" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password">
             <input name="next2" type="password" autocomplete="new-password" placeholder="New password again" aria-label="New password again">
             <button class="btn btn-primary">Change password</button>
+            <p class="acct-msg" role="status"></p>
+          </form>
+          <form class="acct-retire" novalidate>
+            <h3>Retire account</h3>
+            <p class="muted small">Your account is hidden: no one can find it in search, on the leaderboards or in friends lists, and you can’t sign in to it. Your games stay, so your opponents’ history and ratings aren’t affected. Only a site admin can bring it back.</p>
+            <input name="pw" type="password" autocomplete="current-password" placeholder="Your password" aria-label="Your password">
+            <button class="btn btn-danger">Retire my account</button>
             <p class="acct-msg" role="status"></p>
           </form>
         </div>
@@ -313,6 +320,23 @@ export function customizeView(view, { online, cleanups }) {
       else { say(f, `Done! You’re now ${online.me.name}. Use this name to sign in.`, true); paint(); }
     } catch (ex) { console.error(ex); say(f, 'Couldn’t change it. Has the site owner published the latest database rules?', false); }
     btn.disabled = false;
+  };
+  $('.acct-retire').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, btn = f.querySelector('button');
+    if (!f.pw.value) return say(f, 'Type your password to retire your account.', false);
+    if (!confirmClick(btn, 'Click again to retire')) return;
+    btn.disabled = true;
+    try {
+      const fb = await import('./fb.js');
+      await fb.checkPassword(f.pw.value);
+      await online.retireMe();
+      document.getElementById('signout-btn').click();
+    } catch (ex) {
+      const c = String(ex?.code || '');
+      say(f, /invalid-credential|wrong-password/.test(c) ? 'That password is wrong.' : /too-many/.test(c) ? 'Too many tries. Wait a minute and try again.' : 'Couldn’t retire the account. Has the site owner published the latest database rules?', false);
+      btn.disabled = false;
+    }
   };
   $('.acct-pw').onsubmit = async e => {
     e.preventDefault();

@@ -147,6 +147,15 @@ export const bannerBg = id => (BANNERS.find(b => b.id === id) || BANNERS[0]).bg;
 // An uploaded banner image, or the preset gradient when there isn't one.
 export const bannerStyle = (id, url) => (id === 'photo' && url ? `url("${url}") center / cover no-repeat` : bannerBg(id === 'photo' ? null : id));
 
+// A button that needs a second click within 3 seconds to confirm.
+export function confirmClick(b, label = 'Sure?') {
+  if (b.dataset.sure === '1') return true;
+  const added = !b.classList.contains('btn-danger');
+  b.dataset.sure = '1'; b.dataset.label = b.textContent; b.textContent = label; b.classList.add('btn-danger');
+  setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = b.dataset.label; if (added) b.classList.remove('btn-danger'); } }, 3000);
+  return false;
+}
+
 export function toast(msg, { html = false, actions = [], timeout = 3500, cls = '' } = {}) {
   const box = document.getElementById('toasts');
   const t = document.createElement('div');

@@ -9,6 +9,15 @@ import { afterSolve } from './puzzle.js';
 
 export const me = { uid: null, name: null, profile: null, admin: false };
 
+// Retired accounts: retired/{uid} = { name, by, at }. They keep their games but drop out of
+// search, leaderboards and friends lists. Kept live for the whole session.
+export const retired = new Map();
+export const isRetired = uid => retired.has(uid);
+export const notRetired = rows => rows.filter(r => !retired.has(r.id));
+let onRetired = null;
+export const onRetiredChange = fn => { onRetired = fn; };
+export const withoutRetired = obj => Object.fromEntries(Object.entries(obj || {}).filter(([uid]) => !retired.has(uid)));
+
 const blankProfile = name => ({
   name,
   lname: name.toLowerCase(),
@@ -28,6 +37,10 @@ export async function startSession(user, onProfile) {
   if (!snap.exists()) await set(pRef, blankProfile(me.name));
   else if (!snap.val().lname && snap.val().name) set(ref(db, `users/${user.uid}/lname`), snap.val().name.toLowerCase()).catch(() => {});
   me.admin = !!(await get(ref(db, `admins/${user.uid}`)).then(s => s.val()).catch(() => false));
+  // Loaded before any page draws, so a retired account never flashes up in a list.
+  const fill = v => { retired.clear(); for (const [uid, r] of Object.entries(v || {})) retired.set(uid, r); };
+  fill(await get(ref(db, 'retired')).then(s => s.val()).catch(() => null));
+  const unsubRetired = onValue(ref(db, 'retired'), s => { fill(s.val()); onRetired?.(); }, () => {});
   const unsub = onValue(pRef, s => { me.profile = s.val(); if (me.profile) me.name = me.profile.name; onProfile(me.profile); });
   // Presence: shown in "Online now" while this tab is connected, as idle while it's in the background.
   const statusRef = ref(db, `status/${user.uid}`);
@@ -39,7 +52,7 @@ export async function startSession(user, onProfile) {
   const events = ['visibilitychange', 'focus', 'blur'];
   events.forEach(e => (e === 'visibilitychange' ? document : window).addEventListener(e, onFocus));
   settlePending();
-  return () => { unsub(); unsubConn(); events.forEach(e => (e === 'visibilitychange' ? document : window).removeEventListener(e, onFocus)); remove(statusRef); };
+  return () => { unsub(); unsubRetired(); retired.clear(); unsubConn(); events.forEach(e => (e === 'visibilitychange' ? document : window).removeEventListener(e, onFocus)); remove(statusRef); };
 }
 
 let playing = null, idle = false;
@@ -473,13 +486,14 @@ export { timeoutOutcome };
 // friendSent/{uid}/{toUid} = { name, at }    requests you sent (so you can see and cancel them)
 
 // Finds a player by username, ignoring capital letters. Returns { uid, name } or null.
-export async function findUser(name) {
+// Retired accounts are skipped unless all is set (admins, and checking if a name is taken).
+export async function findUser(name, { all = false } = {}) {
   name = name.trim().replace(/^@/, '');
   if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return null;
   for (const [field, value] of [['lname', name.toLowerCase()], ['name', name]]) {
     const s = await get(query(ref(db, 'users'), orderByChild(field), equalTo(value)));
     let hit = null;
-    s.forEach(c => { hit ||= { uid: c.key, name: c.val().name }; });
+    s.forEach(c => { if (all || !retired.has(c.key)) hit ||= { uid: c.key, name: c.val().name }; });
     if (hit) return hit;
   }
   return null;
@@ -522,7 +536,7 @@ export async function renameUser(newName) {
     return `You can change your username again in ${days} ${days === 1 ? 'day' : 'days'}.`;
   }
   if (lnew !== lold) {
-    const [owner, entry] = await Promise.all([findUser(newName), getOnce(`logins/${lnew}`)]);
+    const [owner, entry] = await Promise.all([findUser(newName, { all: true }), getOnce(`logins/${lnew}`)]);
     if ((owner && owner.uid !== me.uid) || (entry && entry.uid !== me.uid)) return 'That username is taken. Try another.';
   }
   const updates = {
@@ -542,6 +556,40 @@ export async function renameUser(newName) {
   if (auth.currentUser) await updateProfile(auth.currentUser, { displayName: newName }).catch(() => {});
   me.name = newName;
   setPresence();
+  return null;
+}
+
+// Retires your own account (after a password check in Customize). Only an admin can bring it back.
+export async function retireMe() {
+  await set(ref(db, `retired/${me.uid}`), { name: me.name, by: me.name, at: serverTimestamp() });
+  await remove(ref(db, `status/${me.uid}`)).catch(() => {});
+}
+
+// ---- Admin: accounts ----
+export const adminRetire = (uid, name) => set(ref(db, `retired/${uid}`), { name, by: me.name, at: serverTimestamp() });
+export const adminUnretire = uid => remove(ref(db, `retired/${uid}`));
+export const adminResetNameWait = uid => set(ref(db, `users/${uid}/nameChangedAt`), null);
+
+// Renames any player. They sign in with the new name; the old one is freed. Old games keep the old name.
+export async function adminRename(uid, newName) {
+  newName = newName.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(newName)) return 'Usernames are 3 to 16 letters, numbers or underscores.';
+  const old = await getOnce(`users/${uid}/name`);
+  if (!old) return 'Player not found.';
+  if (newName === old) return 'That’s already their username.';
+  const lnew = newName.toLowerCase(), lold = old.toLowerCase();
+  const updates = { [`users/${uid}/name`]: newName, [`users/${uid}/lname`]: lnew };
+  if (lnew !== lold) {
+    const [owner, entry, oldEntry] = await Promise.all([findUser(newName, { all: true }), getOnce(`logins/${lnew}`), getOnce(`logins/${lold}`)]);
+    if ((owner && owner.uid !== uid) || (entry && entry.uid !== uid)) return 'That username is taken. Try another.';
+    // An account that was never renamed has no logins entry: its sign-in name is its first username.
+    updates[`logins/${lnew}`] = { uid, login: oldEntry?.uid === uid ? oldEntry.login : lold };
+    if (oldEntry?.uid === uid) updates[`logins/${lold}`] = null;
+  }
+  const friends = await getOnce(`friends/${uid}`).catch(() => null);
+  for (const f of Object.keys(friends || {})) updates[`friends/${f}/${uid}/name`] = newName;
+  if (retired.has(uid)) updates[`retired/${uid}/name`] = newName;
+  await update(ref(db), updates);
   return null;
 }
 
