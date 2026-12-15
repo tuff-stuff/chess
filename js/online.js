@@ -102,6 +102,8 @@ async function clearOldLobby() {
 }
 
 export const deleteChat = (room, id) => remove(ref(db, `${chatPath(room)}/${id}`));
+// Unsend: the text is removed for everyone and a note stays in its place. Keeps `at` so the lobby still clears it.
+export const unsendChat = (room, m) => set(ref(db, `${chatPath(room)}/${m.id}`), { uid: me.uid, name: m.name, at: m.at, unsent: true });
 // ---- Direct messages ----
 // dm/{a_b}/{msgId} = { uid, name, text, at }        a_b = both account ids, sorted, so each pair has one room
 // inbox/{uid}/{otherUid} = { name, text, at, from, unread }  one row per conversation, newest message only
@@ -112,6 +114,17 @@ export function sendDM(other, otherName, text) {
     [`dm/${key}/${push(ref(db, `dm/${key}`)).key}`]: { uid: me.uid, name: me.name, text, at },
     [`inbox/${me.uid}/${other}`]: { name: otherName, text, at, from: me.uid, unread: false },
     [`inbox/${other}/${me.uid}`]: { name: me.name, text, at, from: me.uid, unread: true },
+  });
+}
+// If the unsent message is the newest in the conversation, the inbox previews say so too.
+export async function unsendDM(other, m) {
+  await unsendChat(dmRoom(other), m);
+  const row = (await get(ref(db, `inbox/${me.uid}/${other}`))).val();
+  if (!row || row.from !== me.uid || row.at !== m.at) return;
+  const at = serverTimestamp(), text = '';
+  await update(ref(db), {
+    [`inbox/${me.uid}/${other}`]: { ...row, text, unsent: true },
+    [`inbox/${other}/${me.uid}`]: { name: me.name, text, at, from: me.uid, unread: false, unsent: true },
   });
 }
 export const markDMRead = other => set(ref(db, `inbox/${me.uid}/${other}/unread`), false);

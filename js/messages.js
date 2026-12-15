@@ -25,7 +25,7 @@ export function messagesView(view, other, { online, cleanups, nav }) {
   cleanups.push(online.watch(`inbox/${me}`, v => {
     const rows = Object.entries(v || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
     $('.dm-list').innerHTML = rows.length ? rows.map(([uid, c]) => `<li class="${uid === other ? 'on' : ''} ${c.unread ? 'unread' : ''}">
-      <a class="person" href="#/messages/${uid}">${avatar(c.name, 36, uid)}<span><b>${esc(c.name)}</b><span>${c.from === me ? 'You: ' : ''}${esc(clean(c.text || ''))}</span></span></a>
+      <a class="person" href="#/messages/${uid}">${avatar(c.name, 36, uid)}<span><b>${esc(c.name)}</b><span>${c.unsent ? `${c.from === me ? 'You' : esc(c.name)} unsent a message` : `${c.from === me ? 'You: ' : ''}${esc(clean(c.text || ''))}`}</span></span></a>
       <small class="muted">${timeAgo(c.at)}</small></li>`).join('') : '<li class="hint">No messages yet.</li>';
     if (other && v?.[other]?.unread) online.markDMRead(other).catch(() => {});
   }, () => { $('.dm-list').innerHTML = '<li class="hint">Could not load your messages. If this keeps happening, the site’s new database rules may not be published yet.</li>'; }));
@@ -47,7 +47,7 @@ export function messagesView(view, other, { online, cleanups, nav }) {
     if (!box) return;
     if (!name) { box.innerHTML = '<p class="hint">Player not found.</p>'; return; }
     $('.dm-who').innerHTML = `<a class="person" href="#/profile/${other}">${avatar(name, 32, other)}<b>${esc(name)}</b></a>`;
-    const chat = mountChat(box, { room: online.dmRoom(other), online, canSend: true, send: t => online.sendDM(other, name, t) });
+    const chat = mountChat(box, { room: online.dmRoom(other), online, canSend: true, send: t => online.sendDM(other, name, t), unsend: m => online.unsendDM(other, m) });
     cleanups.push(() => chat.destroy());
     box.querySelector('input')?.focus();
   }).catch(() => toast('Could not open this conversation.'));

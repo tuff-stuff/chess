@@ -111,6 +111,13 @@ await t('wipe their inbox row', remove(ref(A, 'inbox/bob/alice')), false);
 await t('message too long', dm(A, 'alice', 'alice', 'bob', 'bob', 'x'.repeat(201)), false);
 await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'bans/alice'), { name: 'alice', reason: '', by: 'x', at: now }));
 await t('banned player sends a message', dm(A, 'alice', 'alice', 'bob', 'bob'), false);
+await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'dm/alice_bob/u1'), { uid: 'bob', name: 'bob', text: 'oops', at: now }));
+await t('unsend another player.s message', set(ref(A, 'dm/alice_bob/u1'), { uid: 'bob', name: 'bob', at: now, unsent: true }), false);
+await t('unsend own message', set(ref(B, 'dm/alice_bob/u1'), { uid: 'bob', name: 'bob', at: now, unsent: true }), true);
+await t('edit an unsent message back', set(ref(B, 'dm/alice_bob/u1'), { uid: 'bob', name: 'bob', text: 'new', at: now }), false);
+await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'chat/lobby/u2'), { uid: 'bob', name: 'bob', text: 'hey', at: now }));
+await t('unsend someone else\'s lobby message', set(ref(C, 'chat/lobby/u2'), { uid: 'bob', name: 'bob', at: now, unsent: true }), false);
+await t('unsend but keep the text', set(ref(B, 'chat/lobby/u2'), { uid: 'bob', name: 'bob', text: 'hey', at: now, unsent: true }), false);
 // puzzle practice rating, Rush best score, Learn progress
 await env.withSecurityRulesDisabled(c => remove(ref(c.database(), 'bans/alice')));
 await t('first practice puzzle', set(ref(B, 'users/bob/ptrain'), { rating: 830, played: 1, solved: 1 }), true);
