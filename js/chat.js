@@ -5,7 +5,7 @@ import { sound } from './sound.js';
 // shortcut: a small word list keeps chat school-appropriate; a server-side filter would catch more creative spellings.
 const BLOCKED = ['fuck', 'shit', 'bitch', 'cunt', 'dick', 'pussy', 'nigger', 'nigga', 'faggot', 'fag', 'retard', 'slut', 'whore', 'asshole', 'bastard', 'cock', 'porn', 'rape', 'kys'];
 const BLOCK_RE = new RegExp(`\\b\\w*(${BLOCKED.join('|')})\\w*\\b`, 'gi');
-export const clean = text => text.replace(BLOCK_RE, w => '*'.repeat(w.length));
+export const clean = text => text.replace(BLOCK_RE, w => w.replace(/[aeiou]/gi, '*'));
 
 const QUICK = ['Good luck!', 'Have fun!', 'Nice move', 'Oops', 'GG', 'Thanks!', 'Rematch?'];
 
