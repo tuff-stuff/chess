@@ -2,7 +2,7 @@
 import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS, plyCount } from './logic.js';
 import { sound } from './sound.js';
 import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg, bannerStyle } from './ui.js';
-import { BOTS, BOT_TCS, bot as botById } from './bots.js';
+import { BOTS, BOT_TCS, BEATABLE, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
 import { GameView, canMateAfter, savedBotGame } from './game.js';
 import { mountChat, clean } from './chat.js';
@@ -768,6 +768,7 @@ function botsView() {
   const paintSetup = () => {
     const b = botById(sel), r = rec()[b.id];
     setup.innerHTML = `
+      ${b.tag ? `<span class="bs-tag">★ ${esc(b.tag)}</span>` : ''}
       <div class="bs-head">${avatar(b.name, 84, b.look)}<div><h2>${esc(b.name)}</h2><span class="bs-rating">${b.rating}</span></div></div>
       <p class="bs-blurb">${esc(b.blurb)}</p>
       ${r ? `<p class="bs-rec">You: <span class="w">${r.w || 0}W</span> <span class="l">${r.l || 0}L</span> <span class="d">${r.d || 0}D</span></p>` : ''}
@@ -862,7 +863,7 @@ function leaderboard() {
 
 // Profiles open by username (#/profile/Maya) or by account id; the address bar always shows the username.
 // ---------- achievements ----------
-const BOT_IDS = BOTS.map(b => b.id);
+const BOT_IDS = BEATABLE;
 function badgesCard(u, mine) {
   const list = achievements(u, BOT_IDS);
   const got = list.filter(a => a.got).length;

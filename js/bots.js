@@ -1,4 +1,5 @@
-// The bots: eight medieval characters from total beginner to club strength, all powered by js/engine.js.
+// The bots: eight medieval characters from total beginner to club strength, all powered by js/engine.js,
+// plus Netanyahu (also the Game Review coach), who plays at full Stockfish strength and talks the whole game.
 // Ratings are rough guides; weaker bots search shallower, add noise to their judgement and sometimes blunder.
 // Ids are older names kept so wins already saved on profiles (and the frames they unlock) still count.
 
@@ -51,7 +52,27 @@ export const BOTS = [
     cfg: { depth: 64, noise: 0, blunder: 0, timeMs: 5000, book: true },
     hi: 'Your kingdom is mine.', win: 'As expected. GG', lose: 'Impossible… a true knight of TGS!',
   },
+  {
+    // Full Stockfish strength. His rating is kept a mystery on purpose.
+    id: 'netanyahu', name: 'Netanyahu', rating: '????', look: { k: 'img', src: 'img/coach/netanyahu.webp', c: 'ink' },
+    tag: 'Most requested', boss: true, stockfish: true,
+    blurb: 'The coach from Game Review. Nobody knows how strong he really is. Maybe you’ll be the one to find out.',
+    cfg: { timeMs: 1500 },
+    hi: 'So you’re the one who wanted to play me. Alright. Show me.', win: 'gg. Go check your review, there’s a lot in there.', lose: 'Well. I didn’t see that coming. Good game.',
+    // Lines while playing, picked by what just happened (see botTalk in game.js).
+    talk: {
+      mate: ['gg, go next.', 'You see what’s coming, right?', 'Look at your king. Then look again.', 'This is almost over.'],
+      blunder: ['Free real estate.', 'You just left that there?', 'Did you mean to do that?', 'Bro.', 'That one’s going in the highlight reel.', 'Thanks, I’ll take that.'],
+      check: ['Check.', 'Check. Where’s he going to go?', 'Check again.'],
+      capture: ['Mine now.', 'Had plans for that? Too bad.', 'Your side of the board is looking empty.'],
+      winning: ['You can still resign, you know.', 'This is getting kind of sad.', 'I’m not even trying.', 'Want to talk about it?', 'Still want to keep going?'],
+      idle: ['Hm. Okay.', 'Interesting choice.', 'Called it.', 'Sure, why not.', 'You’re overthinking it.', 'Is that really the plan?', 'Yeah, no.'],
+    },
+  },
 ];
+
+// Bots that count for the "beat every bot" badge. Netanyahu is a bonus: beating him isn't needed for it.
+export const BEATABLE = BOTS.filter(b => !b.boss).map(b => b.id);
 
 export const bot = id => BOTS.find(b => b.id === id) || BOTS[0];
 
