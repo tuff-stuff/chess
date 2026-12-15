@@ -9,8 +9,8 @@ export const clean = text => text.replace(BLOCK_RE, w => w.replace(/[aeiou]/gi, 
 
 const QUICK = ['Good luck!', 'Have fun!', 'Nice move', 'Oops', 'GG', 'Thanks!', 'Rematch?'];
 
-// opts: { room, online, canSend: bool, quick: bool, onUnread(n), send(text) to replace the normal send }
-export function mountChat(el, { room, online, canSend, quick = false, onUnread, send: sendText = t => online.sendChat(room, t) }) {
+// opts: { room, online, canSend: bool, quick: bool, onUnread(n), send(text) and unsend(msg) to replace the normal ones }
+export function mountChat(el, { room, online, canSend, quick = false, onUnread, send: sendText = t => online.sendChat(room, t), unsend = m => online.unsendChat(room, m) }) {
   el.classList.add('chat');
   el.innerHTML = `
     <ol class="chat-log" aria-live="polite"><li class="hint">No messages yet. Say hi.</li></ol>
@@ -21,11 +21,14 @@ export function mountChat(el, { room, online, canSend, quick = false, onUnread, 
   const log = el.querySelector('.chat-log');
   let first = true, lastSent = 0, unread = 0, seen = 0;
 
+  let byId = {};
   const unsub = online.watchChat(room, 60, msgs => {
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    byId = Object.fromEntries(msgs.map(m => [m.id, m]));
     log.innerHTML = msgs.length ? msgs.map(m => {
       const mine = m.uid === online.me.uid;
-      return `<li class="${mine ? 'mine' : ''}">${mine ? '' : avatar(m.name, 26, m.uid)}<div><span class="chat-meta"><b>${esc(m.name)}</b> ${timeAgo(m.at)}</span><p>${esc(clean(m.text))}</p></div>${online.me.admin ? `<button class="chat-del" data-del="${m.id}" title="Delete message (admin)" aria-label="Delete message">×</button>` : ''}</li>`;
+      if (m.unsent) return `<li class="${mine ? 'mine' : ''} chat-unsent">${mine ? '' : avatar(m.name, 26, m.uid)}<div><p>${mine ? 'You' : esc(m.name)} unsent a message</p></div></li>`;
+      return `<li class="${mine ? 'mine' : ''}">${mine ? '' : avatar(m.name, 26, m.uid)}<div><span class="chat-meta"><b>${esc(m.name)}</b> ${timeAgo(m.at)}</span><p>${esc(clean(m.text))}</p></div>${mine ? `<button class="chat-unsend" data-unsend="${m.id}" title="Unsend" aria-label="Unsend this message">↶</button>` : ''}${online.me.admin ? `<button class="chat-del" data-del="${m.id}" title="Delete message (admin)" aria-label="Delete message">×</button>` : ''}</li>`;
     }).join('') : '<li class="hint">No messages yet. Say hi.</li>';
     if (first || atBottom) log.scrollTop = log.scrollHeight;
     const fresh = msgs.filter(m => m.uid !== online.me.uid).length;
@@ -50,7 +53,12 @@ export function mountChat(el, { room, online, canSend, quick = false, onUnread, 
     send(input.value);
     input.value = '';
   });
-  log.addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b) online.deleteChat(room, b.dataset.del).catch(() => {}); });
+  log.addEventListener('click', e => {
+    const b = e.target.closest('[data-del]');
+    if (b) online.deleteChat(room, b.dataset.del).catch(() => {});
+    const u = e.target.closest('[data-unsend]');
+    if (u && byId[u.dataset.unsend] && confirm('Unsend this message? It will be removed for everyone.')) unsend(byId[u.dataset.unsend]).catch(() => log.insertAdjacentHTML('beforeend', '<li class="hint">Couldn’t unsend that message.</li>'));
+  });
   el.querySelector('.chat-quick')?.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) send(b.textContent); });
 
   return {

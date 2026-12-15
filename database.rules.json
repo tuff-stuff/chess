@@ -160,8 +160,8 @@
       "$room": {
         ".read": "auth != null",
         "$msg": {
-          ".write": "auth != null && (($room === 'lobby' && !newData.exists() && data.child('at').val() < now - 43200000) || (!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid)))",
-          ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now"
+          ".write": "auth != null && ((data.exists() && newData.exists() && data.child('uid').val() === auth.uid && !data.child('unsent').exists()) || ($room === 'lobby' && !newData.exists() && data.child('at').val() < now - 43200000) || (!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid)))",
+          ".validate": "(newData.child('unsent').val() === true && newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('at').val() === data.child('at').val() && !newData.child('text').exists()) || (newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now && !newData.child('unsent').exists())"
         },
         ".indexOn": [
           "at"
@@ -228,8 +228,8 @@
       "$tid": {
         ".read": "auth != null",
         "$msg": {
-          ".write": "auth != null && ((!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && (root.child('tournaments').child($tid).child('players').child(auth.uid).exists() || root.child('tournaments').child($tid).child('host').val() === auth.uid)))",
-          ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now"
+          ".write": "auth != null && ((data.exists() && newData.exists() && data.child('uid').val() === auth.uid && !data.child('unsent').exists()) || (!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && (root.child('tournaments').child($tid).child('players').child(auth.uid).exists() || root.child('tournaments').child($tid).child('host').val() === auth.uid)))",
+          ".validate": "(newData.child('unsent').val() === true && newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('at').val() === data.child('at').val() && !newData.child('text').exists()) || (newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now && !newData.child('unsent').exists())"
         }
       }
     },
@@ -292,8 +292,8 @@
       "$pair": {
         ".read": "auth != null && ($pair.beginsWith(auth.uid + '_') || $pair.endsWith('_' + auth.uid))",
         "$msg": {
-          ".write": "auth != null && ((!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && ($pair.beginsWith(auth.uid + '_') || $pair.endsWith('_' + auth.uid))))",
-          ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now"
+          ".write": "auth != null && ((data.exists() && newData.exists() && data.child('uid').val() === auth.uid && !data.child('unsent').exists()) || (!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && ($pair.beginsWith(auth.uid + '_') || $pair.endsWith('_' + auth.uid))))",
+          ".validate": "(newData.child('unsent').val() === true && newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('at').val() === data.child('at').val() && !newData.child('text').exists()) || (newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now && !newData.child('unsent').exists())"
         }
       }
     },
@@ -313,7 +313,7 @@
             ".validate": "newData.isNumber() && newData.val() <= now"
           },
           "$any": {
-            ".validate": "$any === 'from' || $any === 'unread'"
+            ".validate": "$any === 'from' || $any === 'unread' || ($any === 'unsent' && newData.val() === true)"
           }
         }
       }
