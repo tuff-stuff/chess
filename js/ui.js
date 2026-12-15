@@ -48,6 +48,7 @@ function avHtml(n, size, look, uid) {
   let ready = !uid || looks.has(uid);
   if (look?.k === 'emoji' && look.e) inner = `<span class="av-e">${esc(look.e)}</span>`;
   else if (look?.k === 'piece' && AV_PIECES.includes(look.p)) inner = `<i class="av-p p-${look.p}"></i>`;
+  else if (look?.k === 'img' && /^img\/[\w/-]+\.webp$/.test(look.src || '')) inner = `<img src="${look.src}" alt="" draggable="false">`; // site pictures, e.g. the coach
   else if (look?.k === 'photo') {
     const url = look.url || (uid && photos.get(uid)?.v === look.v ? photos.get(uid).url : null);
     if (url && PHOTO_RE.test(url)) inner = `<img src="${url}" alt="" draggable="false">`;

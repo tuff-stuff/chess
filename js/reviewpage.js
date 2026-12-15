@@ -1,4 +1,4 @@
-// Game Review: Coach Juniper goes through a finished game move by move, with an evaluation bar,
+// Game Review: Grandaddy Netanyahu, the coach, goes through a finished game move by move, with an evaluation bar,
 // move classifications, accuracy, an evaluation graph, best-move arrows and "retry" for your mistakes.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
@@ -10,7 +10,8 @@ import { REASONS } from './logic.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
-export const COACH = { name: 'Coach Juniper', look: { k: 'emoji', e: '🦉', c: 'aurora' } };
+// Also meant to be the teacher bot later on.
+export const COACH = { name: 'Grandaddy Netanyahu', look: { k: 'img', src: 'img/coach/grandaddy.webp', c: 'ink' } };
 
 // Move-class icons drawn by friends of TGS Chess, in img/review/.
 const badge = cls => `<img class="cls-ic" src="img/review/${cls}.png" alt="${CLASSES[cls].sym}" title="${CLASSES[cls].name}" draggable="false">`;
@@ -218,7 +219,7 @@ export function reviewView(view, game, { cleanups }) {
     board.setPosition(m.fenBefore, { lastMove: null, animate: true });
     board.setBadge(null);
     board.arrows.clear(); board.renderArrows();
-    coachSay(`Find a better move for ${m.color === 'w' ? 'White' : 'Black'}. You played ${esc(m.san)} here.`);
+    coachSay(`Back to this position. You played ${esc(m.san)}. Find a better move for ${m.color === 'w' ? 'White' : 'Black'}.`);
     paintButtons();
   }
 
@@ -233,7 +234,7 @@ export function reviewView(view, game, { cleanups }) {
     r.tries++;
     let good = uci === evals[r.i].move;
     if (!good) {
-      coachSay('Hmm, let me check that…');
+      coachSay('Let me study that…');
       const a = await engine.ask({ analyze: true, fen: START, moves: [...game.moves.slice(0, r.i), uci], timeMs: 500 });
       if (!a || retry !== r) return;
       good = winPct(results[r.i].bestCp) - winPct(-toCp(a)) < 2.5;
@@ -241,10 +242,10 @@ export function reviewView(view, game, { cleanups }) {
     if (good) {
       r.done = true;
       sound.play('win');
-      coachSay(`<b>That’s it!</b> ${esc(m.san)} ${uci === evals[r.i].move ? 'is the best move.' : 'works just as well.'}`, uci === evals[r.i].move ? 'best' : 'excellent');
+      coachSay(`<b>Well done.</b> ${esc(m.san)} ${uci === evals[r.i].move ? 'is the best move.' : 'works just as well.'}`, uci === evals[r.i].move ? 'best' : 'excellent');
     } else {
       sound.play('illegal');
-      coachSay(`Not quite. ${esc(m.san)} isn’t the fix. <button class="link" data-act="retry-again">Try again</button> or <button class="link" data-act="answer">show the answer</button>.`);
+      coachSay(`Not that one. ${esc(m.san)} doesn’t solve the problem. <button class="link" data-act="retry-again">Try again</button> or <button class="link" data-act="answer">show the answer</button>.`);
       r.done = true;
     }
   }
