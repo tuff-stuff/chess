@@ -587,7 +587,10 @@ export class GameView {
     } else {
       status = `<div class="note">${this.turn === mine ? '<b>Your move</b>' : 'Waiting for your opponent'}</div>`;
     }
-    if (this.botDef) status = `<div class="bot-say">${avatar(this.botDef.name, 36, this.botDef.look)}<p><b>${esc(this.botDef.name)}</b> ${esc(this.botLine)}</p></div>` + status;
+    // The bubble pops in only when the bot says something new, not every time this box redraws.
+    const fresh = this.botLine !== this.shownLine;
+    this.shownLine = this.botLine;
+    if (this.botDef) status = `<div class="bot-say">${avatar(this.botDef.name, 36, this.botDef.look)}<p${fresh ? ' class="fresh"' : ''}><b>${esc(this.botDef.name)}</b> ${esc(this.botLine)}</p></div>` + status;
     body.innerHTML = status;
 
     if (g.status === 'over' && this.botDef) {
