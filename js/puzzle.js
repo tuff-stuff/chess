@@ -39,3 +39,30 @@ export function liveStreak(p, key) {
   if (!p?.last) return 0;
   return dayNumber(key) - dayNumber(p.last) <= 1 ? p.streak || 0 : 0;
 }
+
+// ---------- practice and Puzzle Rush ----------
+
+export const BANDS = [400, 800, 1200, 1600, 2000, 2400]; // data/practice/<band>.json holds ratings band..band+400
+export const bandFor = r => BANDS.reduce((b, x) => (r >= x ? x : b), BANDS[0]);
+
+// Your puzzle rating after a puzzle: Elo against the puzzle's rating, bigger steps for your first 20.
+export function puzzleRatingAfter(rating, played, puzzleRating, won) {
+  const k = played < 20 ? 40 : 20;
+  const expected = 1 / (1 + 10 ** ((puzzleRating - rating) / 400));
+  return Math.max(100, Math.min(3200, Math.round(rating + k * ((won ? 1 : 0) - expected))));
+}
+
+// A puzzle near `rating` you haven't seen, optionally of one theme. rand is for tests.
+export function pickPuzzle(list, rating, { theme = null, seen = new Set(), rand = Math.random } = {}) {
+  const pool = list.filter(p => !seen.has(p.id) && (!theme || p.themes.includes(theme)));
+  if (!pool.length) return null;
+  for (const spread of [100, 200, 400, 5000]) {
+    const near = pool.filter(p => Math.abs(p.rating - rating) <= spread);
+    if (near.length) return near[Math.floor(rand() * near.length)];
+  }
+  return null;
+}
+
+// Puzzle Rush: puzzles get harder as you go, starting easy.
+export const RUSH_SECONDS = 180, RUSH_LIVES = 3;
+export const rushRating = solved => 500 + solved * 60;

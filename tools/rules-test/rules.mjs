@@ -111,6 +111,18 @@ await t('wipe their inbox row', remove(ref(A, 'inbox/bob/alice')), false);
 await t('message too long', dm(A, 'alice', 'alice', 'bob', 'bob', 'x'.repeat(201)), false);
 await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'bans/alice'), { name: 'alice', reason: '', by: 'x', at: now }));
 await t('banned player sends a message', dm(A, 'alice', 'alice', 'bob', 'bob'), false);
+// puzzle practice rating, Rush best score, Learn progress
+await env.withSecurityRulesDisabled(c => remove(ref(c.database(), 'bans/alice')));
+await t('first practice puzzle', set(ref(B, 'users/bob/ptrain'), { rating: 830, played: 1, solved: 1 }), true);
+await t('practice rating jumps too far', set(ref(B, 'users/bob/ptrain'), { rating: 1500, played: 2, solved: 2 }), false);
+await t('practice played skips ahead', set(ref(B, 'users/bob/ptrain'), { rating: 850, played: 9, solved: 2 }), false);
+await t('practice next puzzle', set(ref(B, 'users/bob/ptrain'), { rating: 815, played: 2, solved: 1 }), true);
+await t('rush score', set(ref(B, 'rush/bob'), { name: 'bob', score: 12, at: serverTimestamp() }), true);
+await t('rush lower score', set(ref(B, 'rush/bob'), { name: 'bob', score: 8, at: serverTimestamp() }), false);
+await t('rush impossible score', set(ref(B, 'rush/bob'), { name: 'bob', score: 500, at: serverTimestamp() }), false);
+await t('rush score for someone else', set(ref(B, 'rush/alice'), { name: 'alice', score: 20, at: serverTimestamp() }), false);
+await t('finish a lesson', set(ref(B, 'users/bob/learn/t-fork'), true), true);
+await t('odd lesson value', set(ref(B, 'users/bob/learn/t-fork'), 'yes'), false);
 console.log(`\n${pass} passed, ${fail} failed`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

@@ -82,6 +82,26 @@
           "f": {
             ".validate": "newData.val() === 'none' || newData.val() === 'mint' || newData.val() === 'champion' || (newData.val() === 'silver' && newData.parent().parent().child('stats').child('played').val() >= 10) || (newData.val() === 'gold' && newData.parent().parent().child('stats').child('wins').val() >= 25) || (newData.val() === 'flame' && newData.parent().parent().child('stats').child('bestStreak').val() >= 5) || (newData.val() === 'leaf' && newData.parent().parent().child('bots').child('fern').child('w').val() > 0) || (newData.val() === 'oak' && newData.parent().parent().child('bots').child('oak').child('w').val() > 0) || (newData.val() === 'redwood' && newData.parent().parent().child('bots').child('redwood').child('w').val() > 0) || (newData.val() === 'peasant' && newData.parent().parent().child('bots').child('sprout').child('w').val() > 0) || (newData.val() === 'troll' && newData.parent().parent().child('bots').child('clover').child('w').val() > 0) || (newData.val() === 'elf' && newData.parent().parent().child('bots').child('willow').child('w').val() > 0) || (newData.val() === 'dragon' && newData.parent().parent().child('bots').child('dragon').child('w').val() > 0)"
           }
+        },
+        "ptrain": {
+          ".validate": "newData.hasChildren(['rating', 'played', 'solved']) && (root.child('admins').child(auth.uid).val() === true || (newData.child('played').val() === (data.child('played').exists() ? data.child('played').val() : 0) + 1 && (newData.child('solved').val() === (data.child('solved').exists() ? data.child('solved').val() : 0) || newData.child('solved').val() === (data.child('solved').exists() ? data.child('solved').val() : 0) + 1) && newData.child('rating').val() - (data.child('rating').exists() ? data.child('rating').val() : 800) <= 40 && (data.child('rating').exists() ? data.child('rating').val() : 800) - newData.child('rating').val() <= 40))",
+          "rating": {
+            ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 3200"
+          },
+          "played": {
+            ".validate": "newData.isNumber()"
+          },
+          "solved": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        },
+        "learn": {
+          "$id": {
+            ".validate": "newData.val() === true && $id.matches(/^[a-z0-9-]{1,40}$/)"
+          }
         }
       }
     },
@@ -295,6 +315,19 @@
           "$any": {
             ".validate": "$any === 'from' || $any === 'unread'"
           }
+        }
+      }
+    },
+    "rush": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "score"
+      ],
+      "$uid": {
+        ".write": "auth != null && ((auth.uid === $uid && !root.child('bans').child(auth.uid).exists() && newData.exists()) || (root.child('admins').child(auth.uid).val() === true && !newData.exists()))",
+        ".validate": "newData.hasChildren(['name', 'score', 'at']) && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now && newData.child('score').isNumber() && newData.child('score').val() % 1 === 0 && newData.child('score').val() >= 1 && newData.child('score').val() <= 60 && (!data.exists() || newData.child('score').val() > data.child('score').val())",
+        "$other": {
+          ".validate": "$other === 'name' || $other === 'score' || $other === 'at'"
         }
       }
     }

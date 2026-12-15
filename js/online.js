@@ -143,6 +143,11 @@ export async function savePuzzle(key, clean) {
   await set(ref(db, `puzzleSolves/${key}/${me.uid}`), { name: me.name, at: serverTimestamp(), clean: !!clean });
 }
 
+// Puzzle practice rating: users/{uid}/ptrain = { rating, played, solved }. Rush: rush/{uid} = { name, score, at }, your best only.
+export const saveLearn = id => set(ref(db, `users/${me.uid}/learn/${id}`), true); // finished Learn lessons
+export const savePuzzleTraining = t => set(ref(db, `users/${me.uid}/ptrain`), t);
+export const saveRush = score => set(ref(db, `rush/${me.uid}`), { name: me.name, score, at: serverTimestamp() });
+
 // ---- Creating and joining games ----
 
 function seat(color, uid, name, profile, cat) {
