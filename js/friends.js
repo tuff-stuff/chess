@@ -81,8 +81,8 @@ export function friendsView(view, { online, cleanups, challenge }) {
     }
   });
 
-  cleanups.push(online.watch(`friends/${me}`, v => { friends = v || {}; paint(); }));
-  cleanups.push(online.watch(`friendReqs/${me}`, v => { reqs = v || {}; paint(); }));
+  cleanups.push(online.watch(`friends/${me}`, v => { friends = online.withoutRetired(v); paint(); }));
+  cleanups.push(online.watch(`friendReqs/${me}`, v => { reqs = online.withoutRetired(v); paint(); }));
   cleanups.push(online.watch(`friendSent/${me}`, v => { sent = v || {}; paint(); }));
   cleanups.push(online.watch('status', v => { status = v || {}; paint(); }));
 }

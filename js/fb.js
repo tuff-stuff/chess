@@ -55,6 +55,12 @@ export async function signIn(name, pw) {
 // The sign-in name behind the current account (its original username).
 export const loginName = () => auth.currentUser?.email?.split('@')[0] || null;
 
+// Throws if the password is wrong (Firebase's way to ask "is it really you?").
+export async function checkPassword(pw) {
+  const u = auth.currentUser;
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, toPassword(pw)));
+}
+
 // Firebase wants a fresh sign-in before a password change, so check the current one first.
 export async function changePassword(current, next) {
   const u = auth.currentUser;

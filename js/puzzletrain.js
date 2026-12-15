@@ -187,7 +187,8 @@ export function rushView(view, { online, cleanups }) {
   paintBest();
   if (signedIn) {
     online.getOnce(`rush/${online.me.uid}/score`).then(s => { if (s > best) { best = s; keep('rush-best', best); paintBest(); } }).catch(() => {});
-    cleanups.push(online.watchQuery('rush', 'score', 10, rows => {
+    cleanups.push(online.watchQuery('rush', 'score', 15, all => {
+      const rows = online.notRetired(all).slice(0, 10);
       $('.rush-top').innerHTML = rows.length ? `<h2>School top 10</h2><ol class="rush-list">${rows.map(r => `<li><a class="person" href="#/profile/${r.id}">${avatar(r.name, 26, r.id)}<b>${esc(r.name)}</b></a><span>${r.score}</span></li>`).join('')}</ol>` : '<h2>School top 10</h2><p class="hint">No scores yet. Be the first!</p>';
     }, () => { $('.rush-top').innerHTML = ''; }));
   }

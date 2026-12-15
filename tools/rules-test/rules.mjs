@@ -130,6 +130,18 @@ await t('rush impossible score', set(ref(B, 'rush/bob'), { name: 'bob', score: 5
 await t('rush score for someone else', set(ref(B, 'rush/alice'), { name: 'alice', score: 20, at: serverTimestamp() }), false);
 await t('finish a lesson', set(ref(B, 'users/bob/learn/t-fork'), true), true);
 await t('odd lesson value', set(ref(B, 'users/bob/learn/t-fork'), 'yes'), false);
+// retiring accounts; admins rename players
+await seed();
+await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'admins/alice'), true));
+const ret = name => ({ name, by: name, at: serverTimestamp() });
+await t('retire your own account', set(ref(B, 'retired/bob'), ret('bob')), true);
+await t('bring back your own account', remove(ref(B, 'retired/bob')), false);
+await t('retire someone else', set(ref(C, 'retired/alice'), ret('alice')), false);
+await t('admin brings an account back', remove(ref(A, 'retired/bob')), true);
+await t('admin retires an account', set(ref(A, 'retired/bob'), { name: 'bob', by: 'alice', at: serverTimestamp() }), true);
+await t('admin renames a player', update(ref(A), { 'users/bob/name': 'robert', 'users/bob/lname': 'robert', 'logins/robert': { uid: 'bob', login: 'bob' } }), true);
+await t('player moves someone else\'s sign-in name', set(ref(C, 'logins/robert'), { uid: 'cara', login: 'cara' }), false);
+await t('player renames someone else', update(ref(C), { 'users/bob/name': 'bobby', 'users/bob/lname': 'bobby', 'logins/bobby': { uid: 'bob', login: 'bob' } }), false);
 console.log(`\n${pass} passed, ${fail} failed`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

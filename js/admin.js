@@ -1,7 +1,7 @@
 // Admin page: bug and idea reports, players (ban, remove photo/banner/bio), games, uploaded images,
 // lobby chat and tournaments. Only accounts listed under admins/ in the database can open it,
 // and the database rules refuse these actions from anyone else.
-import { esc, avatar, toast, timeAgo, bannerBg } from './ui.js';
+import { esc, avatar, toast, timeAgo, bannerBg, confirmClick } from './ui.js';
 import { START_RATING, CATEGORIES, tc, label, REASONS } from './logic.js';
 import { GITHUB_REPO } from './report-config.js';
 import { watchList, WATCH } from './watch.js';
@@ -34,13 +34,6 @@ export function adminView(view, { online, cleanups, nav }) {
   cleanups.push(() => stop?.());
   const failed = () => { pane.innerHTML = '<div class="empty"><h3>The database refused</h3><p class="muted">Publish the latest database.rules.json in Firebase, and check your account is listed under <b>admins</b>.</p></div>'; };
 
-  // A button that needs a second click to confirm.
-  const confirmClick = (b, label = 'Sure?') => {
-    if (b.dataset.sure === '1') return true;
-    b.dataset.sure = '1'; b.dataset.label = b.textContent; b.textContent = label; b.classList.add('btn-danger');
-    setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = b.dataset.label; b.classList.remove('btn-danger'); } }, 3000);
-    return false;
-  };
   const run = async (p, done) => { try { await p; if (done) toast(done); } catch (e) { console.error(e); toast('That didn’t work. Are the latest database rules published?'); } };
 
   // ---------- reports ----------
@@ -84,11 +77,12 @@ export function adminView(view, { online, cleanups, nav }) {
 
   // ---------- players ----------
   function players() {
-    let bans = {};
+    let bans = {}, retiredNow = {};
     pane.innerHTML = `
       <div class="card ad-find"><form class="fr-row" novalidate><input name="q" aria-label="Find a player by username" placeholder="Find a player by username" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="btn btn-primary">Find</button></form></div>
       <div class="ad-player"></div>
-      <div class="card"><h2>Banned players</h2><ul class="people ad-bans"><li class="hint">Loading…</li></ul></div>`;
+      <div class="card"><h2>Banned players</h2><ul class="people ad-bans"><li class="hint">Loading…</li></ul></div>
+      <div class="card"><h2>Retired accounts</h2><ul class="people ad-retired"><li class="hint">Loading…</li></ul></div>`;
     const box = pane.querySelector('.ad-player');
     let unsubUser = null;
     const open = (uid) => {
@@ -96,10 +90,10 @@ export function adminView(view, { online, cleanups, nav }) {
       unsubUser = online.watch(`users/${uid}`, async u => {
         if (!u) { box.innerHTML = '<p class="hint">Player not found.</p>'; return; }
         const [photo, banner] = await Promise.all([online.getOnce(`photos/${uid}`).catch(() => null), online.getOnce(`banners/${uid}`).catch(() => null)]);
-        const ban = bans[uid];
+        const ban = bans[uid], ret = retiredNow[uid];
         box.innerHTML = `<div class="card ad-pcard" data-uid="${uid}" data-name="${esc(u.name)}">
           <div class="ad-pbanner" style="background:${banner?.d ? `url('${banner.d}') center/cover` : bannerBg(u.custom?.banner === 'photo' ? null : u.custom?.banner)}"></div>
-          <div class="ad-phead">${avatar(u.name, 64, uid)}<div><h2><a href="#/profile/${uid}">${esc(u.name)}</a>${ban ? '<span class="ad-banned">Banned</span>' : ''}</h2>
+          <div class="ad-phead">${avatar(u.name, 64, uid)}<div><h2><a href="#/profile/${uid}">${esc(u.name)}</a>${ban ? '<span class="ad-banned">Banned</span>' : ''}${ret ? '<span class="ad-banned">Retired</span>' : ''}</h2>
             <p class="muted small">Joined ${u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '?'} · ${u.stats?.played || 0} games · ${CATEGORIES.map(c => `${c} ${u.ratings?.[c] ?? START_RATING}`).join(' · ')}</p>
             <p class="ad-bio">${u.custom?.bio ? `“${esc(u.custom.bio)}”` : '<span class="muted">No bio</span>'}</p></div></div>
           <div class="ad-imgs">
@@ -113,14 +107,34 @@ export function adminView(view, { online, cleanups, nav }) {
             ${uid === online.me.uid ? '' : ban ? '<button class="btn btn-primary" data-unban>Unban</button>' : '<input class="ad-reason" aria-label="Ban reason" placeholder="Reason (they will see it)" maxlength="120"><button class="btn btn-danger" data-ban>Ban</button>'}
           </div>
           ${ban ? `<p class="muted small">Banned ${timeAgo(ban.at)} by ${esc(ban.by)}${ban.reason ? `: “${esc(ban.reason)}”` : ''}</p>` : ''}
+          <h3>Account</h3>
+          <form class="fr-row ad-rename" novalidate><input name="name" aria-label="New username" placeholder="New username" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(u.name)}"><button class="btn">Change username</button></form>
+          <p class="muted small">They sign in with the new name from then on. Their old games keep the old name.</p>
+          <div class="ad-actions">
+            <button class="btn" data-name-wait ${u.nameChangedAt ? '' : 'disabled'}>Let them rename now</button>
+            ${uid === online.me.uid ? '' : ret ? '<button class="btn btn-primary" data-unretire>Bring back account</button>' : '<button class="btn btn-danger" data-retire>Retire account</button>'}
+          </div>
+          ${ret ? `<p class="muted small">Retired ${timeAgo(ret.at)}${ret.by === ret.name ? ' by themselves' : ` by ${esc(ret.by)}`}. It’s hidden from search, leaderboards and friends lists, and they can’t sign in.</p>` : ''}
         </div>`;
       }, failed);
     };
-    pane.querySelector('form').onsubmit = async e => {
+    pane.onsubmit = async e => {
+      if (!e.target.matches('.ad-rename')) return;
+      e.preventDefault();
+      const card = e.target.closest('.ad-pcard'), btn = e.target.querySelector('button');
+      btn.disabled = true;
+      try {
+        const why = await online.adminRename(card.dataset.uid, e.target.name.value);
+        toast(why || `Renamed to ${e.target.name.value.trim()}.`);
+      } catch (ex) { console.error(ex); toast('That didn’t work. Are the latest database rules published?'); }
+      btn.disabled = false;
+    };
+    pane.querySelector('.ad-find form').onsubmit = async e => {
+      e.stopPropagation();
       e.preventDefault();
       const q = e.target.q.value.trim();
       if (!q) return;
-      const u = await online.findUser(q).catch(() => null);
+      const u = await online.findUser(q, { all: true }).catch(() => null);
       if (!u) { box.innerHTML = `<p class="hint">No player called “${esc(q)}”.</p>`; return; }
       open(u.uid);
     };
@@ -137,6 +151,9 @@ export function adminView(view, { online, cleanups, nav }) {
       if ('rmBio' in b.dataset && confirmClick(b)) run(online.adminClearBio(uid), 'Bio cleared.');
       if ('ban' in b.dataset && confirmClick(b, `Ban ${name}?`)) run(online.banUser(uid, name, card.querySelector('.ad-reason')?.value.trim()), `${name} is banned.`);
       if ('unban' in b.dataset) run(online.unbanUser(uid), `${name} is unbanned.`);
+      if ('retire' in b.dataset && confirmClick(b, `Retire ${name}?`)) run(online.adminRetire(uid, name), `${name}’s account is retired.`);
+      if ('unretire' in b.dataset) run(online.adminUnretire(uid), `${name}’s account is back.`);
+      if ('nameWait' in b.dataset) run(online.adminResetNameWait(uid), `${name} can change their username now.`);
     };
     const stopBans = online.watch('bans', v => {
       bans = v || {};
@@ -145,7 +162,14 @@ export function adminView(view, { online, cleanups, nav }) {
       const open1 = box.querySelector('.ad-pcard');
       if (open1) open(open1.dataset.uid);
     }, failed);
-    return () => { stopBans(); unsubUser?.(); };
+    const stopRetired = online.watch('retired', v => {
+      retiredNow = v || {};
+      const list = Object.entries(retiredNow);
+      pane.querySelector('.ad-retired').innerHTML = list.length ? list.map(([uid, r]) => `<li>${avatar(r.name, 32, uid)}<a class="person" href="#" data-open="${uid}"><b>${esc(r.name)}</b><span>${timeAgo(r.at)}${r.by === r.name ? ' · by themselves' : ` · by ${esc(r.by)}`}</span></a></li>`).join('') : '<li class="hint">No retired accounts.</li>';
+      const open1 = box.querySelector('.ad-pcard');
+      if (open1) open(open1.dataset.uid);
+    }, failed);
+    return () => { stopBans(); stopRetired(); unsubUser?.(); };
   }
 
   // ---------- games ----------
