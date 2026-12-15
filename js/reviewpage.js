@@ -1,4 +1,4 @@
-// Game Review: Netanyahu, the coach, goes through a finished game move by move, with an evaluation bar,
+// Game Review: Magnus, the coach, goes through a finished game move by move, with an evaluation bar,
 // move classifications, accuracy, an evaluation graph, best-move arrows and "retry" for your mistakes.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
@@ -11,7 +11,7 @@ import { REASONS } from './logic.js';
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 // Also meant to be the teacher bot later on.
-export const COACH = { name: 'Netanyahu', look: { k: 'img', src: 'img/coach/netanyahu.webp', c: 'ink' } };
+export const COACH = { name: 'Magnus', look: { k: 'img', src: 'img/coach/magnus.webp', c: 'ink' } };
 
 // Move-class icons drawn by friends of TGS Chess, in img/review/.
 const badge = cls => `<img class="cls-ic" src="img/review/${cls}.png" alt="${CLASSES[cls].sym}" title="${CLASSES[cls].name}" draggable="false">`;

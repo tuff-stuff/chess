@@ -8,9 +8,9 @@ import { mountChat } from './chat.js';
 import { Engine } from './bots.js';
 import { Stockfish } from './stockfish.js';
 
-// Netanyahu plays with Stockfish; this gives it the bots' Engine shape (ask -> uci) and keeps the last evaluation for his talk.
+// The top bots play with Stockfish (at their rating, or full strength for Netanyahu); this gives it the bots' Engine shape (ask -> uci) and keeps the last evaluation for his talk.
 class FullStrength {
-  constructor() { this.sf = new Stockfish(); this.last = null; }
+  constructor(elo) { this.sf = new Stockfish(elo); this.last = null; }
   async ask(job) { const r = await this.sf.ask({ fen: job.fen, moves: job.moves, timeMs: job.timeMs, depth: 30 }); this.last = r; return r?.move || null; }
   cancel() {} // shortcut: a running search finishes (at most timeMs) and its answer is ignored
   destroy() { this.sf.destroy(); }
@@ -106,7 +106,7 @@ export class GameView {
           [h === 'w' ? 'white' : 'black']: human.uid, [`${h}Name`]: human.name, [`${h}Look`]: human.look,
           [other === 'w' ? 'white' : 'black']: 'bot', [`${other}Name`]: b.name, [`${other}Look`]: b.look, [`${other}Rating`]: b.rating,
         });
-        this.engine = b.stockfish ? new FullStrength() : new Engine();
+        this.engine = b.stockfish ? new FullStrength(b.elo) : new Engine();
         this.botLine = b.hi;
         this.hints = 0;
         this.takebacks = 0;

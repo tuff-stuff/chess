@@ -1,5 +1,6 @@
 // The bots: eight medieval characters from total beginner to club strength, all powered by js/engine.js,
-// plus Netanyahu (also the Game Review coach), who plays at full Stockfish strength and talks the whole game.
+// plus Hikaru and Magnus (Stockfish held to their rating; Magnus is also the Game Review coach) and Netanyahu,
+// who plays at full Stockfish strength and talks the whole game.
 // Ratings are rough guides; weaker bots search shallower, add noise to their judgement and sometimes blunder.
 // Ids are older names kept so wins already saved on profiles (and the frames they unlock) still count.
 
@@ -53,10 +54,22 @@ export const BOTS = [
     hi: 'Your kingdom is mine.', win: 'As expected. GG', lose: 'Impossible… a true knight of TGS!',
   },
   {
+    id: 'hikaru', name: 'Hikaru', rating: 2800, look: { k: 'img', src: 'img/coach/hikaru.webp', c: 'ink' }, boss: true, stockfish: true, elo: 2800,
+    blurb: 'Plays fast, attacks hard and loves a wild position. Blink and your king is gone.',
+    cfg: { timeMs: 1000 },
+    hi: 'Alright, let’s go. Good luck.', win: 'GG! That was fun.', lose: 'Wow. Well played, honestly.',
+  },
+  {
+    id: 'magnus', name: 'Magnus', rating: 2900, look: { k: 'img', src: 'img/coach/magnus.webp', c: 'ink' }, boss: true, stockfish: true, elo: 2900,
+    blurb: 'Your coach from Game Review. Grinds out tiny advantages until there’s nothing left.',
+    cfg: { timeMs: 1300 },
+    hi: 'Let’s play. Take your time.', win: 'Good game. Let’s look at it in the review.', lose: 'Very well played. You earned that.',
+  },
+  {
     // Full Stockfish strength. His rating is kept a mystery on purpose.
     id: 'netanyahu', name: 'Netanyahu', rating: '????', look: { k: 'img', src: 'img/coach/netanyahu.webp', c: 'ink' },
     tag: 'Most requested', boss: true, stockfish: true,
-    blurb: 'The coach from Game Review. Nobody knows how strong he really is. Maybe you’ll be the one to find out.',
+    blurb: 'Nobody knows how strong he really is. Maybe you’ll be the one to find out.',
     cfg: { timeMs: 1500 },
     hi: 'So you’re the one who wanted to play me. Alright. Show me.', win: 'gg. Go check your review, there’s a lot in there.', lose: 'Well. I didn’t see that coming. Good game.',
     // Lines while playing, picked by what just happened (see botTalk in game.js).
@@ -71,7 +84,7 @@ export const BOTS = [
   },
 ];
 
-// Bots that count for the "beat every bot" badge. Netanyahu is a bonus: beating him isn't needed for it.
+// Bots that count for the "beat every bot" badge. Hikaru, Magnus and Netanyahu are bonus bots, not needed for it.
 export const BEATABLE = BOTS.filter(b => !b.boss).map(b => b.id);
 
 export const bot = id => BOTS.find(b => b.id === id) || BOTS[0];

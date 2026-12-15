@@ -1476,7 +1476,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent); ou
 .learn-lesson .pz-head { text-align: left; }
 .learn-lesson .pz-head h1 { justify-content: flex-start; }
 .pz-status { position: relative; margin-left: 66px; }
-.pz-status::before { content: ''; position: absolute; left: -66px; top: 0; width: 54px; height: 54px; border-radius: 12px; border: 2px solid var(--ink-line); background: #2a2f2b url(../img/coach/netanyahu.webp) center / cover; }
+.pz-status::before { content: ''; position: absolute; left: -66px; top: 0; width: 54px; height: 54px; border-radius: 12px; border: 2px solid var(--ink-line); background: #2a2f2b url(../img/coach/magnus.webp) center / cover; }
 .pz-status::after { content: ''; position: absolute; left: -9px; top: 18px; width: 14px; height: 14px; background: inherit; border-left: 2px solid var(--ink-line); border-bottom: 2px solid var(--ink-line); transform: rotate(45deg); }
 .pz-actions { order: 10; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
 .pz-actions .btn { min-height: 50px; font-size: 16px; }
