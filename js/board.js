@@ -1,4 +1,4 @@
-// Interactive chessboard: drag or click to move, premoves, right-click arrows, promotion picker.
+// Interactive chessboard: drag or click to move, premoves, drawn arrows (right-drag or drag from an empty square), promotion picker.
 import { prefs } from './prefs.js';
 
 const FILES = 'abcdefgh';
@@ -48,7 +48,7 @@ export class Board {
     el.addEventListener('pointerdown', e => this.down(e));
     el.addEventListener('pointermove', e => this.move(e));
     el.addEventListener('pointerup', e => this.up(e));
-    el.addEventListener('pointercancel', () => this.cancelDrag());
+    el.addEventListener('pointercancel', () => { if (this.arrowDrag) { this.arrowDrag = this.preview = null; this.renderArrows(); } this.cancelDrag(); });
     el.addEventListener('contextmenu', e => e.preventDefault());
     this.renderCoords();
   }
@@ -168,9 +168,16 @@ export class Board {
     if (!sq) return;
     if (e.button === 2) { this.rightStart = sq; return; }
     if (e.button !== 0) return;
-    if (this.marks.size || this.arrows.size) { this.marks.clear(); this.arrows.clear(); this.renderArrows(); }
     const p = this.pieceAt(sq);
     const own = p && this.canMoveColor(p[0]);
+    const isDest = this.selected && sq !== this.selected && !own && this.destsFrom(this.selected).moves.some(m => m.to === sq);
+    // Dragging from a square you can't move draws an arrow (for screens with no right button); a plain click still clears.
+    if (!own && !isDest) {
+      this.arrowDrag = { from: sq, x: e.clientX, y: e.clientY, moved: false };
+      this.el.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (this.marks.size || this.arrows.size) { this.marks.clear(); this.arrows.clear(); this.renderArrows(); }
     if (this.selected && sq !== this.selected && !own) {
       if (this.destsFrom(this.selected).moves.some(m => m.to === sq)) { this.tryMove(this.selected, sq); return; }
     }
@@ -187,6 +194,15 @@ export class Board {
   }
 
   move(e) {
+    const a = this.arrowDrag;
+    if (a) {
+      if (!a.moved && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 6) return;
+      a.moved = true;
+      const to = this.squareAt(e);
+      this.preview = to && to !== a.from ? a.from + to : null;
+      this.renderArrows();
+      return;
+    }
     const d = this.drag;
     if (!d) return;
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < (d.touch ? 10 : 4)) return;
@@ -202,6 +218,21 @@ export class Board {
   }
 
   up(e) {
+    const a = this.arrowDrag;
+    if (a && e.button === 0) {
+      this.arrowDrag = null;
+      this.preview = null;
+      const end = this.squareAt(e);
+      if (a.moved && end && end !== a.from) toggle(this.arrows, a.from + end);
+      else {
+        this.marks.clear(); this.arrows.clear();
+        this.selected = null;
+        if (this.premoves.length) this.opts.onPremoveCancel?.();
+      }
+      this.renderArrows();
+      this.renderHighlights();
+      return;
+    }
     if (e.button === 2 && this.rightStart) {
       const end = this.squareAt(e);
       if (end) {
@@ -363,7 +394,7 @@ export class Board {
   renderArrows() {
     this.el.classList.toggle('hinting', !!this.hintArrow && this.arrows.has(this.hintArrow));
     let html = '';
-    for (const a of this.arrows) {
+    for (const a of this.preview ? [...this.arrows, this.preview] : this.arrows) {
       const [x1, y1] = this.xy(a.slice(0, 2)), [x2, y2] = this.xy(a.slice(2));
       const dx = x2 - x1, dy = y2 - y1;
       const knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
