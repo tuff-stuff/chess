@@ -295,6 +295,39 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
+// The admin's banner at the top of the play page. Admins can post, edit or take it down right there.
+function announcement(box) {
+  let text = '', editing = false;
+  const paint = () => {
+    const admin = online.me.admin;
+    box.hidden = !text && !admin;
+    box.classList.toggle('is-empty', !text && !editing);
+    if (editing) {
+      box.innerHTML = `<form class="ann-form">
+        <textarea maxlength="300" rows="2" aria-label="Announcement for every player" placeholder="Lunch tournament today! Join before lunch starts." required>${esc(text)}</textarea>
+        <div class="ann-btns"><button class="btn btn-primary btn-sm">${text ? 'Save' : 'Post'}</button><button class="btn btn-sm" type="button" data-ann="cancel">Cancel</button>${text ? '<button class="btn btn-sm" type="button" data-ann="remove">Take down</button>' : ''}</div>
+      </form>`;
+      const ta = box.querySelector('textarea');
+      ta.focus();
+      box.querySelector('form').onsubmit = e => { e.preventDefault(); save(ta.value.trim()); };
+    } else if (text) {
+      box.innerHTML = `<span class="ann-ic">${icon('megaphone')}</span><p>${esc(text)}</p>${admin ? '<button class="btn btn-sm btn-ghost" type="button" data-ann="edit">Edit</button>' : ''}`;
+    } else box.innerHTML = `<button class="link" type="button" data-ann="edit">${icon('megaphone')}Post an announcement for every player</button>`;
+  };
+  const save = async t => {
+    try { await online.setAnnouncement(t); editing = false; toast(t ? 'Announcement posted.' : 'Announcement taken down.'); }
+    catch (e) { console.error(e); toast('Could not save the announcement.'); }
+    paint();
+  };
+  box.onclick = e => {
+    const a = e.target.closest('[data-ann]')?.dataset.ann;
+    if (a === 'edit') { editing = true; paint(); }
+    if (a === 'cancel') { editing = false; paint(); }
+    if (a === 'remove') save('');
+  };
+  cleanups.push(online.watch('announcement', v => { text = v?.text || ''; if (!editing) paint(); }, () => {}));
+}
+
 function home() {
   const p = online.me.profile;
   let selected = localStorage.getItem('tc') || '10+0';
@@ -303,6 +336,7 @@ function home() {
   view.innerHTML = `
   <section class="home">
     <div class="home-main">
+      <div class="card announce" role="status" hidden></div>
       <header class="hello">
         <div class="hello-text">
           <p class="kicker">${greeting()}</p>
@@ -466,6 +500,7 @@ function home() {
   window.addEventListener('myturns', paintGames);
   cleanups.push(() => window.removeEventListener('myturns', paintGames));
 
+  announcement(view.querySelector('.announce'));
   puzzleCard(view.querySelector('.pz-card'), { online });
   feed(view.querySelector('#feed'), 8);
   const lobby = mountChat(view.querySelector('#lobby-chat'), { room: 'lobby', online, canSend: true });
