@@ -985,9 +985,9 @@ async function profile(uid) {
         </div>
         <div class="card">
           <h2>Head to head</h2>
-          ${rivals.length ? `<table class="h2h"><thead><tr><th>Opponent</th><th>W</th><th>L</th><th>D</th><th class="hide-sm">Last game</th></tr></thead><tbody>
+          ${rivals.length ? `<div class="h2h-scroll" tabindex="0" aria-label="Head to head, scrollable"><table class="h2h"><thead><tr><th>Opponent</th><th>W</th><th>L</th><th>D</th><th class="hide-sm">Last game</th></tr></thead><tbody>
             ${rivals.map(r => `<tr><td><a class="person" href="#/profile/${r.id}">${avatar(r.name, 26, r.id)}<b>${esc(r.name)}</b></a></td><td class="w">${r.w}</td><td class="l">${r.l}</td><td class="d">${r.d}</td><td class="hide-sm muted">${r.last ? `${r.last.result === 'win' ? 'Won' : r.last.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[r.last.reason] || r.last.reason)} · ${timeAgo(r.last.at)}` : ''}</td></tr>`).join('')}
-          </tbody></table>` : '<p class="hint">No games against anyone yet.</p>'}
+          </tbody></table></div>` : '<p class="hint">No games against anyone yet.</p>'}
         </div>
       </div>
       ${badgesCard(u, mine)}
