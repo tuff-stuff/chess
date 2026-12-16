@@ -51,8 +51,8 @@ async function boot() {
     fb = await import('./fb.js');
     online = await import('./online.js');
     online.setCanMate(canMateAfter);
-    // Bosses an admin has hidden; read signed out too, so nobody sees them on the Bots page.
-    online.watch('hiddenBots', v => { hiddenBots = v || {}; onHiddenBots?.(); }, () => {});
+    // Bosses an admin has hidden. Checked one boss at a time (signed out too): only admins may read the whole list.
+    for (const b of BOTS.filter(x => x.boss)) online.watch(`hiddenBots/${b.id}`, v => { hiddenBots = { ...hiddenBots, [b.id]: v === true }; onHiddenBots?.(); }, () => {});
     setAvatarSource({ look: uid => online.getOnce(`users/${uid}/look`), photo: uid => online.getOnce(`photos/${uid}`) });
   } catch (e) {
     console.error(e);
