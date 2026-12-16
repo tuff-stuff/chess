@@ -374,6 +374,13 @@
         }
       }
     },
+    "hiddenBots": {
+      ".read": true,
+      "$bot": {
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        ".validate": "newData.val() === true"
+      }
+    },
     "rush": {
       ".read": "auth != null",
       ".indexOn": [

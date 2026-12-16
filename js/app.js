@@ -51,6 +51,8 @@ async function boot() {
     fb = await import('./fb.js');
     online = await import('./online.js');
     online.setCanMate(canMateAfter);
+    // Bosses an admin has hidden; read signed out too, so nobody sees them on the Bots page.
+    online.watch('hiddenBots', v => { hiddenBots = v || {}; onHiddenBots?.(); }, () => {});
     setAvatarSource({ look: uid => online.getOnce(`users/${uid}/look`), photo: uid => online.getOnce(`photos/${uid}`) });
   } catch (e) {
     console.error(e);
@@ -775,10 +777,15 @@ function reviewLocal() {
 // ---------- bots ----------
 
 const botUid = () => (online?.me.profile ? online.me.uid : 'you');
+let hiddenBots = {}, onHiddenBots = null;
+const isAdmin = () => !!online?.me.admin;
+const botShown = b => !hiddenBots[b.id] || isAdmin();
 
 function botsView() {
   const rec = () => online?.me.profile?.bots || {};
   let sel = botById(localStorage.getItem('bot') || 'clover').id;
+  const keepSel = () => { if (!botShown(botById(sel))) sel = BOTS[0].id; };
+  keepSel();
   let color = localStorage.getItem('botColor') || 'w';
   let tcSel = localStorage.getItem('botTc') || 'none';
   const signedIn = !!online?.me.profile;
@@ -793,12 +800,13 @@ function botsView() {
   </section>`;
   const list = view.querySelector('.bot-list'), setup = view.querySelector('.bot-setup');
   const paintList = () => {
-    list.innerHTML = BOTS.map(b => {
+    list.innerHTML = BOTS.filter(botShown).map(b => {
       const r = rec()[b.id];
       return `<button class="bot-card ${b.id === sel ? 'on' : ''}" data-bot="${b.id}">
         ${avatar(b.name, 52, b.look)}
         <span class="bc-main"><b>${esc(b.name)}</b><small>${b.rating}</small></span>
         ${r?.w ? '<span class="beaten" title="Beaten">✓</span>' : ''}
+        ${hiddenBots[b.id] ? '<span class="bot-hidden">Hidden</span>' : ''}
       </button>`;
     }).join('');
   };
@@ -817,7 +825,8 @@ function botsView() {
       </div>
       <label class="field-label">Clock</label>
       <div class="bs-tcs">${BOT_TCS.map(t => `<button class="tc ${t === tcSel ? 'on' : ''}" data-tc="${t}">${t === 'none' ? 'No clock' : label(tc(t))}</button>`).join('')}</div>
-      <button class="btn btn-primary btn-xl" data-act="play"><span>Play ${esc(b.name)}</span></button>`;
+      <button class="btn btn-primary btn-xl" data-act="play"><span>Play ${esc(b.name)}</span></button>
+      ${isAdmin() && b.boss ? `<div class="bs-admin"><p class="muted small">${hiddenBots[b.id] ? 'Hidden from players. Only admins can see this boss.' : 'Admin: hide this boss from every player.'}</p><button class="btn btn-sm" data-act="hide">${hiddenBots[b.id] ? 'Bring back for players' : 'Hide from players'}</button></div>` : ''}`;
     const left = savedBotGame(botUid());
     if (left) {
       const lb = botById(left.bot);
@@ -826,6 +835,8 @@ function botsView() {
     }
   };
   paintList(); paintSetup();
+  onHiddenBots = () => { keepSel(); paintList(); paintSetup(); };
+  cleanups.push(() => { onHiddenBots = null; });
   if (signedIn) import('./bossideas.js').then(m => { if (view.querySelector('.boss-ideas')) m.bossIdeas(view.querySelector('.boss-ideas'), { online, cleanups }); });
   view.querySelector('.bots-layout').onclick = e => {
     const t = e.target.closest('button');
@@ -833,7 +844,11 @@ function botsView() {
     if (t.dataset.bot) { sel = t.dataset.bot; localStorage.setItem('bot', sel); sound.play('premove'); paintList(); paintSetup(); }
     else if (t.dataset.c) { color = t.dataset.c; localStorage.setItem('botColor', color); paintSetup(); }
     else if (t.dataset.tc) { tcSel = t.dataset.tc; localStorage.setItem('botTc', tcSel); paintSetup(); }
-    else if (t.dataset.act === 'play') {
+    else if (t.dataset.act === 'hide') {
+      const on = !hiddenBots[sel];
+      t.disabled = true;
+      online.setBotHidden(sel, on).then(() => toast(on ? `${botById(sel).name} is hidden from players.` : `${botById(sel).name} is back for players.`), () => { t.disabled = false; toast('Couldn’t change that. Try again.'); });
+    } else if (t.dataset.act === 'play') {
       if (savedBotGame(botUid())) { nav('#/bot/resume'); return; }
       const c = color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color;
       nav(`#/bot/${sel}?c=${c}&tc=${encodeURIComponent(tcSel)}`);
@@ -846,7 +861,8 @@ function botGame(id) {
   // An unfinished bot game comes back until it's finished or resigned.
   const resume = savedBotGame(botUid());
   const b = BOTS.find(x => x.id === (resume?.bot || id));
-  if (!b) { nav('#/bots'); return; }
+  // A hidden boss can't be started from a link; an unfinished game against it can still be finished.
+  if (!b || (!resume && !botShown(b))) { nav('#/bots'); return; }
   if (resume && resume.bot !== id) history.replaceState(null, '', `#/bot/${b.id}`);
   const tcId = resume ? resume.g.tc : BOT_TCS.includes(q.get('tc')) ? q.get('tc') : 'none';
   if (!resume) sound.play('start');

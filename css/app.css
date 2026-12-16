@@ -677,6 +677,9 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .bs-head { display: flex; align-items: center; gap: 16px; }
 .bs-head h2 { font-size: 28px; font-weight: 800; }
 .bs-rating { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 99px; background: var(--surface-2); font-weight: 800; font-variant-numeric: tabular-nums; }
+.bot-hidden { position: absolute; bottom: 8px; right: 10px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.bs-admin { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.bs-admin p { flex: 1; min-width: 140px; }
 .bs-tag { display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; background: #f2b632; color: #3a2600; font-weight: 800; font-size: 12px; letter-spacing: .02em; text-transform: uppercase; }
 .bs-blurb { color: var(--muted); font-size: 15px; }
 .bs-rec { font-weight: 700; }
