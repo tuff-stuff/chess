@@ -176,6 +176,18 @@ await t('signed-out visitor checks one boss', get(ref(env.unauthenticatedContext
 await t('player brings a boss back', remove(ref(B, 'hiddenBots/netanyahu')), false);
 await t('player hides a boss', set(ref(B, 'hiddenBots/magnus'), true), false);
 await t('admin brings a boss back', remove(ref(A, 'hiddenBots/netanyahu')), true);
+// practice matches: no rating, no wins or streak, and the flag can't be switched later
+await seed();
+await env.withSecurityRulesDisabled(c => update(ref(c.database()), {
+  'games/p1': { status: 'over', white: 'alice', black: 'bob', result: '1-0', cat: 'blitz', tc: '3+2', endedAt: now - 500, reason: 'resign', practice: true, unrated: true },
+  'games/live2': { status: 'active', white: 'alice', black: 'bob', cat: 'blitz', tc: '3+2', moves: '' },
+}));
+await t('practice win adds to wins', apply(A, 'alice', 'p1', 'blitz', 0, true, false, false), false);
+await t('practice win adds rating', apply(A, 'alice', 'p1', 'blitz', 20, true, false), false);
+await t('practice result marked as counted', update(ref(A), { 'applied/alice/p1': true, 'users/alice/lastGame': 'p1' }), true);
+await t('turn a rated game into practice mid-game', set(ref(A, 'games/live2/unrated'), true), false);
+await t('turn a practice game back into rated', update(ref(A, 'games/p1'), { practice: null, unrated: null }), false);
+await t('create a practice game', set(ref(A, 'games/p2'), { status: 'open', creator: 'alice', tc: '3+2', moves: '', practice: true, unrated: true }), true);
 console.log(`\n${pass} passed, ${fail} failed`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

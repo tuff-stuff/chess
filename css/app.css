@@ -733,6 +733,8 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .cz-toggles { display: flex; flex-direction: column; }
 .cz-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
 .cz-toggle:last-child { border-bottom: 0; }
+.practice-toggle { border-bottom: 0; padding: 4px 0; }
+.practice-toggle small { display: block; }
 .cz-toggle b { display: block; }
 .cz-toggle small { color: var(--muted); font-size: 13px; }
 .switch { appearance: none; -webkit-appearance: none; width: 46px; height: 28px; margin: 0; border-radius: 99px; background: var(--surface-3); position: relative; cursor: pointer; transition: background-color .15s; flex: none; }
