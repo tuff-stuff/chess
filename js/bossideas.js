@@ -9,7 +9,7 @@ export function bossIdeas(host, { online, cleanups }) {
   host.innerHTML = `
     <div class="bi-head">
       <h2>Boss ideas</h2>
-      <p class="muted small">Who should be the next boss? Suggest one, or heart the ideas you want to see.</p>
+      <p class="muted small">Who should be the next boss? Suggest one, or like the ideas you want to see.</p>
       <button class="btn btn-primary btn-sm" data-act="suggest">Suggest a boss</button>
     </div>
     <div class="bi-list"></div>`;
@@ -29,7 +29,7 @@ export function bossIdeas(host, { online, cleanups }) {
           <small class="muted">Suggested by <a href="#/profile/${esc(i.uid)}">${esc(i.name)}</a> · ${timeAgo(i.at)}</small>
         </div>
         <div class="bi-side">
-          <button class="heart ${mine ? 'on' : ''}" data-heart="${esc(i.id)}" aria-pressed="${mine}" aria-label="${mine ? 'Remove your heart' : 'Heart this idea'} (${hearts})">${icon('heart')}<span>${hearts}</span></button>
+          <button class="heart ${mine ? 'on' : ''}" data-heart="${esc(i.id)}" aria-pressed="${mine}" aria-label="${mine ? 'Unlike' : 'Like'} this idea (${hearts})">${icon('heart')}<span>${hearts}</span></button>
           ${canDelete ? `<button class="btn btn-sm btn-ghost" data-del="${esc(i.id)}">Delete</button>` : ''}
         </div>
       </article>`;
@@ -48,7 +48,7 @@ export function bossIdeas(host, { online, cleanups }) {
     if (b.dataset.act === 'suggest') openSuggest(online);
     else if (b.dataset.heart) {
       const i = ideas.find(x => x.id === b.dataset.heart);
-      online.heartBoss(i.id, !i.hearts?.[me.uid]).catch(() => toast('Couldn’t save your heart. Try again.'));
+      online.heartBoss(i.id, !i.hearts?.[me.uid]).catch(() => toast('Couldn’t save your like. Try again.'));
     } else if (b.dataset.del) {
       if (!confirmClick(b, 'Delete?')) return;
       online.deleteBossIdea(b.dataset.del).catch(() => toast('Couldn’t delete that idea.'));
@@ -62,15 +62,17 @@ function openSuggest(online) {
   dlg.innerHTML = `
     <form method="dialog" class="dlg bi-dlg" novalidate>
       <h2>Suggest a boss</h2>
-      <p class="muted">Other players can heart your idea. The most popular ones might become real bosses.</p>
+      <p class="muted">Players can like your idea. The most liked ones might become real bosses.</p>
       <label class="field-label" for="bi-name">Name</label>
       <input id="bi-name" maxlength="24" autocomplete="off" placeholder="Who should it be?">
-      <label class="field-label">Picture <span class="opt">optional</span></label>
-      <div class="bi-pic"><img alt="Picture preview" hidden><label class="btn">Choose a picture<input type="file" accept="image/*" hidden></label></div>
-      <label class="field-label" for="bi-elo">Suggested rating <span class="opt">optional</span></label>
-      <input id="bi-elo" type="number" inputmode="numeric" min="100" max="3500" step="50" placeholder="e.g. 2000">
+      <div class="bi-row">
+        <div><label class="field-label">Picture <span class="opt">optional</span></label>
+          <div class="bi-pic"><img alt="Picture preview" hidden><label class="btn">Choose<input type="file" accept="image/*" hidden></label></div></div>
+        <div><label class="field-label" for="bi-elo">Rating <span class="opt">optional</span></label>
+          <input id="bi-elo" type="number" inputmode="numeric" min="100" max="3500" step="50" placeholder="e.g. 2000"></div>
+      </div>
       <label class="field-label" for="bi-notes">Notes <span class="opt">optional</span></label>
-      <textarea id="bi-notes" maxlength="300" rows="3" placeholder="How should they play? What should they say?"></textarea>
+      <textarea id="bi-notes" maxlength="300" rows="2" placeholder="How should they play? What should they say?"></textarea>
       <p class="form-error" role="alert"></p>
       <div class="dlg-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-primary" data-send>Suggest</button></div>
     </form>`;
