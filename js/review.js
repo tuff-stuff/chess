@@ -160,7 +160,8 @@ export function classify(moves, evals, uciList = moves.map(m => m.uci)) {
       else if (only || ((prev === 'mistake' || prev === 'blunder') && winPct(playedCp) >= 60)) cls = 'great';
     } else if (loss < 2.5) cls = 'excellent';
     else if (loss < 6) cls = 'good';
-    else if ((prev === 'mistake' || prev === 'blunder' || prev === 'miss') && winPct(bestCp) >= 65 && loss >= 10) cls = 'miss';
+    // A miss: you didn't punish their mistake but you're still fine. Throwing the game away is a blunder.
+    else if ((prev === 'mistake' || prev === 'blunder' || prev === 'miss') && winPct(bestCp) >= 65 && loss >= 10 && winPct(playedCp) >= 40) cls = 'miss';
     else if (loss < 11) cls = 'inaccuracy';
     else if (loss < 22) cls = 'mistake';
     else cls = 'blunder';
@@ -169,14 +170,36 @@ export function classify(moves, evals, uciList = moves.map(m => m.uci)) {
   return out;
 }
 
+// How much each move counts: like lichess, the spread of White's winning chances in a few positions
+// around it. Moves while the game swings count up to 24 times more than moves in a calm or already
+// decided game, so the losing side can't pile up perfect scores once nothing matters any more.
+export function moveWeights(results, firstColor = 'w') {
+  const white = i => (i % 2 === 0) === (firstColor === 'w');
+  const wp = results.map((r, i) => (white(i) ? winPct(r.bestCp) : 100 - winPct(r.bestCp)));
+  const last = results.length - 1;
+  if (last >= 0) wp.push(white(last) ? winPct(results[last].playedCp) : 100 - winPct(results[last].playedCp));
+  const size = Math.max(2, Math.min(8, Math.floor(wp.length / 10)));
+  const spread = a => { const m = a.reduce((s, x) => s + x, 0) / a.length; return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length); };
+  return results.map((_, i) => {
+    const from = Math.max(0, Math.min(i - size + 2, wp.length - size));
+    return Math.max(0.5, Math.min(12, spread(wp.slice(from, from + size))));
+  });
+}
+
 export function summary(results, color, firstColor = 'w') {
-  const mine = results.filter((_, i) => (i % 2 === 0 ? firstColor : firstColor === 'w' ? 'b' : 'w') === color);
+  const side = i => (i % 2 === 0 ? firstColor : firstColor === 'w' ? 'b' : 'w');
+  const weights = moveWeights(results, firstColor);
   const counts = Object.fromEntries(SUMMARY_ORDER.map(c => [c, 0]));
-  for (const r of mine) counts[r.cls]++;
-  // Like lichess: average of the plain mean and the harmonic mean, so a few bad moves pull it down properly.
-  const mean = mine.length ? mine.reduce((s, r) => s + r.acc, 0) / mine.length : 0;
-  const harmonic = mine.length ? mine.length / mine.reduce((s, r) => s + 1 / Math.max(r.acc, 1), 0) : 0;
-  const acc = (mean + harmonic) / 2;
+  let sum = 0, total = 0;
+  results.forEach((r, i) => {
+    if (side(i) !== color) return;
+    counts[r.cls]++;
+    sum += r.acc * weights[i];
+    total += weights[i];
+  });
+  // A weighted average only: lichess also mixes in a harmonic mean, but that let one bad move
+  // outweigh a whole well-played game (a winner with no blunders scored below a loser with two).
+  const acc = total ? sum / total : 0;
   return { acc: Math.round(acc * 10) / 10, counts, rating: gameRating(acc) };
 }
 

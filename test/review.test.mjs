@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toCp, winPct, classify, summary, opening, useOpenings, isSacrifice, gameRating, coachLine } from '../js/review.js';
+import { toCp, winPct, classify, summary, opening, useOpenings, isSacrifice, gameRating, coachLine, moveWeights } from '../js/review.js';
 
 test('win chance curve', () => {
   assert.equal(Math.round(winPct(0)), 50);
@@ -67,4 +67,45 @@ test('openings: a bigger list names deeper lines and counts book moves along any
   assert.equal(o.plies, 7); // still on the Giuoco Piano line through c2c3
   useOpenings([]);
   assert.equal(opening(['e2e4']), null);
+});
+
+// Builds review results from White's score after each move (centipawns), as if every move was compared to the best one.
+const fromScores = (start, scores, bestEach = () => null) => {
+  let prev = start;
+  return scores.map((cp, i) => {
+    const white = i % 2 === 0, best = bestEach(i) ?? prev;
+    const bestCp = white ? best : -best, playedCp = white ? cp : -cp;
+    const loss = Math.max(0, winPct(bestCp) - winPct(playedCp));
+    prev = cp;
+    return { cls: loss > 20 ? 'blunder' : loss > 10 ? 'mistake' : 'best', loss, acc: Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669)), bestCp, playedCp };
+  });
+};
+
+test('accuracy: one bad move by the winner does not outweigh the loser’s many mistakes', () => {
+  // White plays well, throws away a big lead once (+600 to -150), then Black makes three mistakes,
+  // White wins and Black plays out 30 "perfect" moves in a lost position.
+  const scores = [30, 30, 40, 40, 600, 600, -150, -150, -150, 200, 200, 500, 500, 900, 900, 900];
+  for (let i = 0; i < 30; i++) scores.push(1500);
+  const r = fromScores(20, scores);
+  const w = summary(r, 'w'), b = summary(r, 'b');
+  assert.equal(w.counts.blunder, 1);
+  assert.ok(b.counts.mistake + b.counts.blunder >= 3);
+  assert.ok(w.acc > b.acc, `White ${w.acc} should beat Black ${b.acc}`);
+  assert.ok(w.rating > b.rating);
+});
+
+test('accuracy: moves in a decided game count less than moves while it swings', () => {
+  const r = fromScores(0, [0, 0, 400, -400, 400, 1500, 1500, 1500, 1500, 1500, 1500, 1500]);
+  const wt = moveWeights(r);
+  assert.equal(wt.length, r.length);
+  assert.ok(wt[3] > wt[10], 'a swinging move weighs more than a move once the game is decided');
+  assert.ok(wt.every(x => x >= 0.5 && x <= 12));
+});
+
+test('a miss only when you stay in the game; throwing a won game away is a blunder', () => {
+  const blank = '8/8/8/8/8/8/8/8 w - - 0 1';
+  const moves = [{ uci: 'a2a3', color: 'w', to: 'a3', fenAfter: blank }, { uci: 'a7a6', color: 'b', to: 'a6', fenAfter: blank }, { uci: 'b2b3', color: 'w', to: 'b3', fenAfter: blank }];
+  const ev = bad => [{ move: 'a2a3', score: 0 }, { move: 'e7e5', score: 0 }, { move: 'x', score: 600 }, { move: 'x', score: -bad }];
+  assert.equal(classify(moves, ev(150), ['h2h4', 'h7h5', 'g2g4'])[2].cls, 'miss'); // +6 down to +1.5: still fine
+  assert.equal(classify(moves, ev(-300), ['h2h4', 'h7h5', 'g2g4'])[2].cls, 'blunder'); // +6 down to -3: lost the game
 });
