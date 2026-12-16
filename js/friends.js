@@ -39,7 +39,7 @@ export function friendsView(view, { online, cleanups, challenge }) {
     $('.fr-count').textContent = list.length || '';
     $('.fr-list').innerHTML = list.length ? list.map(([uid, f]) => {
       const st = status[uid];
-      const state = st?.playing ? '<span class="fr-state playing">Playing now</span>' : st?.idle ? '<span class="fr-state idle">Idle</span>' : st ? '<span class="fr-state on">Online</span>' : '<span class="fr-state">Offline</span>';
+      const state = st?.playing ? '<span class="fr-state playing">Playing now</span>' : st?.idle ? '<span class="fr-state idle">AFK</span>' : st ? '<span class="fr-state on">Online</span>' : '<span class="fr-state">Offline</span>';
       return `<li>${avatar(f.name, 36, uid)}<a class="person" href="#/profile/${uid}"><b>${esc(f.name)}</b>${state}</a>
         <span class="fr-btns">${st?.playing ? `<a class="btn btn-sm btn-ghost" href="#/game/${st.playing}"><span class="live-dot"></span>Watch</a>` : ''}
         <a class="btn btn-sm" href="#/messages/${uid}">Message</a>
