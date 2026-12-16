@@ -35,7 +35,7 @@ function listView(view, page) {
   const card = o => `<a class="card learn-card" href="#/learn/o/${o.id}">${icon(o)}
       <span class="learn-card-text"><b>${esc(o.name)}</b><span class="muted small">${esc(o.blurb)}</span>
       <span class="small">${o.moves.length} moves${finished.includes(o.id) ? ' · <b class="learn-done">✓ Done</b>' : ''}</span></span></a>`;
-  const tabs = [['basics', 'Basics', '♟'], ['', 'White openings', '♔'], ['black', 'Black openings', '♚'], ['tactics', 'Tactics', '⚔️'], ['mates', 'Checkmates', '👑'], ['endgames', 'Endgames', '🏁'], ['videos', 'Videos', '🎬']];
+  const tabs = [['basics', 'Basics', '♟'], ['', 'White openings', 'p-wK'], ['black', 'Black openings', 'p-bK'], ['tactics', 'Tactics', '⚔️'], ['mates', 'Checkmates', '👑'], ['endgames', 'Endgames', '🏁'], ['videos', 'Videos', '🎬']];
   let body;
   if (PAGES[page]) body = pageBody(page, finished);
   else if (page === 'videos') {
@@ -52,7 +52,7 @@ function listView(view, page) {
   view.innerHTML = `
   <section class="learn">
     <header class="learn-head"><h1><span aria-hidden="true">🎓</span> Learn</h1>
-      <nav class="learn-tabs" aria-label="Learn pages">${tabs.map(([p, t, e]) => `<a class="learn-tile ${p === (page || '') ? 'on' : ''}" href="#/learn${p ? `/${p}` : ''}" ${p === (page || '') ? 'aria-current="page"' : ''}><span aria-hidden="true">${e}</span>${t}</a>`).join('')}</nav></header>
+      <nav class="learn-tabs" aria-label="Learn pages">${tabs.map(([p, t, e]) => `<a class="learn-tile ${p === (page || '') ? 'on' : ''}" href="#/learn${p ? `/${p}` : ''}" ${p === (page || '') ? 'aria-current="page"' : ''}><span aria-hidden="true">${e.startsWith('p-') ? `<i class="learn-piece ${e}"></i>` : e}</span>${t}</a>`).join('')}</nav></header>
     <div class="learn-body"><div class="learn-main">${body}</div>${rankCard(finished)}</div>
   </section>`;
 }
