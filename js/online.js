@@ -193,6 +193,7 @@ export const suggestBoss = ({ boss, pic, elo, notes }) => set(push(ref(db, 'boss
 });
 export const heartBoss = (id, on) => set(ref(db, `bossIdeas/${id}/hearts/${me.uid}`), on || null);
 export const deleteBossIdea = id => remove(ref(db, `bossIdeas/${id}`));
+export const setBotHidden = (id, on) => set(ref(db, `hiddenBots/${id}`), on || null); // admins only
 
 // ---- Creating and joining games ----
 
