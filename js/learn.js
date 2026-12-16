@@ -3,7 +3,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
 import { sound } from './sound.js';
 import { esc, confetti } from './ui.js';
-import { OPENINGS, VIDEOS, LEVELS, ICONS, opening, video, sameMove, isYourMove } from './openings.js';
+import { OPENINGS, VIDEOS, LEVELS, opening, video, sameMove, isYourMove, variations, iconFor, title } from './openings.js';
 import { PAGES, pageBody, moreLessonView } from './learnmore.js';
 
 const DONE = 'learn-done'; // finished lessons on this device; signed-in players also keep them at users/{uid}/learn
@@ -31,10 +31,10 @@ export function learnView(view, route, { cleanups, online: o }) {
 // Three separate pages: #/learn (White openings), #/learn/black, #/learn/videos.
 function listView(view, page) {
   const finished = done();
-  const icon = o => { const i = ICONS[o.id]; return `<span class="learn-icon" style="background:${i.bg}" aria-hidden="true">${i.emoji || ''}</span>`; };
+  const icon = o => { const i = iconFor(o); return `<span class="learn-icon" style="background:${i.bg}" aria-hidden="true">${i.emoji || ''}</span>`; };
   const card = o => `<a class="card learn-card" href="#/learn/o/${o.id}">${icon(o)}
-      <span class="learn-card-text"><b>${esc(o.name)}</b><span class="muted small">${esc(o.blurb)}</span>
-      <span class="small">${o.moves.length} moves${finished.includes(o.id) ? ' · <b class="learn-done">✓ Done</b>' : ''}</span></span></a>`;
+      <span class="learn-card-text"><b>${esc(title(o))}</b><span class="muted small">${esc(o.blurb)}</span>
+      <span class="small">${o.moves.length} moves${variations(o.id).length ? ` · ${variations(o.id).length} variation${variations(o.id).length > 1 ? 's' : ''}` : ''}${finished.includes(o.id) ? ' · <b class="learn-done">✓ Done</b>' : ''}</span></span></a>`;
   const tabs = [['basics', 'Basics', '♟'], ['', 'White openings', 'p-wK'], ['black', 'Black openings', 'p-bK'], ['tactics', 'Tactics', '⚔️'], ['mates', 'Checkmates', '👑'], ['endgames', 'Endgames', '🏁'], ['videos', 'Videos', '🎬']];
   let body;
   if (PAGES[page]) body = pageBody(page, finished);
@@ -47,7 +47,7 @@ function listView(view, page) {
     const side = page === 'black' ? 'b' : 'w';
     const mine = OPENINGS.filter(o => o.side === side);
     body = `<p class="muted">First we walk you through it, then you play it yourself. ${finished.filter(id => opening(id)?.side === side).length} of ${mine.length} done.</p>
-    ${LEVELS.map((name, lv) => `<h2>${name}</h2><div class="learn-grid">${mine.filter(o => o.level === lv).map(card).join('')}</div>`).join('')}`;
+    ${LEVELS.map((name, lv) => `<h2>${name}</h2><div class="learn-grid">${mine.filter(o => o.level === lv).sort((a, b) => !!a.group - !!b.group).map(card).join('')}</div>`).join('')}`; // main openings first, then variations
   }
   view.innerHTML = `
   <section class="learn">
@@ -83,7 +83,9 @@ function lessonView(view, o, cleanups) {
     <div class="pz-board-col"><div class="pz-board"></div></div>
     <aside class="card pz-side">
       <header class="pz-head"><a class="muted small" href="#/learn${mine === 'b' ? '/black' : ''}">← All lessons</a>
-        <h1>${esc(o.name)}</h1><p class="muted">You play ${sideName(mine)}. ${esc(o.blurb)}</p></header>
+        <h1>${esc(title(o))}</h1><p class="muted">You play ${sideName(mine)}. ${esc(o.blurb)}</p>
+        ${o.group ? `<p class="small">A variation of the <a href="#/learn/o/${o.group}">${esc(opening(o.group).name)}</a>.</p>` : ''}
+        ${variations(o.id).length ? `<p class="small">Variations: ${variations(o.id).map(v => `<a href="#/learn/o/${v.id}">${esc(v.name)}</a>`).join(' · ')}</p>` : ''}</header>
       <div class="learn-dots" aria-hidden="true"></div>
       <div class="pz-status" aria-live="polite"></div>
       <div class="pz-actions"></div>
@@ -153,7 +155,7 @@ function lessonView(view, o, cleanups) {
 
   function finish() {
     markDone(o.id);
-    status(`<b>You know the ${esc(o.name)}!</b> Try it in a real game, or watch a video on it.`, 'good');
+    status(`<b>You know the ${esc(title(o))}!</b> Try it in a real game, or watch a video on it.`, 'good');
     const v = VIDEOS.find(x => x.opening === o.id);
     $('.pz-actions').innerHTML = `<button class="btn" data-act="restart">Watch again</button><button class="btn" data-act="practice">Practice again</button>
       ${v ? `<a class="btn" href="#/learn/v/${v.id}">Watch the video</a>` : ''}<a class="btn btn-primary" href="#/bots">Play a bot</a>`;
