@@ -548,6 +548,9 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .rival a { display: flex; align-items: center; gap: 6px; }
 .rival > span:last-child { flex: 1 1 100%; font-weight: 700; }
 .h2h td, .h2h th { padding: 8px 10px; }
+/* about 8 opponents tall, then it scrolls; the column names stay at the top */
+.h2h-scroll { max-height: 380px; overflow-y: auto; overscroll-behavior: contain; }
+.h2h thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
 .h2h td.w, .h2h td.l, .h2h td.d { font-variant-numeric: tabular-nums; }
 .recent a:not(.btn) { display: flex; align-items: center; gap: 14px; padding: 10px 8px; margin: 0 -8px; border-radius: 10px; }
 .recent a:not(.btn):hover { background: var(--surface-2); }
