@@ -176,6 +176,13 @@ await t('signed-out visitor checks one boss', get(ref(env.unauthenticatedContext
 await t('player brings a boss back', remove(ref(B, 'hiddenBots/netanyahu')), false);
 await t('player hides a boss', set(ref(B, 'hiddenBots/magnus'), true), false);
 await t('admin brings a boss back', remove(ref(A, 'hiddenBots/netanyahu')), true);
+const ann = by => ({ text: 'Lunch tournament today!', by, at: serverTimestamp() });
+await t('player posts an announcement', set(ref(B, 'announcement'), ann('bob')), false);
+await t('admin posts an announcement as someone else', set(ref(A, 'announcement'), ann('bob')), false);
+await t('admin posts an announcement', set(ref(A, 'announcement'), ann('alice')), true);
+await t('signed-out visitor reads the announcement', get(ref(env.unauthenticatedContext().database(), 'announcement')), true);
+await t('player takes the announcement down', remove(ref(B, 'announcement')), false);
+await t('admin takes the announcement down', remove(ref(A, 'announcement')), true);
 // practice matches: no rating, no wins or streak, and the flag can't be switched later
 await seed();
 await env.withSecurityRulesDisabled(c => update(ref(c.database()), {

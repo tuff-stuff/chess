@@ -194,6 +194,8 @@ export const suggestBoss = ({ boss, pic, elo, notes }) => set(push(ref(db, 'boss
 export const heartBoss = (id, on) => set(ref(db, `bossIdeas/${id}/hearts/${me.uid}`), on || null);
 export const deleteBossIdea = id => remove(ref(db, `bossIdeas/${id}`));
 export const setBotHidden = (id, on) => set(ref(db, `hiddenBots/${id}`), on || null); // admins only
+// The banner on the play page. Admins only; empty text takes it down.
+export const setAnnouncement = text => set(ref(db, 'announcement'), text ? { text, by: me.uid, at: serverTimestamp() } : null);
 
 // ---- Creating and joining games ----
 
