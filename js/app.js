@@ -326,7 +326,7 @@ function home() {
             </div>
             <button class="btn btn-primary btn-xl" data-act="seek"><span>Play</span><small class="tc-now"></small></button>
           </div>
-          <label class="cz-toggle practice-toggle"><span><b>Practice match</b><small>No rating change, and wins don’t count on the leaderboard</small></span><input type="checkbox" class="switch" name="practice" ${localStorage.getItem('practice') === '1' ? 'checked' : ''}></label>
+          <label class="cz-toggle practice-toggle"><span><b>Practice match</b><small>No rating change, your win streak won’t be lost, and wins don’t count on the leaderboard</small></span><input type="checkbox" class="switch" name="practice" ${localStorage.getItem('practice') === '1' ? 'checked' : ''}></label>
           <div class="play-secondary">
             <button class="btn" data-act="friend">${svgUsers()}Challenge a friend</button>
             <button class="btn" data-act="bots">${icon('bot')}Play a bot</button>
@@ -512,7 +512,7 @@ function challengeDialog(tcId, target = null) {
         <button type="button" data-c="random" class="on" role="radio" aria-label="Random"><i class="half-king"></i></button>
         <button type="button" data-c="b" role="radio" aria-label="Black"><i class="p-bK"></i></button>
       </div>
-      <label class="cz-toggle practice-toggle"><span><b>Practice match</b><small>No rating change, and wins don’t count on the leaderboard</small></span><input type="checkbox" class="switch" name="practice" ${localStorage.getItem('practice') === '1' ? 'checked' : ''}></label>
+      <label class="cz-toggle practice-toggle"><span><b>Practice match</b><small>No rating change, your win streak won’t be lost, and wins don’t count on the leaderboard</small></span><input type="checkbox" class="switch" name="practice" ${localStorage.getItem('practice') === '1' ? 'checked' : ''}></label>
       <div class="dlg-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-primary" value="ok" data-go>${target ? 'Send challenge' : 'Create link'}</button></div>
     </form>`;
   const nameIn = dlg.querySelector('#ch-name');
