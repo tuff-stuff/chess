@@ -325,6 +325,55 @@
         ".validate": "newData.hasChildren(['name', 'by', 'at']) && newData.child('name').isString() && newData.child('by').isString() && newData.child('at').isNumber()"
       }
     },
+    "watchers": {
+      ".read": "auth != null",
+      "$gid": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (!root.child('bans').child(auth.uid).exists() && root.child('games').child($gid).child('status').val() === 'active' && root.child('games').child($gid).child('white').val() !== auth.uid && root.child('games').child($gid).child('black').val() !== auth.uid))",
+          ".validate": "newData.hasChildren(['name', 'at']) && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now",
+          "$other": {
+            ".validate": "$other === 'name' || $other === 'at'"
+          }
+        }
+      }
+    },
+    "bossIdeas": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid && !newData.child('hearts').exists() && !root.child('bans').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (data.child('uid').val() === auth.uid || root.child('admins').child(auth.uid).val() === true)))",
+        ".validate": "newData.hasChildren(['uid', 'name', 'boss', 'pic', 'at'])",
+        "uid": {
+          ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === auth.uid)"
+        },
+        "name": {
+          ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === root.child('users').child(auth.uid).child('name').val())"
+        },
+        "boss": {
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 24"
+        },
+        "pic": {
+          ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 60000"
+        },
+        "at": {
+          ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === now"
+        },
+        "elo": {
+          ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 100 && newData.val() <= 3500"
+        },
+        "notes": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "hearts": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !root.child('bans').child(auth.uid).exists()",
+            ".validate": "newData.val() === true"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "rush": {
       ".read": "auth != null",
       ".indexOn": [
