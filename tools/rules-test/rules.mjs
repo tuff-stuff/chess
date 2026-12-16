@@ -168,8 +168,11 @@ await t('delete someone else\'s idea', remove(ref(B, 'bossIdeas/i1')), false);
 await t('admin deletes an idea', remove(ref(A, 'bossIdeas/i1')), true);
 // admins hide a boss from players
 await t('admin hides a boss', set(ref(A, 'hiddenBots/netanyahu'), true), true);
-await t('player sees the hidden list', get(ref(B, 'hiddenBots')), true);
-await t('signed-out visitor sees the hidden list', get(ref(env.unauthenticatedContext().database(), 'hiddenBots')), true);
+await t('admin reads the whole hidden list', get(ref(A, 'hiddenBots')), true);
+await t('player reads the whole hidden list', get(ref(B, 'hiddenBots')), false);
+await t('signed-out visitor reads the whole hidden list', get(ref(env.unauthenticatedContext().database(), 'hiddenBots')), false);
+await t('player checks one boss', get(ref(B, 'hiddenBots/netanyahu')), true);
+await t('signed-out visitor checks one boss', get(ref(env.unauthenticatedContext().database(), 'hiddenBots/netanyahu')), true);
 await t('player brings a boss back', remove(ref(B, 'hiddenBots/netanyahu')), false);
 await t('player hides a boss', set(ref(B, 'hiddenBots/magnus'), true), false);
 await t('admin brings a boss back', remove(ref(A, 'hiddenBots/netanyahu')), true);
