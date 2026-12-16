@@ -458,7 +458,7 @@ export class GameView {
     const el = this.$('.over-card');
     const { title, sub } = this.resultText();
     const g = this.g;
-    const d = this.ratingChange?.delta;
+    const d = g.practice ? null : this.ratingChange?.delta;
     const helped = this.botDef && (this.hints || this.takebacks) ? `<p class="oc-help">${this.hints} ${this.hints === 1 ? 'hint' : 'hints'} · ${this.takebacks} ${this.takebacks === 1 ? 'takeback' : 'takebacks'}${title === 'You won!' ? '<br>Wins with hints or takebacks don’t count toward badges or frames.' : ''}</p>` : '';
     el.innerHTML = `
       <div class="oc-head ${title === 'You won!' ? 'win' : ''}"><h2>${title}</h2><p>${sub}</p></div>
@@ -467,6 +467,7 @@ export class GameView {
         <span class="oc-score">${g.result === '*' ? '–' : g.result.replace('1/2', '½').replace('1/2', '½')}</span>
         <div>${avatar(g.bName, 56, this.avSrc('b'))}<b>${esc(g.bName)}</b></div>
       </div>
+      ${g.practice ? '<div class="oc-rating"><span>Practice match</span><strong>No rating change</strong></div>' : ''}
       ${d != null ? `<div class="oc-rating"><span>${category(tc(g.tc))} rating</span><strong>${this.ratingChange.rating}</strong><em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</em></div>` : ''}
       ${helped}
       ${g.tid ? `<div class="oc-actions"><a class="btn btn-primary" href="#/t/${g.tid}">Back to tournament</a>${this.reviewBtn()}</div><button class="oc-x" data-act="review" aria-label="Close">×</button>` : this.botDef ? `<div class="oc-actions"><button class="btn btn-primary" data-act="rematch">Rematch</button><button class="btn" data-act="newgame">Pick another bot</button>${this.reviewBtn()}</div><button class="oc-x" data-act="review" aria-label="Close">×</button>` : `
@@ -570,7 +571,7 @@ export class GameView {
     const g = this.g;
     const t = tc(g.tc);
     const tcText = this.untimed ? 'No clock' : label(t);
-    this.$('.side-tc').innerHTML = `${this.untimed ? icon('daily') : icon(category(t))}<span>${tcText}</span><em>${this.botDef ? `vs ${esc(this.botDef.name)} · Bot` : this.local ? 'Pass and play' : this.g?.tid ? `<a href="#/t/${this.g.tid}">🏆 ${esc(this.g.tName || 'Tournament')}</a>${this.g.unrated ? ' · Casual' : ''}` : `${category(t)[0].toUpperCase()}${category(t).slice(1)} · Rated`}</em>`;
+    this.$('.side-tc').innerHTML = `${this.untimed ? icon('daily') : icon(category(t))}<span>${tcText}</span><em>${this.botDef ? `vs ${esc(this.botDef.name)} · Bot` : this.local ? 'Pass and play' : this.g?.tid ? `<a href="#/t/${this.g.tid}">🏆 ${esc(this.g.tName || 'Tournament')}</a>${this.g.unrated ? ' · Casual' : ''}` : `${category(t)[0].toUpperCase()}${category(t).slice(1)} · ${this.g?.practice ? 'Practice' : 'Rated'}`}</em>`;
     const body = this.$('.side-status');
     const act = this.$('.actions');
     const mine = this.myColor;
@@ -597,8 +598,8 @@ export class GameView {
     let status = '';
     if (g.status === 'over') {
       const { title, sub } = this.resultText();
-      const d = this.ratingChange?.delta;
-      status = `<div class="result"><b>${title}</b><span>${sub}${d != null ? ` · <em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</em>` : ''}</span></div>`;
+      const d = g.practice ? null : this.ratingChange?.delta;
+      status = `<div class="result"><b>${title}</b><span>${sub}${g.practice ? ' · Practice' : ''}${d != null ? ` · <em class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</em>` : ''}</span></div>`;
     } else if (g.drawOffer && mine && g.drawOffer !== this.me) {
       status = '<div class="offer"><span>Your opponent offers a draw</span><button class="btn btn-sm btn-primary" data-act="draw-accept">Accept</button><button class="btn btn-sm" data-act="draw-decline">Decline</button></div>';
     } else if (g.drawOffer && g.drawOffer === this.me) {

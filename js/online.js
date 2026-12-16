@@ -207,11 +207,14 @@ function seat(color, uid, name, profile, cat) {
   };
 }
 
-function newGameBase(tcId) {
+// A practice match changes no rating, wins or streak; unrated also keeps it out of the weekly lists.
+const practiceFields = on => (on ? { practice: true, unrated: true } : {});
+
+function newGameBase(tcId, practice = false) {
   const t = tc(tcId);
   return {
     tc: tcId, cat: category(t), moves: '', clock: { w: baseMs(t), b: baseMs(t) },
-    createdAt: serverTimestamp(), creator: me.uid,
+    createdAt: serverTimestamp(), creator: me.uid, ...practiceFields(practice),
   };
 }
 
@@ -224,12 +227,12 @@ async function linkPlayers(gid, g) {
 }
 
 // An open seat anyone with the link (or only `invited`) can take.
-export async function createOpenGame(tcId, colorPref, invited = null) {
+export async function createOpenGame(tcId, colorPref, invited = null, practice = false) {
   const color = colorPref === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorPref;
   const cat = category(tc(tcId));
   const gRef = push(ref(db, 'games'));
   await set(gRef, {
-    ...newGameBase(tcId), status: 'open', invited, creatorColor: color,
+    ...newGameBase(tcId, practice), status: 'open', invited, creatorColor: color,
     ...seat(color, me.uid, me.name, me.profile, cat),
   });
   return gRef.key;
@@ -249,12 +252,12 @@ export async function joinGame(gid) {
   return res.committed;
 }
 
-async function createActiveGame(tcId, opp, oppUid, myColor) {
+async function createActiveGame(tcId, opp, oppUid, myColor, practice) {
   const cat = category(tc(tcId));
   const gRef = push(ref(db, 'games'));
   const now = serverNow();
   const g = {
-    ...newGameBase(tcId), status: 'active', creatorColor: myColor, startedAt: now, lastMoveAt: now,
+    ...newGameBase(tcId, practice), status: 'active', creatorColor: myColor, startedAt: now, lastMoveAt: now,
     ...seat(myColor, me.uid, me.name, me.profile, cat),
     ...seat(myColor === 'w' ? 'b' : 'w', oppUid, opp.name, opp.profile || { ratings: { [cat]: opp.rating }, games: { [cat]: opp.games } }, cat),
   };
@@ -270,10 +273,12 @@ export const cancelOpenGame = gid => runTransaction(ref(db, `games/${gid}/status
 const STALE = 3 * 60000;
 
 // Pairs with the closest-rated waiting player, or joins the queue. Calls onGame(gid) when matched.
-export async function seek(tcId, onGame) {
+// Practice matches wait in their own queue, so only players who also want practice meet.
+export async function seek(tcId, onGame, practice = false) {
   const cat = category(tc(tcId));
   const myRating = me.profile?.ratings?.[cat] ?? START_RATING;
-  const qRef = ref(db, `queue/${tcId}`);
+  const qKey = practice ? `${tcId}p` : tcId;
+  const qRef = ref(db, `queue/${qKey}`);
   const pRef = ref(db, `pairings/${me.uid}`);
   await remove(pRef); // before queueing, so a match made meanwhile is never wiped
   let opp = null;
@@ -294,12 +299,12 @@ export async function seek(tcId, onGame) {
   });
   if (!res.committed) throw new Error('Could not reach the matchmaking queue.');
   if (opp) {
-    const gid = await createActiveGame(tcId, opp, opp.uid, Math.random() < 0.5 ? 'w' : 'b');
+    const gid = await createActiveGame(tcId, opp, opp.uid, Math.random() < 0.5 ? 'w' : 'b', practice);
     await set(ref(db, `pairings/${opp.uid}`), gid);
     onGame(gid);
     return () => {};
   }
-  const mine = ref(db, `queue/${tcId}/${me.uid}`);
+  const mine = ref(db, `queue/${qKey}/${me.uid}`);
   onDisconnect(mine).remove();
   // Refresh our timestamp so we never look stale while still waiting.
   const keepAlive = setInterval(() => update(mine, { at: serverNow() }), 60000);
@@ -315,10 +320,10 @@ export async function seek(tcId, onGame) {
 
 // ---- Direct challenges ----
 
-export async function challenge(toUid, tcId, colorPref) {
-  const gid = await createOpenGame(tcId, colorPref, toUid);
+export async function challenge(toUid, tcId, colorPref, practice = false) {
+  const gid = await createOpenGame(tcId, colorPref, toUid, practice);
   await set(ref(db, `challenges/${toUid}/${me.uid}`), {
-    gid, name: me.name, tc: tcId, rating: me.profile?.ratings?.[category(tc(tcId))] ?? START_RATING, at: serverTimestamp(),
+    gid, name: me.name, tc: tcId, rating: me.profile?.ratings?.[category(tc(tcId))] ?? START_RATING, at: serverTimestamp(), ...(practice ? { practice: true } : {}),
   });
   return gid;
 }
@@ -378,7 +383,7 @@ export async function rematch(gid, g) {
     const r = await getOnce(`games/${gid}/rematch`);
     if (!r?.next) {
       await set(ref(db, `challenges/${oppUid}/${me.uid}`), {
-        rematchOf: gid, name: me.name, tc: g.tc, rating: me.profile?.ratings?.[g.cat] ?? START_RATING, at: serverTimestamp(),
+        rematchOf: gid, name: me.name, tc: g.tc, rating: me.profile?.ratings?.[g.cat] ?? START_RATING, at: serverTimestamp(), ...(g.practice ? { practice: true } : {}),
       }).catch(() => {});
     }
     return r?.next || null;
@@ -389,7 +394,7 @@ export async function rematch(gid, g) {
   const cat = g.cat;
   const now = serverNow();
   const ng = {
-    ...newGameBase(g.tc), status: 'active', creatorColor: myColor, startedAt: now, lastMoveAt: now,
+    ...newGameBase(g.tc, !!g.practice), status: 'active', creatorColor: myColor, startedAt: now, lastMoveAt: now,
     ...seat(myColor, me.uid, me.name, me.profile, cat),
     ...seat(myColor === 'w' ? 'b' : 'w', oppUid, oppProfile?.name || 'Opponent', oppProfile, cat),
   };
@@ -429,7 +434,7 @@ export async function applyResult(gid, g) {
   let rating = u.ratings?.[g.cat] ?? START_RATING;
   // One write for everything, so the security rules can check the rating change against this game.
   const p = `users/${me.uid}`;
-  const upd = { [`applied/${me.uid}/${gid}`]: true, [`${p}/lastGame`]: gid, [`${p}/stats`]: s };
+  const upd = { [`applied/${me.uid}/${gid}`]: true, [`${p}/lastGame`]: gid, ...(g.practice ? {} : { [`${p}/stats`]: s }) };
   if (!g.unrated) {
     rating = Math.max(100, rating + delta);
     upd[`${p}/ratings/${g.cat}`] = rating;
@@ -646,7 +651,7 @@ export async function adminDeleteGame(gid) {
         if (u.applied?.[gid]) delete u.applied[gid];
         if (!g.unrated && e.delta && u.ratings?.[g.cat] != null) u.ratings[g.cat] = Math.max(100, u.ratings[g.cat] - e.delta);
         if (!g.unrated && u.games?.[g.cat]) u.games[g.cat]--;
-        if (u.stats) { u.stats.played = Math.max(0, (u.stats.played || 0) - 1); u.stats[key] = Math.max(0, (u.stats[key] || 0) - 1); }
+        if (u.stats && !g.practice) { u.stats.played = Math.max(0, (u.stats.played || 0) - 1); u.stats[key] = Math.max(0, (u.stats[key] || 0) - 1); }
         return u;
       });
       if (e.opp) {

@@ -326,6 +326,7 @@ function home() {
             </div>
             <button class="btn btn-primary btn-xl" data-act="seek"><span>Play</span><small class="tc-now"></small></button>
           </div>
+          <label class="cz-toggle practice-toggle"><span><b>Practice match</b><small>No rating change, and wins don’t count on the leaderboard</small></span><input type="checkbox" class="switch" name="practice" ${localStorage.getItem('practice') === '1' ? 'checked' : ''}></label>
           <div class="play-secondary">
             <button class="btn" data-act="friend">${svgUsers()}Challenge a friend</button>
             <button class="btn" data-act="bots">${icon('bot')}Play a bot</button>
@@ -385,11 +386,13 @@ function home() {
   more.onclick = () => { showMore = !showMore; more.setAttribute('aria-expanded', String(showMore)); more.textContent = showMore ? 'Fewer time controls' : 'More time controls'; paintPicker(); };
 
   const card = view.querySelector('.play-card');
+  const practiceBox = view.querySelector('.play-card [name=practice]');
+  practiceBox.onchange = () => localStorage.setItem('practice', practiceBox.checked ? '1' : '');
   const startSeek = async tcId => {
     selected = tcId; paintPicker();
     card.classList.add('is-seeking');
     view.querySelector('.seeking').hidden = false;
-    view.querySelector('.seek-tc').textContent = `${label(tc(tcId))} ${category(tc(tcId))}`;
+    view.querySelector('.seek-tc').textContent = `${label(tc(tcId))} ${category(tc(tcId))}${practiceBox.checked ? ' · Practice' : ''}`;
     const t0 = Date.now();
     const timer = setInterval(() => {
       const s = Math.floor((Date.now() - t0) / 1000);
@@ -398,7 +401,7 @@ function home() {
     const done = () => { clearInterval(timer); card.classList.remove('is-seeking'); view.querySelector('.seeking').hidden = true; };
     cleanups.push(() => clearInterval(timer));
     try {
-      stopSeek = await online.seek(tcId, gid => { done(); stopSeek = null; sound.play('start'); nav(`#/game/${gid}`); });
+      stopSeek = await online.seek(tcId, gid => { done(); stopSeek = null; sound.play('start'); nav(`#/game/${gid}`); }, practiceBox.checked);
     } catch (e) {
       console.error(e); done(); toast('Could not start matchmaking. Check your connection.');
     }
@@ -509,6 +512,7 @@ function challengeDialog(tcId, target = null) {
         <button type="button" data-c="random" class="on" role="radio" aria-label="Random"><i class="half-king"></i></button>
         <button type="button" data-c="b" role="radio" aria-label="Black"><i class="p-bK"></i></button>
       </div>
+      <label class="cz-toggle practice-toggle"><span><b>Practice match</b><small>No rating change, and wins don’t count on the leaderboard</small></span><input type="checkbox" class="switch" name="practice" ${localStorage.getItem('practice') === '1' ? 'checked' : ''}></label>
       <div class="dlg-actions"><button class="btn" value="cancel">Cancel</button><button class="btn btn-primary" value="ok" data-go>${target ? 'Send challenge' : 'Create link'}</button></div>
     </form>`;
   const nameIn = dlg.querySelector('#ch-name');
@@ -536,7 +540,7 @@ function challengeDialog(tcId, target = null) {
   };
   dlg.querySelector('[data-go]').onclick = async e => {
     e.preventDefault();
-    const t = dlg.querySelector('select').value;
+    const t = dlg.querySelector('select').value, practice = dlg.querySelector('[name=practice]').checked;
     e.target.disabled = true;
     try {
       let to = target;
@@ -546,7 +550,7 @@ function challengeDialog(tcId, target = null) {
         const err = !to ? `No player called "${typed}". Check the spelling.` : to.uid === online.me.uid ? 'You can’t challenge yourself.' : '';
         if (err) { dlg.querySelector('.ch-err').textContent = err; e.target.disabled = false; return; }
       }
-      const gid = to ? await online.challenge(to.uid, t, color) : await online.createOpenGame(t, color);
+      const gid = to ? await online.challenge(to.uid, t, color, practice) : await online.createOpenGame(t, color, null, practice);
       if (to && !target) toast(`Challenge sent to ${to.name}.`);
       dlg.close();
       nav(`#/game/${gid}`);
@@ -559,7 +563,7 @@ function challengeDialog(tcId, target = null) {
 function rematchToast(from, c) {
   if (location.hash.startsWith(`#/game/${c.rematchOf}`)) return () => {};
   sound.play('notify');
-  return toast(`${avatar(c.name, 36, from)}<div><b>${esc(c.name)}</b> wants a rematch<small>${label(tc(c.tc))} · ${category(tc(c.tc))}</small></div>`, {
+  return toast(`${avatar(c.name, 36, from)}<div><b>${esc(c.name)}</b> wants a rematch<small>${label(tc(c.tc))} · ${category(tc(c.tc))}${c.practice ? ' · Practice' : ''}</small></div>`, {
     html: true, timeout: 0, cls: 'challenge',
     actions: [
       { label: 'No thanks', onClick: () => online.clearChallenge(from) },
@@ -584,7 +588,7 @@ function listenChallenges() {
       if (c.started) { online.clearChallenge(from); if (!location.hash.startsWith(`#/game/${c.started}`)) { toast(`${c.name} accepted your rematch!`); nav(`#/game/${c.started}`); } continue; }
       if (c.rematchOf) { shown.set(from, rematchToast(from, c)); continue; }
       sound.play('notify');
-      shown.set(from, toast(`${avatar(c.name, 36, from)}<div><b>${esc(c.name)}</b> (${c.rating}) challenges you<small>${label(tc(c.tc))} · ${category(tc(c.tc))}</small></div>`, {
+      shown.set(from, toast(`${avatar(c.name, 36, from)}<div><b>${esc(c.name)}</b> (${c.rating}) challenges you<small>${label(tc(c.tc))} · ${category(tc(c.tc))}${c.practice ? ' · Practice' : ''}</small></div>`, {
         html: true, timeout: 0, cls: 'challenge',
         actions: [
           { label: 'Decline', onClick: () => online.declineChallenge(from, c.gid) },
