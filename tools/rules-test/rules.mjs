@@ -155,7 +155,8 @@ await t('watch under a fake name', set(ref(C, 'watchers/live/cara'), watcher('ma
 const idea = (uid, extra = {}) => ({ uid, name: uid, boss: 'Captain', pic: 'data:image/webp;base64,AAAA', at: serverTimestamp(), ...extra });
 await t('suggest a boss', set(ref(C, 'bossIdeas/i1'), idea('cara', { elo: 2000, notes: 'Plays fast' })), true);
 await t('suggest as someone else', set(ref(C, 'bossIdeas/i2'), idea('bob')), false);
-await t('suggest with no picture', set(ref(C, 'bossIdeas/i3'), { ...idea('cara'), pic: null }), false);
+await t('suggest with no picture', set(ref(C, 'bossIdeas/i3'), { ...idea('cara'), pic: null }), true);
+await t('suggest with a picture that isn\'t an image', set(ref(C, 'bossIdeas/i6'), idea('cara', { pic: 'javascript:alert(1)' })), false);
 await t('suggest with a silly rating', set(ref(C, 'bossIdeas/i4'), idea('cara', { elo: 99999 })), false);
 await t('suggest with hearts already on it', set(ref(C, 'bossIdeas/i5'), idea('cara', { hearts: { bob: true, alice: true } })), false);
 await t('heart an idea', set(ref(B, 'bossIdeas/i1/hearts/bob'), true), true);

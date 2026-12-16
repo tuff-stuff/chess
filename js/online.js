@@ -189,7 +189,7 @@ export function joinWatchers(gid) {
 
 // ---- Boss ideas: players suggest a new boss and heart the ones they like ----
 export const suggestBoss = ({ boss, pic, elo, notes }) => set(push(ref(db, 'bossIdeas')), {
-  uid: me.uid, name: me.name, boss, pic, at: serverTimestamp(), ...(elo ? { elo } : {}), ...(notes ? { notes } : {}),
+  uid: me.uid, name: me.name, boss, at: serverTimestamp(), ...(pic ? { pic } : {}), ...(elo ? { elo } : {}), ...(notes ? { notes } : {}),
 });
 export const heartBoss = (id, on) => set(ref(db, `bossIdeas/${id}/hearts/${me.uid}`), on || null);
 export const deleteBossIdea = id => remove(ref(db, `bossIdeas/${id}`));
