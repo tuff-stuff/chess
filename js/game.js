@@ -517,7 +517,7 @@ export class GameView {
       const rating = color === 'w' ? g.wRating : g.bRating;
       const isOpp = !this.local && uid && uid !== this.me && this.myColor;
       el.querySelector('.pb-who').innerHTML = name
-        ? `${avatar(name, 40, this.avSrc(color))}<div><div class="pb-name">${uid && !this.local ? `<a href="#/profile/${uid}">${esc(name)}</a>` : esc(name)}${rating ? `<span class="pb-rating">(${rating})</span>` : ''}${isOpp ? `<i class="dot ${this.oppOnline}" title="${{ on: 'Online', idle: 'Idle' }[this.oppOnline] || 'Offline'}"></i>` : ''}</div><div class="pb-caps">${captured(fen, color)}</div></div>`
+        ? `${avatar(name, 40, this.avSrc(color))}<div><div class="pb-name">${uid && !this.local ? `<a href="#/profile/${uid}">${esc(name)}</a>` : esc(name)}${rating ? `<span class="pb-rating">(${rating})</span>` : ''}${isOpp ? `<i class="dot ${this.oppOnline}" title="${{ on: 'Online', idle: 'AFK' }[this.oppOnline] || 'Offline'}"></i>` : ''}</div><div class="pb-caps">${captured(fen, color)}</div></div>`
         : `${avatar('?', 40)}<div><div class="pb-name muted">Waiting for opponent…</div><div class="pb-caps"></div></div>`;
     }
   }
