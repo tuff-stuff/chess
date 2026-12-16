@@ -179,6 +179,21 @@ export const saveLearn = id => set(ref(db, `users/${me.uid}/learn/${id}`), true)
 export const savePuzzleTraining = t => set(ref(db, `users/${me.uid}/ptrain`), t);
 export const saveRush = score => set(ref(db, `rush/${me.uid}`), { name: me.name, score, at: serverTimestamp() });
 
+// ---- Spectators: watchers/{gid}/{uid} while someone who isn't playing has the game open ----
+export function joinWatchers(gid) {
+  const r = ref(db, `watchers/${gid}/${me.uid}`);
+  onDisconnect(r).remove();
+  set(r, { name: me.name, at: serverTimestamp() }).catch(() => {});
+  return () => { onDisconnect(r).cancel(); remove(r).catch(() => {}); };
+}
+
+// ---- Boss ideas: players suggest a new boss and heart the ones they like ----
+export const suggestBoss = ({ boss, pic, elo, notes }) => set(push(ref(db, 'bossIdeas')), {
+  uid: me.uid, name: me.name, boss, pic, at: serverTimestamp(), ...(elo ? { elo } : {}), ...(notes ? { notes } : {}),
+});
+export const heartBoss = (id, on) => set(ref(db, `bossIdeas/${id}/hearts/${me.uid}`), on || null);
+export const deleteBossIdea = id => remove(ref(db, `bossIdeas/${id}`));
+
 // ---- Creating and joining games ----
 
 function seat(color, uid, name, profile, cat) {

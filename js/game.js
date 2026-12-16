@@ -128,6 +128,8 @@ export class GameView {
     document.removeEventListener('keydown', this.keys);
     this.unsub?.();
     this.unsubOpp?.();
+    this.unsubWatchers?.();
+    this.leaveWatchers?.();
     this.chat?.destroy();
     this.engine?.destroy();
     if (!this.local) this.online.setPresence(null);
@@ -209,6 +211,7 @@ export class GameView {
     this.g = g;
     const live = !this.local && g.status === 'active' && !!this.myColor;
     if (!this.local && live !== this.presLive) { this.presLive = live; this.online.setPresence(live ? this.opts.gid : null); }
+    if (!this.local) this.syncWatchers(g);
     if (!this.oriented) {
       this.oriented = true;
       const mine = this.myColor || (g.status === 'open' && g.creator === this.me ? g.creatorColor : null);
@@ -230,6 +233,28 @@ export class GameView {
     this.setupChat();
     this.tryPremove();
     this.render();
+  }
+
+  // Spectators list themselves under watchers/ while the game is on; everyone sees the eye count.
+  syncWatchers(g) {
+    const watching = g.status === 'active' && !this.myColor && !!this.me;
+    if (watching && !this.leaveWatchers) this.leaveWatchers = this.online.joinWatchers(this.opts.gid);
+    if (!watching && this.leaveWatchers) { this.leaveWatchers(); this.leaveWatchers = null; }
+    if (g.status === 'active' && !this.unsubWatchers) {
+      this.unsubWatchers = this.online.watch(`watchers/${this.opts.gid}`, v => { this.watchers = this.online.withoutRetired(v); this.renderWatchers(); }, () => {});
+    }
+    if (g.status !== 'active' && this.unsubWatchers) { this.unsubWatchers(); this.unsubWatchers = null; this.watchers = null; }
+    this.renderWatchers();
+  }
+
+  renderWatchers() {
+    const el = this.$('.watchers');
+    const list = Object.entries(this.watchers || {}).map(([uid, w]) => (uid === this.me ? 'You' : w.name));
+    el.hidden = !list.length;
+    if (!list.length) { el.innerHTML = ''; return; }
+    const label = `${list.length} ${list.length === 1 ? 'person' : 'people'} watching`;
+    el.innerHTML = `<button type="button" class="watch-btn" aria-label="${label}">${icon('eye')}<span>${list.length}</span></button>
+      <div class="watch-pop" role="tooltip"><b>${label}</b>${list.map(n => `<span>${esc(n)}</span>`).join('')}</div>`;
   }
 
   watchOpponent() {
@@ -809,7 +834,7 @@ function svg(name) {
 const TEMPLATE = `
 <div class="game">
   <div class="board-col">
-    <div class="pbar top"><div class="pb-who"></div><div class="clock"></div></div>
+    <div class="pbar top"><div class="pb-who"></div><div class="watchers" hidden></div><div class="clock"></div></div>
     <div class="board-wrap">
       <div class="board-host"></div>
       <div class="over-card" hidden></div>

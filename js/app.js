@@ -788,6 +788,7 @@ function botsView() {
     <div class="bots-layout">
       <div class="bot-list"></div>
       <aside class="card bot-setup"></aside>
+      ${signedIn ? '<section class="boss-ideas"></section>' : ''}
     </div>
   </section>`;
   const list = view.querySelector('.bot-list'), setup = view.querySelector('.bot-setup');
@@ -825,6 +826,7 @@ function botsView() {
     }
   };
   paintList(); paintSetup();
+  if (signedIn) import('./bossideas.js').then(m => { if (view.querySelector('.boss-ideas')) m.bossIdeas(view.querySelector('.boss-ideas'), { online, cleanups }); });
   view.querySelector('.bots-layout').onclick = e => {
     const t = e.target.closest('button');
     if (!t) return;
