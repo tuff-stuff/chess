@@ -1,5 +1,5 @@
 // "Suggest a boss" below the boss list: players petition for a new boss and heart the ideas they like.
-import { esc, toast, icon, timeAgo, confirmClick } from './ui.js';
+import { esc, toast, icon, timeAgo, confirmClick, avatar } from './ui.js';
 
 const MAX_PIC = 55000; // characters of data URL; the database rules allow up to 60k
 
@@ -21,7 +21,7 @@ export function bossIdeas(host, { online, cleanups }) {
       const hearts = Object.keys(i.hearts || {}).length, mine = !!i.hearts?.[me.uid];
       const canDelete = i.uid === me.uid || me.admin;
       return `<article class="bi-card">
-        <img class="bi-av" src="${esc(i.pic)}" alt="" width="56" height="56">
+        ${i.pic ? `<img class="bi-av" src="${esc(i.pic)}" alt="" width="56" height="56">` : avatar(i.boss, 56)}
         <div class="bi-main">
           <b>${esc(i.boss)}</b>
           ${i.elo ? `<small class="muted">Suggested rating: ${i.elo}</small>` : ''}
@@ -37,7 +37,7 @@ export function bossIdeas(host, { online, cleanups }) {
   };
 
   cleanups.push(online.watch('bossIdeas', v => {
-    ideas = Object.entries(v || {}).map(([id, i]) => ({ id, ...i })).filter(i => i.boss && i.pic)
+    ideas = Object.entries(v || {}).map(([id, i]) => ({ id, ...i })).filter(i => i.boss)
       .sort((a, b) => Object.keys(b.hearts || {}).length - Object.keys(a.hearts || {}).length || b.at - a.at);
     paint();
   }, () => { list.innerHTML = '<p class="muted">Boss ideas couldn’t load.</p>'; }));
@@ -65,7 +65,7 @@ function openSuggest(online) {
       <p class="muted">Other players can heart your idea. The most popular ones might become real bosses.</p>
       <label class="field-label" for="bi-name">Name</label>
       <input id="bi-name" maxlength="24" autocomplete="off" placeholder="Who should it be?">
-      <label class="field-label">Picture</label>
+      <label class="field-label">Picture <span class="opt">optional</span></label>
       <div class="bi-pic"><img alt="Picture preview" hidden><label class="btn">Choose a picture<input type="file" accept="image/*" hidden></label></div>
       <label class="field-label" for="bi-elo">Suggested rating <span class="opt">optional</span></label>
       <input id="bi-elo" type="number" inputmode="numeric" min="100" max="3500" step="50" placeholder="e.g. 2000">
@@ -87,7 +87,6 @@ function openSuggest(online) {
     const boss = $('#bi-name').value.trim(), notes = $('#bi-notes').value.trim(), eloText = $('#bi-elo').value.trim();
     const elo = eloText ? Math.round(+eloText) : null;
     if (boss.length < 2) { err.textContent = 'Give your boss a name.'; $('#bi-name').focus(); return; }
-    if (!pic) { err.textContent = 'Choose a picture for your boss.'; return; }
     if (eloText && !(elo >= 100 && elo <= 3500)) { err.textContent = 'The rating should be a number from 100 to 3500.'; $('#bi-elo').focus(); return; }
     e.target.disabled = true; err.textContent = '';
     try {

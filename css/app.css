@@ -1595,6 +1595,8 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent); ou
   input:not([type=checkbox]):not([type=range]), select, textarea { font-size: max(16px, 1em); }
 }
 @media (max-width: 1180px) { .bots-layout, .cz-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Side by side, the setup panel spans both rows so boss ideas sit right under the bot list instead of below the panel. */
+@media (min-width: 1181px) { .bots-layout .bot-setup { grid-row: span 2; } }
 @media (max-width: 420px) { .auth-alt { grid-template-columns: 1fr; } }
 @media (max-width: 340px) { .bot-list { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
