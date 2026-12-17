@@ -27,7 +27,7 @@ export function mountChat(el, { room, online, canSend, quick = false, onUnread, 
     byId = Object.fromEntries(msgs.map(m => [m.id, m]));
     log.innerHTML = msgs.length ? msgs.map(m => {
       const mine = m.uid === online.me.uid;
-      if (m.unsent) return `<li class="${mine ? 'mine' : ''} chat-unsent">${mine ? '' : avatar(m.name, 26, m.uid)}<div><p>${mine ? 'You' : esc(m.name)} unsent a message</p></div></li>`;
+      if (m.unsent) return `<li class="${mine ? 'mine' : ''} chat-unsent">${mine ? '' : avatar(m.name, 26, m.uid)}<div><p>${mine ? 'You' : esc(m.name)} unsent a message</p></div>${online.me.admin ? `<button class="chat-del" data-del="${m.id}" title="Delete this note (admin)" aria-label="Delete this unsent message note">×</button>` : ''}</li>`;
       return `<li class="${mine ? 'mine' : ''}">${mine ? '' : avatar(m.name, 26, m.uid)}<div><span class="chat-meta"><b>${esc(m.name)}</b> ${timeAgo(m.at)}</span><p>${esc(clean(m.text))}</p></div>${mine ? `<button class="chat-unsend" data-unsend="${m.id}" title="Unsend" aria-label="Unsend this message">↶</button>` : ''}${online.me.admin ? `<button class="chat-del" data-del="${m.id}" title="Delete message (admin)" aria-label="Delete message">×</button>` : ''}</li>`;
     }).join('') : '<li class="hint">No messages yet. Say hi.</li>';
     if (first || atBottom) log.scrollTop = log.scrollHeight;

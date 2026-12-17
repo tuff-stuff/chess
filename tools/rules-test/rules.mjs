@@ -118,6 +118,9 @@ await t('edit an unsent message back', set(ref(B, 'dm/alice_bob/u1'), { uid: 'bo
 await env.withSecurityRulesDisabled(c => set(ref(c.database(), 'chat/lobby/u2'), { uid: 'bob', name: 'bob', text: 'hey', at: now }));
 await t('unsend someone else\'s lobby message', set(ref(C, 'chat/lobby/u2'), { uid: 'bob', name: 'bob', at: now, unsent: true }), false);
 await t('unsend but keep the text', set(ref(B, 'chat/lobby/u2'), { uid: 'bob', name: 'bob', text: 'hey', at: now, unsent: true }), false);
+await env.withSecurityRulesDisabled(c => update(ref(c.database(), 'chat/lobby'), { old: { uid: 'bob', name: 'bob', text: 'old', at: Date.now() - 31 * 60000 }, recent: { uid: 'bob', name: 'bob', text: 'new', at: Date.now() - 10 * 60000 } }));
+await t('anyone clears a lobby message over 30 minutes old', remove(ref(C, 'chat/lobby/old')), true);
+await t('anyone clears a lobby message under 30 minutes old', remove(ref(C, 'chat/lobby/recent')), false);
 // puzzle practice rating, Rush best score, Learn progress
 await env.withSecurityRulesDisabled(c => remove(ref(c.database(), 'bans/alice')));
 await t('first practice puzzle', set(ref(B, 'users/bob/ptrain'), { rating: 830, played: 1, solved: 1 }), true);
