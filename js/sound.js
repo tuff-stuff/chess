@@ -29,19 +29,29 @@ function playBuffer(buf, gain = 1) {
 export const sound = {
   get on() { return enabled; },
   toggle() { enabled = !enabled; localStorage.setItem('sound', enabled ? 'on' : 'off'); return enabled; },
+  // Never throws: callers play a sound just before showing a challenge or opening a game, and a sound
+  // error (Safari with Web Audio turned off, e.g. Lockdown Mode or a managed school Mac) must not stop that.
   play(name) {
-    if (!enabled) return;
-    ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    load();
-    if (name === 'premove' && buffers.move) return playBuffer(buffers.move, 0.35);
-    if (buffers[name]) return playBuffer(buffers[name]);
-    const f = SOUNDS[name];
-    if (f) f(ctx.currentTime + 0.005);
+    if (!enabled || !start()) return;
+    try {
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      load();
+      if (name === 'premove' && buffers.move) return playBuffer(buffers.move, 0.35);
+      if (buffers[name]) return playBuffer(buffers[name]);
+      const f = SOUNDS[name];
+      if (f) f(ctx.currentTime + 0.005);
+    } catch (e) { console.warn('sound', e); }
   },
 };
+// Creates the audio context once; false when this browser has no working Web Audio.
+function start() {
+  if (ctx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  try { ctx = AC ? new AC() : null; } catch { ctx = null; }
+  return !!ctx;
+}
 // Browsers only allow audio after a user gesture; decode the files on the first one so the first move is instant.
-addEventListener('pointerdown', () => { if (!enabled) return; ctx ||= new (window.AudioContext || window.webkitAudioContext)(); load(); }, { once: true });
+addEventListener('pointerdown', () => { if (enabled && start()) load(); }, { once: true });
 
 function knock(t, { freq = 900, q = 6, gain = 0.9, decay = 0.06 } = {}) {
   const len = Math.ceil(ctx.sampleRate * (decay + 0.05));
