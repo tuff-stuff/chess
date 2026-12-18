@@ -1,5 +1,5 @@
-// The Customize page: avatar (letter, emoji, piece or photo), colour, frame, banner, bio,
-// board theme, accent colour and gameplay settings. Everything saves as soon as it changes.
+// The Customize page, in three tabs (#/customize?tab=profile|board|account): your profile look (avatar, frame,
+// title, bio, banner) with a live preview, the board and site settings, and your account. Everything saves as it changes.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { esc, avatar, toast, confirmClick, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg, bannerStyle, titleHtml, getCustomTitles } from './ui.js';
 import { titleChoices } from './achievements.js';
@@ -20,13 +20,21 @@ export function customizeView(view, { online, cleanups }) {
   let bannerUrl = null;
   let tab = look.k; // the avatar tab on show; a photo tab with no photo yet doesn't change your look
 
+  const TABS = [['profile', 'Profile'], ['board', 'Board & settings'], ['account', 'Account']];
+  let page = new URLSearchParams(location.hash.split('?')[1]).get('tab');
+  if (!TABS.some(([k]) => k === page)) page = 'profile';
+
   view.innerHTML = `
   <section class="customize">
     <header class="page-head cz-head">
-      <div><h1>Customize</h1><p class="muted">Make your profile yours. Everything saves as you go.</p></div>
-      <span class="saved" aria-live="polite"></span>
+      <div><h1>Customize</h1><p class="muted">Make your profile yours and set up the board. Everything saves as you go.</p></div>
     </header>
-    <div class="cz-grid">
+    <div class="cz-bar">
+      <div class="seg cz-tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-page="${k}" aria-controls="cz-${k}">${n}</button>`).join('')}</div>
+      <span class="saved" aria-live="polite"></span>
+    </div>
+
+    <div class="cz-page" id="cz-profile" role="tabpanel" data-page="profile">
       <div class="cz-main">
         <div class="card cz-section">
           <h2>Avatar</h2>
@@ -34,51 +42,43 @@ export function customizeView(view, { online, cleanups }) {
           <div class="cz-kind-body"></div>
           <h3>Background</h3>
           <div class="swatches cz-colors">${AV_COLORS.map(c => `<button class="swatch" data-color="${c.id}" style="--sw:${c.bg}" aria-label="${c.id}"></button>`).join('')}</div>
-          <h3>Frame</h3>
+        </div>
+        <div class="card cz-section">
+          <h2>Frame</h2>
+          <p class="muted small cz-help">A border around your avatar. Win games and beat bots to unlock more.</p>
           <div class="cz-frames"></div>
-          <h3>Title</h3>
-          <p class="muted small">Shown next to your name in games, chat and on your profile. Each badge you earn gives you its title.</p>
+        </div>
+        <div class="card cz-section">
+          <h2>Title</h2>
+          <p class="muted small cz-help">Shown next to your name in games, chat and on your profile. Each badge you earn gives you its title.</p>
           <div class="cz-titles"></div>
         </div>
         <div class="card cz-section">
-          <h2>Profile</h2>
+          <h2>Bio and banner</h2>
           <label class="field-label" for="cz-bio">Bio</label>
           <div class="bio-field"><input id="cz-bio" maxlength="80" placeholder="e.g. Sicilian enjoyer. Bullet only." value="${esc(custom.bio)}" autocomplete="off"><span class="bio-count"></span></div>
           <h3>Banner</h3>
           <div class="cz-banners">${BANNERS.map(b => `<button class="banner-sw" data-banner="${b.id}" style="--bn:${b.bg}"><span>${b.name}</span></button>`).join('')}<button class="banner-sw banner-mine" data-banner="photo" hidden><span>Your image</span></button><label class="banner-sw banner-up"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden><span class="up-ic">+</span><span class="up-txt">Upload image</span></label></div>
           <button class="btn btn-ghost btn-sm banner-remove" data-act="banner-remove" hidden>Remove banner image</button>
         </div>
+      </div>
+      <aside class="cz-side">
+        <p class="cz-side-label">How others see you</p>
+        <div class="card cz-preview">
+          <div class="cz-banner"></div>
+          <div class="cz-who"><span class="cz-av"></span><div><b class="cz-name">${esc(u.name)}</b><span class="cz-title-prev"></span><p class="cz-bio-preview muted"></p></div></div>
+        </div>
+        <a class="btn btn-ghost btn-sm cz-see" href="#/profile">See your profile</a>
+      </aside>
+    </div>
+
+    <div class="cz-page" id="cz-board" role="tabpanel" data-page="board" hidden>
+      <div class="cz-main">
         <div class="card cz-section">
           <h2>Board</h2>
           <div class="cz-boards">${BOARDS.map(b => `<button class="board-sw" data-board="${b.id}"><span class="mini" style="--l:${b.light};--d:${b.dark}"></span><span>${b.name}</span></button>`).join('')}</div>
           <h3>Pieces</h3>
           <div class="cz-boards cz-pieces">${PIECE_SETS.map(s => `<button class="board-sw" data-set="${s.id}"><span class="set-prev" data-pieces="${s.id}"><i class="p-wK"></i><i class="p-wN"></i><i class="p-bQ"></i><i class="p-bP"></i></span><span>${s.name}</span></button>`).join('')}</div>
-          <h3>Accent colour</h3>
-          <div class="swatches cz-accents">${ACCENTS.map(a => `<button class="swatch" data-accent="${a.id}" style="--sw:${a.color}" aria-label="${a.name}" title="${a.name}"></button>`).join('')}</div>
-        </div>
-        <div class="card cz-section cz-account">
-          <h2>Account</h2>
-          <form class="acct-name" novalidate>
-            <label class="field-label" for="acct-name">Username</label>
-            <div class="fr-row"><input id="acct-name" name="name" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(u.name)}"><button class="btn btn-primary">Change username</button></div>
-            <p class="muted small">3 to 16 letters, numbers or underscores. You can change it once every 3 days. Sign in with your new username afterwards.</p>
-            <p class="acct-msg" role="status"></p>
-          </form>
-          <form class="acct-pw" novalidate>
-            <h3>Change password</h3>
-            <input name="current" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password">
-            <input name="next" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password">
-            <input name="next2" type="password" autocomplete="new-password" placeholder="New password again" aria-label="New password again">
-            <button class="btn btn-primary">Change password</button>
-            <p class="acct-msg" role="status"></p>
-          </form>
-          <form class="acct-retire" novalidate>
-            <h3>Retire account</h3>
-            <p class="muted small">Your account is hidden: no one can find it in search, on the leaderboards or in friends lists, and you can’t sign in to it. Your games stay, so your opponents’ history and ratings aren’t affected. Only a site admin can bring it back.</p>
-            <input name="pw" type="password" autocomplete="current-password" placeholder="Your password" aria-label="Your password">
-            <button class="btn btn-danger">Retire my account</button>
-            <p class="acct-msg" role="status"></p>
-          </form>
         </div>
         <div class="card cz-section">
           <h2>Gameplay</h2>
@@ -91,17 +91,57 @@ export function customizeView(view, { online, cleanups }) {
           <h3>Piece animation</h3>
           <div class="seg cz-speed">${SPEEDS.map(s => `<button data-speed="${s.id}">${s.name}</button>`).join('')}</div>
         </div>
+        <div class="card cz-section">
+          <h2>Site</h2>
+          <div class="cz-site">
+            <label class="cz-toggle"><span><b>Dark mode</b><small>Easier on the eyes at night</small></span><input type="checkbox" class="switch" data-site="theme"></label>
+            <label class="cz-toggle"><span><b>Sounds</b><small>Moves, captures, check and the clock</small></span><input type="checkbox" class="switch" data-site="sound"></label>
+          </div>
+          <h3>Accent colour</h3>
+          <div class="swatches cz-accents">${ACCENTS.map(a => `<button class="swatch" data-accent="${a.id}" style="--sw:${a.color}" aria-label="${a.name}" title="${a.name}"></button>`).join('')}</div>
+        </div>
       </div>
       <aside class="cz-side">
-        <div class="card cz-preview">
-          <div class="cz-banner"></div>
-          <div class="cz-who"><span class="cz-av"></span><div><b>${esc(u.name)}</b><p class="cz-bio-preview muted"></p></div></div>
-        </div>
+        <p class="cz-side-label">Try it out</p>
         <div class="card cz-board-card">
           <div class="cz-board"></div>
-          <p class="muted cz-try">Try moving a piece.</p>
+          <p class="muted cz-try">Move a piece to test your settings.</p>
         </div>
       </aside>
+    </div>
+
+    <div class="cz-page cz-account" id="cz-account" role="tabpanel" data-page="account" hidden>
+      <div class="cz-main">
+        <div class="card cz-section">
+          <h2>Username</h2>
+          <form class="acct-name" novalidate>
+            <label class="field-label" for="acct-name">Your username</label>
+            <div class="fr-row"><input id="acct-name" name="name" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="off" value="${esc(u.name)}"><button class="btn btn-primary">Change username</button></div>
+            <p class="muted small">3 to 16 letters, numbers or underscores. You can change it once every 3 days. Sign in with your new username afterwards.</p>
+            <p class="acct-msg" role="status"></p>
+          </form>
+        </div>
+        <div class="card cz-section">
+          <h2>Password</h2>
+          <form class="acct-pw" novalidate>
+            <input name="current" type="password" autocomplete="current-password" placeholder="Current password" aria-label="Current password">
+            <input name="next" type="password" autocomplete="new-password" placeholder="New password" aria-label="New password">
+            <input name="next2" type="password" autocomplete="new-password" placeholder="New password again" aria-label="New password again">
+            <button class="btn btn-primary">Change password</button>
+            <p class="acct-msg" role="status"></p>
+          </form>
+        </div>
+        <div class="card cz-section cz-danger">
+          <h2>Danger zone</h2>
+          <form class="acct-retire" novalidate>
+            <h3>Retire account</h3>
+            <p class="muted small">Your account is hidden: no one can find it in search, on the leaderboards or in friends lists, and you can’t sign in to it. Your games stay, so your opponents’ history and ratings aren’t affected. Only a site admin can bring it back.</p>
+            <input name="pw" type="password" autocomplete="current-password" placeholder="Your password" aria-label="Your password">
+            <button class="btn btn-danger">Retire my account</button>
+            <p class="acct-msg" role="status"></p>
+          </form>
+        </div>
+      </div>
     </div>
   </section>`;
 
@@ -130,6 +170,11 @@ export function customizeView(view, { online, cleanups }) {
 
   // ---------- painting ----------
   const paint = () => {
+    $$('.cz-tabs button').forEach(b => { b.classList.toggle('on', b.dataset.page === page); b.setAttribute('aria-selected', String(b.dataset.page === page)); });
+    $$('.cz-page').forEach(p => { p.hidden = p.dataset.page !== page; });
+    $$('.cz-site input').forEach(i => { i.checked = i.dataset.site === 'theme' ? document.documentElement.dataset.theme === 'dark' : sound.on; });
+    $('.cz-title-prev').innerHTML = titleHtml(look.t);
+    $('.cz-name').textContent = me.name;
     $$('.cz-kinds button').forEach(b => b.classList.toggle('on', b.dataset.kind === tab));
     $$('.cz-colors .swatch').forEach(b => b.classList.toggle('on', b.dataset.color === look.c));
     $$('.cz-banners .banner-sw').forEach(b => b.classList.toggle('on', b.dataset.banner === custom.banner));
@@ -153,21 +198,30 @@ export function customizeView(view, { online, cleanups }) {
     paintKind();
   };
 
+  // Frames and titles you can use come first; locked ones fold away under "Locked", which stays open once opened.
+  const lockedOpen = { frames: false, titles: false };
+  const withLocked = (key, open, locked, cls) => `<div class="${cls}">${open}</div>${locked.length ? `
+    <details class="cz-locked" data-key="${key}" ${lockedOpen[key] ? 'open' : ''}><summary>Locked <span class="count">${locked.length}</span><span class="muted small">See how to unlock them</span></summary>
+      <div class="${cls}">${locked.join('')}</div></details>` : ''}`;
+  view.addEventListener('toggle', e => { if (e.target.matches?.('.cz-locked')) lockedOpen[e.target.dataset.key] = e.target.open; }, true);
+
   let grants = {}; // custom titles an admin gave you
   const paintTitles = () => {
     const list = titleChoices(me.profile || u, BEATABLE, getCustomTitles(), grants);
-    $('.cz-titles').innerHTML = `<button class="title-opt ${look.t ? '' : 'on'}" data-title="none"><span class="muted">No title</span></button>${list.sort((a, b) => b.got - a.got).map(t => `
-      <button class="title-opt ${look.t === t.id ? 'on' : ''}" data-title="${esc(t.id)}" ${t.got ? '' : 'disabled'} title="${t.got ? esc(t.how) : `Locked: ${esc(t.how)}`}">
-        ${titleHtml(t)}${t.got ? '' : `<small>${esc(t.how)}</small>`}</button>`).join('')}`;
+    const opt = t => `<button class="title-opt ${look.t === t.id ? 'on' : ''}" data-title="${esc(t.id)}" ${t.got ? '' : 'disabled'} title="${t.got ? esc(t.how) : `Locked: ${esc(t.how)}`}">
+        ${titleHtml(t)}${t.got ? '' : `<small>${esc(t.how)}</small>`}</button>`;
+    const none = `<button class="title-opt ${look.t ? '' : 'on'}" data-title="none"><span class="muted">No title</span></button>`;
+    $('.cz-titles').innerHTML = withLocked('titles', none + list.filter(t => t.got).map(opt).join(''), list.filter(t => !t.got).map(opt), 'cz-title-grid');
   };
 
   const paintFrames = () => {
     const prof = me.profile || u;
-    $('.cz-frames').innerHTML = FRAMES.map(f => {
+    const opt = f => {
       const open = f.test(prof);
       return `<button class="frame-opt ${look.f === f.id ? 'on' : ''}" data-frame="${f.id}" ${open ? '' : 'disabled'} title="${open ? f.name : `Locked: ${f.hint}`}">
         ${avatar(u.name, 44, { ...look, f: f.id, url: photoUrl || undefined })}<span>${f.name}</span>${open ? '' : `<small>${esc(f.hint)}</small>`}</button>`;
-    }).join('');
+    };
+    $('.cz-frames').innerHTML = withLocked('frames', FRAMES.filter(f => f.test(prof)).map(opt).join(''), FRAMES.filter(f => !f.test(prof)).map(opt), 'cz-frame-grid');
   };
 
   let kindPainted = null;
@@ -200,7 +254,11 @@ export function customizeView(view, { online, cleanups }) {
     const t = e.target.closest('button');
     if (!t) return;
     const d = t.dataset;
-    if (d.kind) {
+    if (d.page) {
+      page = d.page;
+      history.replaceState(null, '', `#/customize?tab=${page}`);
+      paint();
+    } else if (d.kind) {
       tab = d.kind;
       if (tab === 'emoji') look.e ||= AV_EMOJI[0];
       if (tab === 'piece') look.p ||= 'wN';
@@ -229,6 +287,11 @@ export function customizeView(view, { online, cleanups }) {
       kindPainted = null;
       changed();
     }
+  });
+  // Dark mode and sound use the sidebar's own buttons, so both stay in step.
+  view.querySelector('.cz-site').addEventListener('change', e => {
+    document.getElementById(e.target.dataset.site === 'theme' ? 'theme-btn' : 'sound-btn').click();
+    paint();
   });
   view.querySelector('.cz-toggles').addEventListener('change', e => { setPref(e.target.dataset.pref, e.target.checked); board.setPosition(chess.fen(), { animate: false }); });
   const bio = $('#cz-bio');
