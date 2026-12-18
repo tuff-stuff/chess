@@ -1,9 +1,10 @@
 // The 4-player chess screen (rules in ./four.js): the board, the four players and their clocks, and the bots.
-// Online games live at games4/{gid}; local games (against bots, or four people on one device) only in this tab.
+// Online games live at games4/{gid}, with a chat; local games (against bots, or four people on one device) only in this tab.
 import { esc, avatar, toast, confetti } from './ui.js';
 import { sound } from './sound.js';
 import { tc, label, baseMs, formatClock } from './logic.js';
 import * as F from './four.js';
+import { mountChat } from './chat.js';
 
 const OUT = { mate: 'checkmated', stalemate: 'stalemated', time: 'out of time', resign: 'resigned', king: 'king captured' };
 const PLACE = ['', '1st', '2nd', '3rd', '4th'];
@@ -114,6 +115,7 @@ export class FourView {
           <div class="side-status"></div>
           <ol class="four-players"></ol>
           <div class="actions"></div>
+          <div class="four-chat" hidden></div>
         </div>
       </aside>
     </div>`;
@@ -134,7 +136,7 @@ export class FourView {
     }
   }
 
-  destroy() { this.destroyed = true; clearInterval(this.timer); clearTimeout(this.botTimer); this.unsub?.(); }
+  destroy() { this.destroyed = true; clearInterval(this.timer); clearTimeout(this.botTimer); this.unsub?.(); this.chat?.destroy(); }
 
   get local() { return !this.opts.gid; }
   get now() { return this.local ? Date.now() : this.online.serverNow(); }
@@ -149,9 +151,14 @@ export class FourView {
     this.g = g;
     this.st = F.replay(g.moves);
     if (!this.oriented) { this.oriented = true; this.board.seat = this.mySeat || 'r'; }
+    if (!this.local && !this.chat) {
+      this.$('.four-chat').hidden = false;
+      this.chat = mountChat(this.$('.four-chat'), { room: this.opts.gid, online: this.online, canSend: !!this.mySeat, quick: true });
+    }
     if (prev && this.st.ply > prev.ply) this.moveSound(prev);
     this.board.set(this.st, { last: this.st.last, checks: F.SEATS.filter(s => F.inCheck(this.st, s)) });
     if (g.status === 'over' && !this.finished) this.gameOver(!!prev && prev.over !== true);
+    if (g.status === 'over' && this.mySeat && !this.local && !this.recorded) { this.recorded = true; this.online.finishFour(this.opts.gid, g).catch(e => console.error(e)); }
     this.render();
     this.botTurn();
   }
@@ -165,16 +172,18 @@ export class FourView {
 
   // Plays a token now on this screen, then (online) asks the database to accept it.
   send(token) {
-    const next = F.applyToken(this.g, token, this.now, this.me, tc(this.g.tc).inc);
-    if (!next) { sound.play('illegal'); return; }
+    const ply = this.st.ply, bot = !!this.g.seats[this.st.turn]?.bot;
+    const next = F.applyToken(this.g, token, this.now, this.me, tc(this.g.tc).inc, ply);
+    if (!next) { if (!bot) sound.play('illegal'); return; }
     this.onData(next);
     if (this.local) return;
-    this.online.sendMove4(this.opts.gid, token).then(res => {
-      if (!res.committed) toast('That move didn’t count: the game had moved on.');
+    this.online.sendMove4(this.opts.gid, token, ply).then(res => {
+      if (!res.committed && !bot) toast('That move didn’t count: the game had moved on.');
     }).catch(() => toast('Move did not reach the server. Check your connection.'));
   }
 
-  // Bots move from the host's browser (in a local game, this one).
+  // Bots move from the host's browser, or after a short wait from any other player's, so they keep going if the host leaves.
+  // If two browsers send a move for the same bot, the move number check lets only the first one count.
   botTurn() {
     const g = this.g, s = this.st.turn;
     if (g.status !== 'active' || this.st.over || !g.seats[s]?.bot || !F.controls(g, s, this.me)) return;
@@ -184,7 +193,7 @@ export class FourView {
       if (this.destroyed || this.st.ply !== ply || this.g.status !== 'active') return;
       const token = F.botMove(this.st);
       if (token) this.send(token);
-    }, 450 + Math.random() * 500);
+    }, (this.local || this.me === g.host ? 450 : 2500) + Math.random() * 500);
   }
 
   tick() {

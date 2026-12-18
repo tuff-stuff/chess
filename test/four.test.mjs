@@ -1,7 +1,7 @@
 // 4-player chess rules, clocks and the shared game record.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newState, legalMoves, replay, play, sqIndex, sqName, onBoard, botMove, applyToken, clocks4, places, inCheck, N } from '../js/four.js';
+import { newState, legalMoves, replay, play, sqIndex, sqName, onBoard, botMove, applyToken, clocks4, places, inCheck, othersLabel, N } from '../js/four.js';
 
 const at = (st, s) => st.board[sqIndex(s)];
 
@@ -101,8 +101,10 @@ test('the game record: turn order, clocks, increments and who may move', () => {
   assert.equal(g1.clock.r, 57000);
   assert.equal(g1.moves, 'h2-h4');
   const g2 = applyToken(g1, 'b8-d8', 6000, 'u2');
-  assert.equal(applyToken(g2, 'g13-g11', 7000, 'u3'), null, 'only the host plays the bot');
-  const g3 = applyToken(g2, 'g13-g11', 7000, 'u1');
+  assert.equal(applyToken(g2, 'g13-g11', 7000, 'u9'), null, 'someone outside the game can’t play the bot');
+  assert.equal(applyToken(g2, 'g13-g11', 7000, 'u3', 0, 1), null, 'a bot move meant for an earlier turn');
+  assert.ok(applyToken(g2, 'g13-g11', 7000, 'u3', 0, 2), 'any player in the game can play the bot');
+  const g3 = applyToken(g2, 'g13-g11', 7000, 'u1', 0, 2);
   assert.equal(clocks4(g3, replay(g3.moves), 17000).g, 50000);
   assert.equal(applyToken(g3, 't:g', 17000, 'u1'), null, 'Green still has time');
   const g4 = applyToken(g3, 't:g', 70000, 'u2');
@@ -113,4 +115,11 @@ test('the game record: turn order, clocks, increments and who may move', () => {
   assert.equal(end.winner, 'r');
   assert.deepEqual(end.order, ['g', 'b', 'y']);
   assert.equal(N, 14);
+});
+
+test('the other players, as shown in your list of games', () => {
+  const seats = { r: { uid: 'u1', name: 'Alice' }, b: { uid: 'u2', name: 'Bob' }, y: { bot: true }, g: { uid: 'u3', name: 'Cara' } };
+  assert.equal(othersLabel(seats, 'u1'), 'Bob, Cara and 1 bot');
+  assert.equal(othersLabel({ ...seats, g: { bot: true } }, 'u2'), 'Alice and 2 bots');
+  assert.equal(othersLabel({ ...seats, y: { uid: 'u4', name: 'Dan' } }, 'u4'), 'Alice, Bob and Cara');
 });

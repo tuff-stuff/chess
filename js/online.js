@@ -7,7 +7,7 @@ import { START_RATING, CATEGORIES, tc, category, baseMs, plyCount, clocks, newRa
 import * as T from './tourney.js';
 import { afterSolve } from './puzzle.js';
 import { random960 } from './chess960.js';
-import { SEATS, SEAT_NAMES, applyToken } from './four.js';
+import { SEATS, SEAT_NAMES, applyToken, othersLabel, replay, places } from './four.js';
 
 export const me = { uid: null, name: null, profile: null, admin: false };
 
@@ -455,13 +455,27 @@ export async function startLobby(lid) {
       tc: l.tc, status: 'active', host: me.uid, seats, moves: '', clock: Object.fromEntries(SEATS.map(s => [s, baseMs(t)])),
       startedAt: now, lastMoveAt: now, createdAt: serverTimestamp(), lobby: lid,
     });
+    // Each player's list of games (userGames), marked four so the home page and archive open it in the 4-player screen.
+    await update(ref(db), Object.fromEntries(SEATS.filter(s => seats[s].uid).map(s => [`userGames/${seats[s].uid}/${gid}`,
+      { four: true, color: s, oppName: othersLabel(seats, seats[s].uid), tc: l.tc, active: true, at: now }])));
   }
   await update(ref(db, `lobbies/${lid}`), { status: 'started', gid });
   return gid;
 }
 
 // ---- 4-player games: games4/{gid}, see ./four.js. Moves, resigns and timeouts are all tokens checked by applyToken ----
-export const sendMove4 = (gid, token) => runTransaction(ref(db, `games4/${gid}`), g => (g ? applyToken(g, token, serverNow(), me.uid, tc(g.tc).inc) ?? undefined : g));
+export const sendMove4 = (gid, token, ply) => runTransaction(ref(db, `games4/${gid}`), g => (g ? applyToken(g, token, serverNow(), me.uid, tc(g.tc).inc, ply) ?? undefined : g));
+
+// Records how a finished 4-player game went in your list of games: first place alone is a win, shared first a draw.
+export async function finishFour(gid, g) {
+  const seat = SEATS.find(s => g.seats?.[s]?.uid === me.uid);
+  if (!seat || g.status !== 'over') return;
+  const place = places(replay(g.moves))[seat];
+  const result = place > 1 ? 'loss' : g.winner ? 'win' : 'draw';
+  await update(ref(db, `userGames/${me.uid}/${gid}`), {
+    four: true, color: seat, oppName: othersLabel(g.seats, me.uid), tc: g.tc, active: false, result, place, endedAt: g.endedAt, at: g.startedAt,
+  });
+}
 
 // ---- Results: each player records their own result (security rules only let you write your own profile) ----
 
@@ -519,6 +533,12 @@ async function settlePending() {
   for (const [gid, e] of Object.entries(list)) {
     if (!e.active) continue;
     try {
+      if (e.four) {
+        const g4 = await getOnce(`games4/${gid}`);
+        if (!g4) await update(ref(db, `userGames/${me.uid}/${gid}`), { active: false, result: 'aborted' });
+        else if (g4.status === 'over') await finishFour(gid, g4);
+        continue;
+      }
       let g = await getOnce(`games/${gid}`);
       if (!g || g.status === 'declined' || g.status === 'cancelled') { await update(ref(db, `userGames/${me.uid}/${gid}`), { active: false, result: 'aborted' }); continue; }
       if (g.status === 'active') {

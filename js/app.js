@@ -1,7 +1,7 @@
 // App shell: routing, sign-in, home/lobby, leaderboard, profiles.
 import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS, plyCount } from './logic.js';
 import { sound } from './sound.js';
-import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg, bannerStyle } from './ui.js';
+import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg, bannerStyle, gameHref, playedAs, fourResult } from './ui.js';
 import { BOTS, BOT_TCS, BEATABLE, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
 import { GameView, canMateAfter, savedBotGame } from './game.js';
@@ -11,6 +11,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { achievements } from './achievements.js';
 import { puzzleView, puzzleCard } from './puzzlepage.js';
 import { random960 } from './chess960.js';
+import { replay as replay4 } from './four.js';
 
 let view = document.getElementById('view');
 let online = null;      // ./online.js, loaded with Firebase
@@ -501,7 +502,7 @@ function home() {
     view.querySelector('#my-games-card').hidden = !active.length;
     const turnOf = gid => (myTurns.get(gid) ? '<em class="turn-mine">Your move</em>' : myTurns.has(gid) ? '<em class="turn-theirs">Their move</em>' : '<em>Open</em>');
     view.querySelector('#my-games').innerHTML = active
-      .map(([gid, e]) => `<li><a href="#/game/${gid}">${avatar(e.oppName, 28, e.opp)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${e.color === 'w' ? 'White' : 'Black'}</small></span>${turnOf(gid)}</a></li>`).join('');
+      .map(([gid, e]) => `<li><a href="${gameHref(gid, e)}">${avatar(e.oppName, 28, e.four ? { k: 'emoji', e: '♟', c: 'forest' } : e.opp)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${playedAs(e)}</small></span>${turnOf(gid)}</a></li>`).join('');
   };
   paintGames();
   window.addEventListener('myturns', paintGames);
@@ -740,8 +741,8 @@ function listenMyTurns() {
     for (const [gid, stop] of subs) if (!active[gid]) { stop(); subs.delete(gid); myTurns.delete(gid); }
     for (const [gid, e] of Object.entries(active)) {
       if (subs.has(gid)) continue;
-      subs.set(gid, online.watch(`games/${gid}`, g => {
-        const mine = !!g && g.status === 'active' && (plyCount(g.moves) % 2 ? 'b' : 'w') === e.color;
+      subs.set(gid, online.watch(`${e.four ? 'games4' : 'games'}/${gid}`, g => {
+        const mine = !!g && g.status === 'active' && (e.four ? replay4(g.moves).turn : plyCount(g.moves) % 2 ? 'b' : 'w') === e.color;
         const was = myTurns.get(gid);
         myTurns.set(gid, mine);
         if (mine && was === false && ready && category(tc(e.tc)) === 'daily' && !location.hash.startsWith(`#/game/${gid}`)) {
@@ -1103,11 +1104,11 @@ async function profile(uid) {
       </div>` : ''}
       <div class="card">
         <h2 class="h2-link">Recent games<a class="see-all" href="#/games/${encodeURIComponent(u.name)}">All games${s.played ? ` (${s.played})` : ''} ›</a></h2>
-        ${recent.length ? `<ul class="recent">${recent.map(([gid, e]) => `<li><a href="#/game/${gid}">
+        ${recent.length ? `<ul class="recent">${recent.map(([gid, e]) => `<li><a href="${gameHref(gid, e)}">
           <span class="res ${e.result}">${e.result === 'win' ? 'W' : e.result === 'loss' ? 'L' : 'D'}</span>
-          <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[e.reason] || e.reason)} · played ${e.color === 'w' ? 'White' : 'Black'}</small></span>
+          <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.four ? fourResult(e) : `${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[e.reason] || e.reason)}`} · played ${playedAs(e)}</small></span>
           <span class="rg-tc">${icon(category(tc(e.tc)))}${label(tc(e.tc))}</span>
-          <span class="rg-delta ${e.delta >= 0 ? 'up' : 'down'}">${e.delta >= 0 ? '+' : ''}${e.delta ?? 0}</span>
+          <span class="rg-delta ${e.delta >= 0 ? 'up' : 'down'}">${e.four ? '' : `${e.delta >= 0 ? '+' : ''}${e.delta ?? 0}`}</span>
           <span class="rg-when muted hide-sm">${timeAgo(e.endedAt)}</span></a></li>`).join('')}</ul>` : '<p class="hint">No finished games yet.</p>'}
       </div>
     </section>`;

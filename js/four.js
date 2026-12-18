@@ -214,14 +214,15 @@ export function clocks4(g, st, now) {
   return c;
 }
 
-// Who may play for a seat: its player, or the host for a bot seat.
-export const controls = (g, seat, uid) => !!g.seats?.[seat] && (g.seats[seat].uid === uid || (!!g.seats[seat].bot && g.host === uid));
+// Who may play for a seat: its player, or for a bot seat any player in the game (so bots keep going if someone leaves).
+export const controls = (g, seat, uid) => !!g.seats?.[seat] && (g.seats[seat].uid === uid || (!!g.seats[seat].bot && Object.values(g.seats).some(x => x.uid === uid)));
 
 // The game record after `uid` plays `token` at `now`, or null if that isn't allowed. inc in seconds.
-export function applyToken(g, token, now, uid, inc = 0) {
+// ply: the move number the token was meant for, so two browsers moving the same bot can't both count.
+export function applyToken(g, token, now, uid, inc = 0, ply = null) {
   if (!g || g.status !== 'active') return null;
   const st = replay(g.moves);
-  if (st.over) return null;
+  if (st.over || (ply != null && st.ply !== ply)) return null;
   const ev = token.match(/^([rt]):([rbyg])$/);
   const left = clocks4(g, st, now);
   if (ev?.[1] === 'r' && !controls(g, ev[2], uid)) return null;
@@ -233,6 +234,14 @@ export function applyToken(g, token, now, uid, inc = 0) {
   const next = { ...g, moves: g.moves ? `${g.moves} ${token}` : token, clock, lastMoveAt: now };
   if (st.over) Object.assign(next, { status: 'over', endedAt: now, winner: st.winner, order: st.order });
   return next;
+}
+
+// The other players, for a player's list of games: 'Bob, Cara and 1 bot'.
+export function othersLabel(seats, uid) {
+  const names = SEATS.map(s => seats[s]).filter(x => x.uid && x.uid !== uid).map(x => x.name);
+  const bots = SEATS.filter(s => seats[s].bot).length;
+  const parts = bots ? [...names, `${bots} bot${bots > 1 ? 's' : ''}`] : names;
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] || '';
 }
 
 // Finishing place of each seat: the winner first, then whoever went out last. Draws share first place.

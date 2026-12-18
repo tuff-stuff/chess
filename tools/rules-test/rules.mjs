@@ -232,6 +232,10 @@ await t('outsider moves in a 4-player game', update(ref(C, 'games4/f1'), { moves
 await t('player turns a bot seat into theirs', set(ref(B, 'games4/f1/seats/y'), { uid: 'bob', name: 'bob' }), false);
 await t('player turns another player into a bot', set(ref(B, 'games4/f1/seats/r/bot'), true), false);
 await t('player changes the host', set(ref(B, 'games4/f1/host'), 'bob'), false);
+const msg = (uid, name) => ({ uid, name, text: 'gg', at: serverTimestamp() });
+await t('player chats in a 4-player game', set(ref(B, 'chat/f1/m1'), msg('bob', 'bob')), true);
+await t('outsider chats in a 4-player game', set(ref(C, 'chat/f1/m2'), msg('cara', 'cara')), false);
+await t('player marks a 4-player game in their own list', set(ref(B, 'userGames/bob/f1'), { four: true, color: 'b', tc: '5+0', active: false, result: 'loss', place: 3 }), true);
 console.log(`\n${pass} passed, ${fail} failed`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);
