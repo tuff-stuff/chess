@@ -701,7 +701,27 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .cz-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .saved { opacity: 0; transition: opacity .2s; color: var(--accent-text); font-weight: 800; background: var(--accent-soft); padding: 6px 14px; border-radius: 99px; font-size: 14px; }
 .saved.on { opacity: 1; }
-.cz-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.cz-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -4px 18px; padding: 10px 4px; background: var(--bg); }
+.cz-tabs, .cz-kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.cz-tabs button { white-space: nowrap; }
+.cz-page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.cz-page[hidden] { display: none; }
+.cz-page.cz-account { grid-template-columns: minmax(0, 640px); }
+.cz-help { margin: -8px 0 14px; }
+.cz-side-label { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 4px 0 -8px; }
+.cz-see { align-self: center; }
+.cz-who .ttl { margin-left: 8px; }
+.cz-frame-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
+.cz-title-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.cz-locked { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.cz-locked summary { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 800; list-style: none; padding: 4px 0; }
+.cz-locked summary::-webkit-details-marker { display: none; }
+.cz-locked summary::before { content: '▸'; color: var(--muted); transition: transform .15s; }
+.cz-locked[open] summary::before { transform: rotate(90deg); }
+.cz-locked[open] summary { margin-bottom: 10px; }
+.card.cz-danger { border-color: #c92a2a; }
+.cz-danger h2 { color: #c92a2a; }
+.cz-danger h3 { margin-top: 0; }
 .cz-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .cz-section h2 { font-size: 20px; margin-bottom: 14px; }
 .cz-section h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 20px 0 10px; }
@@ -715,7 +735,6 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .swatch { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--sw); cursor: pointer; box-shadow: inset 0 -2px 0 rgba(0,0,0,.15); transition: transform .1s, box-shadow .12s; }
 .swatch:hover { transform: scale(1.1); }
 .swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
-.cz-frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
 .frame-opt { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 6px 10px; border-radius: 12px; border: 2px solid transparent; background: var(--surface-2); cursor: pointer; font-weight: 700; font-size: 13px; transition: border-color .12s, background-color .12s; }
 .frame-opt:hover:not(:disabled) { background: var(--surface-3); }
 .frame-opt.on { border-color: var(--accent); background: var(--accent-soft); }
@@ -749,7 +768,7 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .18s cubic-bezier(.3, .9, .4, 1.2); }
 .switch:checked { background: var(--accent); }
 .switch:checked::after { transform: translateX(18px); }
-.cz-side { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 18px; }
+.cz-side { position: sticky; top: 78px; display: flex; flex-direction: column; gap: 18px; }
 .cz-preview { padding: 0; overflow: hidden; }
 .cz-banner { height: 96px; transition: background .2s; }
 .cz-who { display: flex; align-items: flex-end; gap: 14px; padding: 0 18px 18px; margin-top: -40px; }
@@ -771,13 +790,17 @@ td { padding: 10px 16px; border-top: 1px solid var(--line); }
 .crop-ring { position: absolute; inset: 0; pointer-events: none; border-radius: 28%; box-shadow: 0 0 0 999px rgba(0,0,0,.45); outline: 2px solid rgba(255,255,255,.8); outline-offset: -2px; }
 
 @media (max-width: 1180px) {
-  .bots-layout, .cz-grid { grid-template-columns: 1fr; }
+  .bots-layout, .cz-page { grid-template-columns: 1fr; }
   .bot-setup, .cz-side { position: static; }
-  .cz-side { order: -1; display: grid; grid-template-columns: minmax(0, 1fr) 240px; align-items: start; }
+  .cz-side { order: -1; }
+  .cz-board-card { width: 100%; max-width: 380px; align-self: center; }
 }
 @media (max-width: 860px) {
-  .cz-side { grid-template-columns: 1fr; }
-  .cz-board-card { display: none; }
+  .cz-head p { display: none; }
+  .cz-bar { margin-bottom: 12px; }
+  .cz-tabs button, .cz-kinds button { padding-left: 12px; padding-right: 12px; font-size: 14px; }
+  .cz-boards, .cz-frame-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .cz-board-card { max-width: 320px; }
   .bot-list { grid-template-columns: 1fr 1fr; }
 }
 
@@ -1174,7 +1197,6 @@ h1 .ttl { font-size: 14px; padding: 2px 11px; margin-left: 10px; }
   .ttl, .ttl > span, .ttl::before, .ttl::after { animation: none !important; }
   .ttl.fx-gold::before, .ttl.fx-gold::after { opacity: 1; }
 }
-.cz-titles { display: flex; flex-wrap: wrap; gap: 8px; }
 .title-opt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 2px solid transparent; background: var(--surface-2); cursor: pointer; }
 .title-opt .ttl { margin: 0; }
 .title-opt:hover:not(:disabled) { background: var(--surface-3); }
@@ -1709,7 +1731,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent); ou
   /* 16px stops iPhones zooming the page when a box is tapped */
   input:not([type=checkbox]):not([type=range]), select, textarea { font-size: max(16px, 1em); }
 }
-@media (max-width: 1180px) { .bots-layout, .cz-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1180px) { .bots-layout, .cz-page { grid-template-columns: minmax(0, 1fr); } }
 /* Side by side, the setup panel spans both rows so boss ideas sit right under the bot list instead of below the panel. */
 @media (min-width: 1181px) { .bots-layout .bot-setup { grid-row: span 2; } }
 @media (max-width: 420px) { .auth-alt { grid-template-columns: 1fr; } }
