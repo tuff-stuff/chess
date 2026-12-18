@@ -1,7 +1,7 @@
 // Game archive: every finished online game of a player, with filters and one-click Game Review.
 // Reads userGames/{uid}, the list each player's browser keeps of their own games.
 import { CATEGORIES, tc, label, category, REASONS } from './logic.js';
-import { esc, avatar, icon, timeAgo } from './ui.js';
+import { esc, avatar, icon, timeAgo, gameHref, playedAs, fourResult } from './ui.js';
 
 const PAGE = 40;
 
@@ -54,15 +54,15 @@ export async function archiveView(view, who, { online, cleanups }) {
       <div class="card ar-stat"><b class="l">${l}</b><span>losses</span></div>
       <div class="card ar-stat"><b>${pct}%</b><span>score</span><i class="ar-bar"><i class="w" style="width:${(w / list.length) * 100}%"></i><i class="d" style="width:${(d / list.length) * 100}%"></i><i class="l" style="width:${(l / list.length) * 100}%"></i></i></div>` : '';
     $('.ar-list').innerHTML = list.length ? list.slice(0, shown).map(([gid, e]) => `<li>
-      <a href="#/game/${gid}" class="ar-game">
+      <a href="${gameHref(gid, e)}" class="ar-game">
         <span class="res ${e.result}">${e.result === 'win' ? 'W' : e.result === 'loss' ? 'L' : 'D'}</span>
         ${avatar(e.oppName, 32, e.opp)}
-        <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[e.reason] || e.reason)} · played ${e.color === 'w' ? 'White' : 'Black'}</small></span>
+        <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.four ? fourResult(e) : `${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[e.reason] || e.reason)}`} · played ${playedAs(e)}</small></span>
         <span class="rg-tc">${icon(category(tc(e.tc)))}${label(tc(e.tc))}</span>
-        <span class="rg-delta ${e.delta >= 0 ? 'up' : 'down'}">${e.delta ? `${e.delta > 0 ? '+' : ''}${e.delta}` : '±0'}</span>
+        <span class="rg-delta ${e.delta >= 0 ? 'up' : 'down'}">${e.four ? '' : e.delta ? `${e.delta > 0 ? '+' : ''}${e.delta}` : '±0'}</span>
         <span class="rg-when muted hide-sm" title="${e.endedAt ? new Date(e.endedAt).toLocaleString() : ''}">${timeAgo(e.endedAt)}</span>
       </a>
-      <a class="btn btn-sm btn-review ar-rv" href="#/review/g/${gid}" title="Game Review">Review</a></li>`).join('')
+      ${e.four ? '' : `<a class="btn btn-sm btn-review ar-rv" href="#/review/g/${gid}" title="Game Review">Review</a>`}</li>`).join('')
       : `<li class="hint">${rows.length ? 'No games match these filters.' : `${mine ? 'You haven’t' : `${esc(name)} hasn’t`} finished an online game yet.`}</li>`;
     $('.ar-more').hidden = list.length <= shown;
     $('.ar-more').textContent = `Show more (${list.length - shown} left)`;

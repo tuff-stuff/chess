@@ -191,8 +191,16 @@ const ICONS = {
   flame: '<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-5 5-5 8-1-1-2-2-2-3-1 2-2 4-2 7 0 4 3 7 7 7z"/>',
   megaphone: '<path d="M3 11v2a1 1 0 0 0 1 1h3l6 5V5L7 10H4a1 1 0 0 0-1 1zM17 8a5 5 0 0 1 0 8"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  shuffle: '<path d="M3 7h3c4 0 6 10 10 10h5m0 0-3-3m3 3-3 3M3 17h3c1.6 0 2.8-1.6 3.9-3.5M21 7h-5c-1.6 0-2.8 1.6-3.9 3.5M21 7l-3-3m3 3-3 3"/>',
+  four: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/><circle cx="12" cy="12" r="1.5"/>',
   heart: '<path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.3 3.3 4.5 7 4.5c2.1 0 3.7 1.2 5 3 1.3-1.8 2.9-3 5-3 3.7 0 5.9 3.8 4.5 7.2C19.5 16.4 12 21 12 21z"/>',
 };
+// A game in a player's list (userGames): 4-player games open in their own screen and show a finishing place.
+const SEAT_NAMES = { r: 'Red', b: 'Blue', y: 'Yellow', g: 'Green' };
+export const gameHref = (gid, e) => (e.four ? `#/four/g/${gid}` : `#/game/${gid}`);
+export const playedAs = e => (e.four ? `${SEAT_NAMES[e.color]} in 4-player chess` : e.color === 'w' ? 'White' : 'Black');
+export const fourResult = e => `${['', '1st', '2nd', '3rd', '4th'][e.place] || 'Finished'} of 4`;
+
 export const icon = (name, cls = 'i') => `<svg class="${cls} ic-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
 
 // Scrolls a move list (down on wide screens, sideways on phones) to show its current move, without moving the page.

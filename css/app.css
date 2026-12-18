@@ -1145,6 +1145,62 @@ a.mode-card:hover { border-color: var(--accent); }
 .mode-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); font-size: 26px; font-weight: 800; }
 .mode-ic .i { width: 24px; height: 24px; }
 
+/* Chess960 and 4-player chess: menus, lobby, board */
+.variant-grid { display: grid; grid-template-columns: minmax(0, 520px) minmax(280px, 400px); gap: 24px; align-items: start; }
+.variant-side { display: flex; flex-direction: column; gap: 16px; }
+.variant-side h2 { margin-bottom: 8px; }
+.variant-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.variant-actions .btn-xl small { display: block; font-weight: 600; opacity: .85; }
+.v-bot { display: flex; gap: 8px; }
+.v-bot select { flex: 1; }
+.v-rules { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); }
+.vp-cap { margin-top: 10px; font-size: 14px; }
+.lobby-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 1000px; align-items: start; }
+.lobby-tc { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.lobby-tc .field-label { margin: 0; white-space: nowrap; }
+.lobby-seats li.lobby-empty { opacity: .6; }
+.lobby-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center; }
+.lobby-invite h3 { margin: 16px 0 4px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.lobby-invite .copy { display: flex; gap: 8px; }
+.small { font-size: 13px; }
+.board4 { position: relative; width: 100%; aspect-ratio: 1; user-select: none; -webkit-user-select: none; touch-action: none; }
+.board4 > div { position: absolute; inset: 0; }
+.sq4, .pc4 { position: absolute; width: calc(100% / 14); height: calc(100% / 14); }
+.sq4.light { background: var(--sq-light); }
+.sq4.dark { background: var(--sq-dark); }
+.sq4.last { box-shadow: inset 0 0 0 100vmax rgba(255, 255, 51, .48); }
+.sq4.check { background: radial-gradient(ellipse at center, #ff0000 0%, #e70000 25%, rgba(169,0,0,0) 89%), var(--sq-light); }
+.sq4.dest::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: rgba(0, 0, 0, .18); }
+.sq4.dest.cap::after { inset: 0; background: radial-gradient(transparent 0 79%, rgba(0, 0, 0, .18) 80%); }
+.pc4 { background-size: cover; pointer-events: none; }
+.pc4.dragging { z-index: 10; filter: drop-shadow(0 8px 10px rgba(0,0,0,.28)); }
+/* One set of white pieces, tinted per seat. */
+.seat-r { filter: brightness(.62) sepia(1) saturate(14) hue-rotate(-48deg); }
+.seat-b { filter: brightness(.65) sepia(1) saturate(9) hue-rotate(185deg); }
+.seat-y { filter: brightness(.95) sepia(1) saturate(8) hue-rotate(5deg); }
+.seat-g { filter: brightness(.65) sepia(1) saturate(9) hue-rotate(70deg); }
+.seat-d { filter: grayscale(1) brightness(.85); opacity: .6; }
+.seat-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; filter: none; }
+.seat-dot.seat-r { background: #d64541; } .seat-dot.seat-b { background: #3c78d8; } .seat-dot.seat-y { background: #e3b51f; } .seat-dot.seat-g { background: #3f9b4f; }
+.four-players { list-style: none; margin: 12px 0 0; padding: 0 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; overflow-y: auto; }
+.four-players li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); }
+.four-players li.turn { border-color: var(--accent); background: var(--accent-soft); }
+.four-players li.is-out { opacity: .55; }
+.four-players .fp-name { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.four-players .fp-name b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.four-players .fp-name small { color: var(--muted); }
+.four-players .clock { font-size: 17px; min-width: 80px; padding: 7px 10px; }
+.four-podium { list-style: none; padding: 0 22px; margin: 14px 0; display: flex; flex-direction: column; gap: 6px; }
+.four-podium li { display: flex; align-items: center; gap: 8px; }
+.game.four .side { height: auto; min-height: 0; }
+.game.four .actions { margin-top: 12px; }
+@media (max-width: 860px) {
+  .variant-grid { grid-template-columns: minmax(0, 1fr); }
+  .game.four .side-status { order: 1; }
+  .game.four .four-players { order: 2; margin: 0; padding: 0 4px; }
+  .game.four .actions { order: 3; }
+}
+
 /* uploaded banners */
 .crop-stage.wide { aspect-ratio: 3 / 1; }
 .banner-up { position: relative; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--surface-2); border: 2px dashed var(--line); box-shadow: none; color: var(--muted); }

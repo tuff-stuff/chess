@@ -17,7 +17,7 @@ export function mountChat(el, { room, online, canSend, quick = false, onUnread, 
     ${canSend ? `
       ${quick ? `<div class="chat-quick">${QUICK.map(q => `<button type="button" class="chip">${q}</button>`).join('')}</div>` : ''}
       <form class="chat-form"><input maxlength="200" placeholder="Send a message…" aria-label="Chat message" autocomplete="off"><button class="btn btn-sm btn-primary" aria-label="Send">Send</button></form>`
-    : '<p class="chat-ro">Only the two players can chat in this game.</p>'}`;
+    : '<p class="chat-ro">Only the players can chat in this game.</p>'}`;
   const log = el.querySelector('.chat-log');
   let first = true, lastSent = 0, unread = 0, seen = 0;
 

@@ -1,7 +1,7 @@
 // App shell: routing, sign-in, home/lobby, leaderboard, profiles.
 import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS, plyCount } from './logic.js';
 import { sound } from './sound.js';
-import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg, bannerStyle } from './ui.js';
+import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg, bannerStyle, gameHref, playedAs, fourResult } from './ui.js';
 import { BOTS, BOT_TCS, BEATABLE, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
 import { GameView, canMateAfter, savedBotGame } from './game.js';
@@ -10,6 +10,8 @@ import { Board } from './board.js';
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { achievements } from './achievements.js';
 import { puzzleView, puzzleCard } from './puzzlepage.js';
+import { random960 } from './chess960.js';
+import { replay as replay4 } from './four.js';
 
 let view = document.getElementById('view');
 let online = null;      // ./online.js, loaded with Firebase
@@ -84,6 +86,7 @@ async function boot() {
         route();
       }
       listenChallenges();
+      listenLobbyInvites();
       listenTournaments();
       listenFriendRequests();
       listenMessages();
@@ -161,6 +164,11 @@ const routes = [
   [/^#\/friends/, () => needAuth(() => lazyView('./friends.js', (m, v, c) => m.friendsView(v, { online, cleanups: c, challenge: t => challengeDialog(localStorage.getItem('tc') || '10+0', t) })))],
   [/^#\/messages\/?([\w-]*)/, m => needAuth(() => lazyView('./messages.js', (mod, v, c) => mod.messagesView(v, m[1], { online, cleanups: c, nav })))],
   [/^#\/modes/, () => lazyView('./modes.js', (m, v) => m.modesView(v))],
+  [/^#\/960/, () => lazyView('./lobby.js', (m, v) => m.hubView(v, '960', { online: user ? online : null, nav }))],
+  [/^#\/four\/local/, () => lazyView('./fourgame.js', (m, v, c) => fourGame(m, v, c, null))],
+  [/^#\/four\/g\/([\w-]+)/, m => needAuth(() => lazyView('./fourgame.js', (mod, v, c) => fourGame(mod, v, c, m[1])))],
+  [/^#\/four/, () => lazyView('./lobby.js', (m, v) => m.hubView(v, 'four', { online: user ? online : null, nav }))],
+  [/^#\/lobby\/([\w-]+)/, m => needAuth(() => lazyView('./lobby.js', (mod, v, c) => mod.lobbyView(v, m[1], { online, cleanups: c, nav })))],
   [/^#\/leaderboard/, () => needAuth(leaderboard)],
   [/^#\/profile\/?([\w-]*)/, m => needAuth(() => profileByIdOrName(m[1]))],
   [/^#\/(play)?(\?.*)?$/, () => (user ? home() : authView())],
@@ -494,7 +502,7 @@ function home() {
     view.querySelector('#my-games-card').hidden = !active.length;
     const turnOf = gid => (myTurns.get(gid) ? '<em class="turn-mine">Your move</em>' : myTurns.has(gid) ? '<em class="turn-theirs">Their move</em>' : '<em>Open</em>');
     view.querySelector('#my-games').innerHTML = active
-      .map(([gid, e]) => `<li><a href="#/game/${gid}">${avatar(e.oppName, 28, e.opp)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${e.color === 'w' ? 'White' : 'Black'}</small></span>${turnOf(gid)}</a></li>`).join('');
+      .map(([gid, e]) => `<li><a href="${gameHref(gid, e)}">${avatar(e.oppName, 28, e.four ? { k: 'emoji', e: '♟', c: 'forest' } : e.opp)}<span><b>vs ${esc(e.oppName)}</b><small>${label(tc(e.tc))} · you play ${playedAs(e)}</small></span>${turnOf(gid)}</a></li>`).join('');
   };
   paintGames();
   window.addEventListener('myturns', paintGames);
@@ -636,6 +644,29 @@ function listenChallenges() {
   stopSession = () => { unsub(); prev?.(); shown.forEach(c => c()); };
 }
 
+// An invite to a Chess960 or 4-player lobby.
+function listenLobbyInvites() {
+  const shown = new Map();
+  const unsub = online.watch(`lobbyInvites/${online.me.uid}`, all => {
+    all = all || {};
+    for (const [lid, close] of shown) if (!all[lid]) { close(); shown.delete(lid); }
+    for (const [lid, inv] of Object.entries(all)) {
+      if (shown.has(lid)) continue;
+      if (Date.now() - (inv.at || 0) > 30 * 60000 || location.hash.startsWith(`#/lobby/${lid}`)) { online.clearLobbyInvite(lid); continue; }
+      sound.play('notify');
+      shown.set(lid, toast(`${avatar(inv.name, 36, inv.from)}<div><b>${esc(inv.name)}</b> invites you to play<small>${inv.mode === 'four' ? '4-player chess' : 'Chess960'} · ${label(tc(inv.tc))}</small></div>`, {
+        html: true, timeout: 0, cls: 'challenge',
+        actions: [
+          { label: 'Decline', onClick: () => online.clearLobbyInvite(lid) },
+          { label: 'Join', primary: true, onClick: () => nav(`#/lobby/${lid}?join=1`) },
+        ],
+      }));
+    }
+  });
+  const prev = stopSession;
+  stopSession = () => { unsub(); prev?.(); shown.forEach(c => c()); };
+}
+
 // A match in one of your tournaments is ready: offer to go there.
 function listenTournaments() {
   const shown = new Map();
@@ -710,8 +741,8 @@ function listenMyTurns() {
     for (const [gid, stop] of subs) if (!active[gid]) { stop(); subs.delete(gid); myTurns.delete(gid); }
     for (const [gid, e] of Object.entries(active)) {
       if (subs.has(gid)) continue;
-      subs.set(gid, online.watch(`games/${gid}`, g => {
-        const mine = !!g && g.status === 'active' && (plyCount(g.moves) % 2 ? 'b' : 'w') === e.color;
+      subs.set(gid, online.watch(`${e.four ? 'games4' : 'games'}/${gid}`, g => {
+        const mine = !!g && g.status === 'active' && (e.four ? replay4(g.moves).turn : plyCount(g.moves) % 2 ? 'b' : 'w') === e.color;
         const was = myTurns.get(gid);
         myTurns.set(gid, mine);
         if (mine && was === false && ready && category(tc(e.tc)) === 'daily' && !location.hash.startsWith(`#/game/${gid}`)) {
@@ -786,8 +817,19 @@ function gameView(gid) {
   cleanups.push(() => g.destroy());
 }
 
+// ?v=960 in a local or bot game's link starts it from a random Chess960 position.
+const pick960 = () => (new URLSearchParams(location.hash.split('?')[1]).get('v') === '960' ? random960() : null);
+
+// A 4-player game: online (gid) or in this tab, against bots or pass and play (?tc=&bots=).
+function fourGame(m, v, pageCleanups, gid) {
+  const q = new URLSearchParams(location.hash.split('?')[1]);
+  const tcId = TIME_CONTROLS.some(t => t.id === q.get('tc') && !t.days) ? q.get('tc') : '10+0';
+  const g = new m.FourView(v, { gid, online: user ? online : null, nav, local: gid ? null : { tcId, bots: q.get('bots') === '3' ? 3 : 0 } });
+  pageCleanups.push(() => g.destroy());
+}
+
 function localGame(tcId) {
-  const g = new GameView(view, { mode: 'local', tcId, nav });
+  const g = new GameView(view, { mode: 'local', tcId, nav, start960: pick960() });
   cleanups.push(() => g.destroy());
 }
 
@@ -799,6 +841,7 @@ async function reviewOnline(gid) {
   const [g, { reviewView }] = await Promise.all([online.getOnce(`games/${gid}`), freshImport('./reviewpage.js')]);
   if (!target.isConnected) return;
   if (!g || g.status !== 'over' || !g.moves) { toast('That game can’t be reviewed yet.'); nav(`#/game/${gid}`); return; }
+  if (g.start960 != null) { toast('Game Review doesn’t work for Chess960 games yet.'); nav(`#/game/${gid}`); return; }
   const me = online.me.uid;
   reviewView(target, {
     moves: g.moves.split(' '), wName: g.wName, bName: g.bName, wSrc: g.white, bSrc: g.black,
@@ -905,7 +948,7 @@ function botGame(id) {
   if (resume && resume.bot !== id) history.replaceState(null, '', `#/bot/${b.id}`);
   const tcId = resume ? resume.g.tc : BOT_TCS.includes(q.get('tc')) ? q.get('tc') : 'none';
   if (!resume) sound.play('start');
-  const g = new GameView(view, { mode: 'bot', bot: b, color: resume ? resume.color : q.get('c') === 'b' ? 'b' : 'w', tcId, resume, online: online?.me.profile ? online : null, nav });
+  const g = new GameView(view, { mode: 'bot', bot: b, color: resume ? resume.color : q.get('c') === 'b' ? 'b' : 'w', tcId, resume, online: online?.me.profile ? online : null, nav, start960: pick960() });
   cleanups.push(() => g.destroy());
 }
 
@@ -1061,11 +1104,11 @@ async function profile(uid) {
       </div>` : ''}
       <div class="card">
         <h2 class="h2-link">Recent games<a class="see-all" href="#/games/${encodeURIComponent(u.name)}">All games${s.played ? ` (${s.played})` : ''} ›</a></h2>
-        ${recent.length ? `<ul class="recent">${recent.map(([gid, e]) => `<li><a href="#/game/${gid}">
+        ${recent.length ? `<ul class="recent">${recent.map(([gid, e]) => `<li><a href="${gameHref(gid, e)}">
           <span class="res ${e.result}">${e.result === 'win' ? 'W' : e.result === 'loss' ? 'L' : 'D'}</span>
-          <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[e.reason] || e.reason)} · played ${e.color === 'w' ? 'White' : 'Black'}</small></span>
+          <span class="rg-main"><b>vs ${esc(e.oppName)}</b><small>${e.four ? fourResult(e) : `${e.result === 'win' ? 'Won' : e.result === 'loss' ? 'Lost' : 'Drew'} by ${esc(REASONS[e.reason] || e.reason)}`} · played ${playedAs(e)}</small></span>
           <span class="rg-tc">${icon(category(tc(e.tc)))}${label(tc(e.tc))}</span>
-          <span class="rg-delta ${e.delta >= 0 ? 'up' : 'down'}">${e.delta >= 0 ? '+' : ''}${e.delta ?? 0}</span>
+          <span class="rg-delta ${e.delta >= 0 ? 'up' : 'down'}">${e.four ? '' : `${e.delta >= 0 ? '+' : ''}${e.delta ?? 0}`}</span>
           <span class="rg-when muted hide-sm">${timeAgo(e.endedAt)}</span></a></li>`).join('')}</ul>` : '<p class="hint">No finished games yet.</p>'}
       </div>
     </section>`;
@@ -1119,7 +1162,7 @@ async function freshReload() {
 }
 
 // Safe to reload without asking: not in a game, not looking for one, no dialog (like a half-written report) open.
-const busy = () => /^#\/(game|bot|local|t)\//.test(location.hash) || !!stopSeek || !!document.querySelector('dialog[open]');
+const busy = () => /^#\/(game|bot|local|t|four|lobby)\//.test(location.hash) || !!stopSeek || !!document.querySelector('dialog[open]');
 
 async function checkForUpdate() {
   const v = await published();

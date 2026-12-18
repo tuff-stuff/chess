@@ -160,7 +160,7 @@
       "$room": {
         ".read": "auth != null",
         "$msg": {
-          ".write": "auth != null && ((data.exists() && newData.exists() && data.child('uid').val() === auth.uid && !data.child('unsent').exists()) || ($room === 'lobby' && !newData.exists() && data.child('at').val() < now - 1800000) || (!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid)))",
+          ".write": "auth != null && ((data.exists() && newData.exists() && data.child('uid').val() === auth.uid && !data.child('unsent').exists()) || ($room === 'lobby' && !newData.exists() && data.child('at').val() < now - 1800000) || (!newData.exists() && root.child('admins').child(auth.uid).val() === true) || (!data.exists() && !root.child('bans').child(auth.uid).exists() && newData.child('uid').val() === auth.uid && ($room === 'lobby' || root.child('games').child($room).child('white').val() === auth.uid || root.child('games').child($room).child('black').val() === auth.uid || root.child('games4').child($room).child('seats').child('r').child('uid').val() === auth.uid || root.child('games4').child($room).child('seats').child('b').child('uid').val() === auth.uid || root.child('games4').child($room).child('seats').child('y').child('uid').val() === auth.uid || root.child('games4').child($room).child('seats').child('g').child('uid').val() === auth.uid)))",
           ".validate": "(newData.child('unsent').val() === true && newData.child('uid').val() === data.child('uid').val() && newData.child('name').val() === data.child('name').val() && newData.child('at').val() === data.child('at').val() && !newData.child('text').exists()) || (newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 200 && newData.child('name').val() === root.child('users').child(auth.uid).child('name').val() && newData.child('at').val() === now && !newData.child('unsent').exists())"
         },
         ".indexOn": [
@@ -175,7 +175,36 @@
       ],
       "$gid": {
         ".write": "auth != null && ((!data.exists() && !root.child('bans').child(auth.uid).exists()) || data.child('white').val() === auth.uid || data.child('black').val() === auth.uid || data.child('status').val() === 'open' || root.child('admins').child(auth.uid).val() === true)",
-        ".validate": "!newData.exists() || ((data.exists() || newData.child('status').val() !== 'over') && (!newData.child('white').exists() || newData.child('white').val() !== newData.child('black').val()) && (!data.exists() || (newData.child('unrated').val() === data.child('unrated').val() && newData.child('practice').val() === data.child('practice').val())))"
+        ".validate": "!newData.exists() || ((data.exists() || newData.child('status').val() !== 'over') && (!newData.child('white').exists() || newData.child('white').val() !== newData.child('black').val()) && (!newData.child('start960').exists() || newData.child('unrated').val() === true) && (!data.exists() || (newData.child('unrated').val() === data.child('unrated').val() && newData.child('practice').val() === data.child('practice').val() && newData.child('start960').val() === data.child('start960').val())))"
+      }
+    },
+    "lobbies": {
+      ".read": "auth != null",
+      "$lid": {
+        ".write": "auth != null && ((!root.child('bans').child(auth.uid).exists() && newData.child('host').val() === auth.uid && (!data.exists() || data.child('host').val() === auth.uid)) || root.child('admins').child(auth.uid).val() === true)",
+        ".validate": "!newData.exists() || (newData.hasChildren(['mode', 'tc', 'host', 'status']) && (newData.child('mode').val() === '960' || newData.child('mode').val() === 'four') && (newData.child('status').val() === 'open' || newData.child('status').val() === 'started' || newData.child('status').val() === 'closed'))",
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !root.child('bans').child(auth.uid).exists() && root.child('lobbies').child($lid).child('status').val() === 'open'",
+            ".validate": "!newData.exists() || newData.child('name').val() === root.child('users').child($uid).child('name').val()"
+          }
+        }
+      }
+    },
+    "lobbyInvites": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$lid": {
+          ".write": "auth != null && (auth.uid === $uid || (!root.child('bans').child(auth.uid).exists() && root.child('lobbies').child($lid).child('status').val() === 'open' && root.child('lobbies').child($lid).child('players').child(auth.uid).exists()))",
+          ".validate": "!newData.exists() || auth.uid === $uid || newData.child('from').val() === auth.uid"
+        }
+      }
+    },
+    "games4": {
+      ".read": "auth != null",
+      "$gid": {
+        ".write": "auth != null && ((!data.exists() && newData.child('host').val() === auth.uid && !root.child('bans').child(auth.uid).exists()) || data.child('seats').child('r').child('uid').val() === auth.uid || data.child('seats').child('b').child('uid').val() === auth.uid || data.child('seats').child('y').child('uid').val() === auth.uid || data.child('seats').child('g').child('uid').val() === auth.uid || root.child('admins').child(auth.uid).val() === true)",
+        ".validate": "!newData.exists() || (data.exists() ? newData.child('host').val() === data.child('host').val() && newData.child('seats').child('r').child('uid').val() === data.child('seats').child('r').child('uid').val() && newData.child('seats').child('r').child('bot').val() === data.child('seats').child('r').child('bot').val() && newData.child('seats').child('b').child('uid').val() === data.child('seats').child('b').child('uid').val() && newData.child('seats').child('b').child('bot').val() === data.child('seats').child('b').child('bot').val() && newData.child('seats').child('y').child('uid').val() === data.child('seats').child('y').child('uid').val() && newData.child('seats').child('y').child('bot').val() === data.child('seats').child('y').child('bot').val() && newData.child('seats').child('g').child('uid').val() === data.child('seats').child('g').child('uid').val() && newData.child('seats').child('g').child('bot').val() === data.child('seats').child('g').child('bot').val() : newData.child('status').val() === 'active')"
       }
     },
     "tournaments": {
