@@ -1,7 +1,9 @@
 // The Customize page: avatar (letter, emoji, piece or photo), colour, frame, banner, bio,
 // board theme, accent colour and gameplay settings. Everything saves as soon as it changes.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
-import { esc, avatar, toast, confirmClick, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg, bannerStyle } from './ui.js';
+import { esc, avatar, toast, confirmClick, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg, bannerStyle, titleHtml, getCustomTitles } from './ui.js';
+import { titleChoices } from './achievements.js';
+import { BEATABLE } from './bots.js';
 import { BOARDS, PIECE_SETS, ACCENTS, SPEEDS, prefs, setPref } from './prefs.js';
 import { clean } from './chat.js';
 import { Board } from './board.js';
@@ -34,6 +36,9 @@ export function customizeView(view, { online, cleanups }) {
           <div class="swatches cz-colors">${AV_COLORS.map(c => `<button class="swatch" data-color="${c.id}" style="--sw:${c.bg}" aria-label="${c.id}"></button>`).join('')}</div>
           <h3>Frame</h3>
           <div class="cz-frames"></div>
+          <h3>Title</h3>
+          <p class="muted small">Shown next to your name in games, chat and on your profile. Each badge you earn gives you its title.</p>
+          <div class="cz-titles"></div>
         </div>
         <div class="card cz-section">
           <h2>Profile</h2>
@@ -144,7 +149,16 @@ export function customizeView(view, { online, cleanups }) {
     $('.cz-bio-preview').textContent = custom.bio || 'No bio yet';
     $('.bio-count').textContent = `${custom.bio.length}/80`;
     paintFrames();
+    paintTitles();
     paintKind();
+  };
+
+  let grants = {}; // custom titles an admin gave you
+  const paintTitles = () => {
+    const list = titleChoices(me.profile || u, BEATABLE, getCustomTitles(), grants);
+    $('.cz-titles').innerHTML = `<button class="title-opt ${look.t ? '' : 'on'}" data-title="none"><span class="muted">No title</span></button>${list.sort((a, b) => b.got - a.got).map(t => `
+      <button class="title-opt ${look.t === t.id ? 'on' : ''}" data-title="${esc(t.id)}" ${t.got ? '' : 'disabled'} title="${t.got ? esc(t.how) : `Locked: ${esc(t.how)}`}">
+        ${titleHtml(t)}${t.got ? '' : `<small>${esc(t.how)}</small>`}</button>`).join('')}`;
   };
 
   const paintFrames = () => {
@@ -196,6 +210,7 @@ export function customizeView(view, { online, cleanups }) {
     else if (d.piece) { look.p = d.piece; look.k = tab = 'piece'; changed(); sound.play('premove'); }
     else if (d.color) { look.c = d.color; changed(); }
     else if (d.frame) { look.f = d.frame; changed(); sound.play('premove'); }
+    else if (d.title) { look.t = d.title === 'none' ? '' : d.title; changed(); sound.play('premove'); }
     else if (d.act === 'banner-remove') {
       bannerUrl = null;
       if (custom.banner === 'photo') custom.banner = 'meadow';
@@ -362,6 +377,7 @@ export function customizeView(view, { online, cleanups }) {
   if (look.v) online.getOnce(`photos/${me.uid}`).then(p => { if (p?.d) { photoUrl = p.d; kindPainted = null; paint(); } });
   paint();
   cleanups.push(() => clearTimeout(savedTimer));
+  cleanups.push(online.watch(`titleGrants/${me.uid}`, v => { grants = v || {}; paintTitles(); }, () => {}));
 }
 
 // Says why an upload failed: almost always the database rules on Firebase are out of date.

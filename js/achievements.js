@@ -37,3 +37,23 @@ export function achievements(u, botIds = []) {
 }
 
 export const earnedIds = (u, botIds) => achievements(u, botIds).filter(a => a.got).map(a => a.id);
+
+// ---------- titles: each badge gives a title of the same name, worn next to your name (look.t) ----------
+// fx: '' plain colour, 'shimmer' a shine sweeping across, 'fire' a flickering glow, 'rainbow' cycling colours,
+// 'gold' Champion's metallic gold. Admins can also make custom titles (titles/{id}) and give them out (titleGrants).
+export const TITLE_FX = ['', 'shimmer', 'fire', 'rainbow', 'gold'];
+const LOOKS = {
+  'first-win': ['#c99a06', ''], 'wins-10': ['#e8740c', ''], 'wins-50': ['#d64541', 'shimmer'], 'games-100': ['#3c78d8', ''],
+  'streak-5': ['#e8590c', 'fire'], 'streak-10': ['#d6336c', 'fire'], 'all-rounder': ['#0c8599', ''], 'rating-1000': ['#2f9e44', ''],
+  'rating-1200': ['#1c7ed6', 'shimmer'], 'rating-1500': ['#7048e8', 'rainbow'], 'bot-first': ['#0c8599', ''], 'bot-all': ['#2f9e44', 'rainbow'],
+  podium: ['#a0703a', ''], champion: ['#d4a017', 'gold'], 'puzzle-first': ['#3c78d8', ''], 'puzzle-7': ['#0c8599', ''], 'puzzle-30': ['#c92a2a', 'shimmer'],
+};
+export const BADGE_TITLES = Object.fromEntries(BADGES.map(b => [b.id, { name: b.name, color: LOOKS[b.id][0], fx: LOOKS[b.id][1], how: b.how }]));
+
+// The titles a player can pick from: every badge title (open once earned) and the custom titles an admin gave them.
+// custom: titles/ from the database; grants: titleGrants/{uid}.
+export function titleChoices(u, botIds = [], custom = {}, grants = {}) {
+  const earned = new Set(earnedIds(u, botIds));
+  const given = Object.keys(grants || {}).filter(id => custom?.[id]).map(id => ({ id, ...custom[id], how: 'Given by an admin', got: true }));
+  return [...given, ...Object.entries(BADGE_TITLES).map(([id, t]) => ({ id, ...t, got: earned.has(id) }))];
+}

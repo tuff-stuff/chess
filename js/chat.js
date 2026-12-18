@@ -1,5 +1,5 @@
 // Chat box used in games (room = game id) and on the home page (room = 'lobby').
-import { esc, avatar, timeAgo } from './ui.js';
+import { esc, avatar, timeAgo, titleTag } from './ui.js';
 import { sound } from './sound.js';
 
 // shortcut: a small word list keeps chat school-appropriate; a server-side filter would catch more creative spellings.
@@ -28,7 +28,7 @@ export function mountChat(el, { room, online, canSend, quick = false, onUnread, 
     log.innerHTML = msgs.length ? msgs.map(m => {
       const mine = m.uid === online.me.uid;
       if (m.unsent) return `<li class="${mine ? 'mine' : ''} chat-unsent">${mine ? '' : avatar(m.name, 26, m.uid)}<div><p>${mine ? 'You' : esc(m.name)} unsent a message</p></div>${online.me.admin ? `<button class="chat-del" data-del="${m.id}" title="Delete this note (admin)" aria-label="Delete this unsent message note">×</button>` : ''}</li>`;
-      return `<li class="${mine ? 'mine' : ''}">${mine ? '' : avatar(m.name, 26, m.uid)}<div><span class="chat-meta"><b>${esc(m.name)}</b> ${timeAgo(m.at)}</span><p>${esc(clean(m.text))}</p></div>${mine ? `<button class="chat-unsend" data-unsend="${m.id}" title="Unsend" aria-label="Unsend this message">↶</button>` : ''}${online.me.admin ? `<button class="chat-del" data-del="${m.id}" title="Delete message (admin)" aria-label="Delete message">×</button>` : ''}</li>`;
+      return `<li class="${mine ? 'mine' : ''}">${mine ? '' : avatar(m.name, 26, m.uid)}<div><span class="chat-meta"><b>${esc(m.name)}</b>${titleTag(m.uid)} ${timeAgo(m.at)}</span><p>${esc(clean(m.text))}</p></div>${mine ? `<button class="chat-unsend" data-unsend="${m.id}" title="Unsend" aria-label="Unsend this message">↶</button>` : ''}${online.me.admin ? `<button class="chat-del" data-del="${m.id}" title="Delete message (admin)" aria-label="Delete message">×</button>` : ''}</li>`;
     }).join('') : '<li class="hint">No messages yet. Say hi.</li>';
     if (first || atBottom) log.scrollTop = log.scrollHeight;
     const fresh = msgs.filter(m => m.uid !== online.me.uid).length;

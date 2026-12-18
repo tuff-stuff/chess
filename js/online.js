@@ -712,6 +712,15 @@ export const adminRemoveBanner = async uid => {
   await remove(ref(db, `banners/${uid}`));
   await update(ref(db, `users/${uid}/custom`), { banner: 'meadow', bv: null });
 };
+// ---- Custom titles (admins): titles/{id} = { name, color, fx, by, at }; titleGrants/{uid}/{id} = true ----
+export const adminCreateTitle = t => set(push(ref(db, 'titles')), { ...t, by: me.name, at: serverTimestamp() });
+export const adminDeleteTitle = id => remove(ref(db, `titles/${id}`));
+export const adminGiveTitle = (uid, id) => set(ref(db, `titleGrants/${uid}/${id}`), true);
+// Taking a title back also takes it off the player if they're wearing it.
+export async function adminTakeTitle(uid, id) {
+  await remove(ref(db, `titleGrants/${uid}/${id}`));
+  if ((await getOnce(`users/${uid}/look/t`)) === id) await remove(ref(db, `users/${uid}/look/t`));
+}
 export const adminClearBio = uid => set(ref(db, `users/${uid}/custom/bio`), '');
 export const adminCancelTournament = tid => set(ref(db, `tournaments/${tid}/status`), 'cancelled');
 export const adminDeleteTournament = tid => remove(ref(db, `tournaments/${tid}`));

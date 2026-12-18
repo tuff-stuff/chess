@@ -1,6 +1,6 @@
 // The 4-player chess screen (rules in ./four.js): the board, the four players and their clocks, and the bots.
 // Online games live at games4/{gid}, with a chat; local games (against bots, or four people on one device) only in this tab.
-import { esc, avatar, toast, confetti } from './ui.js';
+import { esc, avatar, toast, confetti, titleTag } from './ui.js';
 import { sound } from './sound.js';
 import { tc, label, baseMs, formatClock } from './logic.js';
 import * as F from './four.js';
@@ -243,9 +243,10 @@ export class FourView {
     const place = F.places(st);
     this.$('.four-players').innerHTML = F.SEATS.map(s => {
       const p = g.seats[s], out = st.out[s];
+      const tuid = !this.local ? p.uid : this.opts.local.bots && !p.bot ? this.online?.me.uid : null; // your title shows in games against bots too
       return `<li class="${st.turn === s && g.status === 'active' ? 'turn' : ''} ${out ? 'is-out' : ''}" data-seat="${s}">
         <span class="seat-dot seat-${s}" title="${F.SEAT_NAMES[s]}"></span>${avatar(p.name, 32, p.bot || this.local ? { k: 'emoji', e: p.bot ? '🤖' : '♟', c: 'forest' } : p.uid)}
-        <span class="fp-name"><b>${p.uid && !this.local ? `<a href="#/profile/${p.uid}">${esc(p.name)}</a>` : esc(p.name)}</b><small>${out ? OUT[out] : g.status === 'over' ? PLACE[place[s]] : F.SEAT_NAMES[s]}${s === mine ? ' · you' : ''}</small></span>
+        <span class="fp-name"><b>${p.uid && !this.local ? `<a href="#/profile/${p.uid}">${esc(p.name)}</a>` : esc(p.name)}${titleTag(tuid)}</b><small>${out ? OUT[out] : g.status === 'over' ? PLACE[place[s]] : F.SEAT_NAMES[s]}${s === mine ? ' · you' : ''}</small></span>
         <span class="clock"></span></li>`;
     }).join('');
     this.renderClocks();

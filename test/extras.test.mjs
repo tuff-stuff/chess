@@ -1,7 +1,7 @@
 // Run: node --test test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { achievements, earnedIds, BADGES } from '../js/achievements.js';
+import { achievements, earnedIds, BADGES, BADGE_TITLES, TITLE_FX, titleChoices } from '../js/achievements.js';
 import { dayKey, dayNumber, puzzleFor, isRight, afterSolve, liveStreak } from '../js/puzzle.js';
 
 const BOT_IDS = ['a', 'b', 'c'];
@@ -87,4 +87,15 @@ test('learn: check marks do not matter and the player moves on their own plies',
   assert.ok(!sameMove('Nf3', 'Nc3'));
   assert.ok(isYourMove({ side: 'w' }, 0) && !isYourMove({ side: 'w' }, 1));
   assert.ok(!isYourMove({ side: 'b' }, 0) && isYourMove({ side: 'b' }, 1));
+});
+
+test('titles: one per badge, open once earned, plus custom titles an admin gave', () => {
+  const choices = titleChoices({ stats: { wins: 1 } }, BOT_IDS, { x1: { name: 'Club captain', color: '#ff0000', fx: 'rainbow' }, x2: { name: 'Not given', color: '#000', fx: '' } }, { x1: true, gone: true });
+  assert.equal(choices.length, BADGES.length + 1, 'only given titles that still exist');
+  assert.deepEqual(choices[0], { id: 'x1', name: 'Club captain', color: '#ff0000', fx: 'rainbow', how: 'Given by an admin', got: true });
+  assert.equal(choices.find(c => c.id === 'first-win').got, true);
+  assert.equal(choices.find(c => c.id === 'bot-first').name, 'Bot buster');
+  assert.equal(choices.find(c => c.id === 'champion').fx, 'gold');
+  assert.equal(choices.find(c => c.id === 'champion').got, false);
+  for (const t of Object.values(BADGE_TITLES)) assert.ok(TITLE_FX.includes(t.fx) && /^#[0-9a-f]{6}$/.test(t.color), t.name);
 });

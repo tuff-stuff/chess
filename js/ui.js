@@ -1,4 +1,5 @@
 // Small shared UI helpers.
+import { BADGE_TITLES, TITLE_FX } from './achievements.js';
 export const SITE = 'TGS Chess';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -60,6 +61,8 @@ function avHtml(n, size, look, uid) {
   return `<span class="av" style="--s:${size}px;--av:${bg}"${frame}${data} aria-hidden="true">${inner}</span>`;
 }
 
+const UNLOADED = '.av[data-uid]:not([data-h]), .ttl-slot:not([data-h])';
+
 export function setAvatarSource(s) {
   source = s;
   let queued = false;
@@ -67,7 +70,7 @@ export function setAvatarSource(s) {
     for (const r of records) {
       for (const n of r.addedNodes) {
         if (n.nodeType !== 1) continue;
-        if (n.matches?.('.av[data-uid]:not([data-h])') || n.querySelector?.('.av[data-uid]:not([data-h])')) return true;
+        if (n.matches?.(UNLOADED) || n.querySelector?.(UNLOADED)) return true;
       }
     }
     return false;
@@ -94,11 +97,37 @@ function repaint(uid) {
   for (const el of document.querySelectorAll(`.av[data-uid="${CSS.escape(uid)}"]`)) {
     el.outerHTML = avHtml(el.dataset.n, +el.dataset.s, looks.get(uid), uid);
   }
+  for (const el of document.querySelectorAll(`.ttl-slot[data-tuid="${CSS.escape(uid)}"]`)) { el.innerHTML = titleHtml(looks.get(uid)?.t); el.dataset.h = ''; }
+}
+
+// ---------- titles (see achievements.js): worn as look.t, shown next to names ----------
+let customTitles = {}; // titles/ from the database: admin-made titles
+
+export function setCustomTitles(map) {
+  customTitles = map || {};
+  for (const el of document.querySelectorAll('.ttl-slot[data-h]')) el.innerHTML = titleHtml(looks.get(el.dataset.tuid)?.t);
+}
+export const getCustomTitles = () => customTitles;
+
+// A title's badge from its definition, or from an id (badge title or custom title). '' when there's nothing to show.
+export function titleHtml(t) {
+  const d = typeof t === 'string' ? BADGE_TITLES[t] || customTitles[t] : t;
+  if (!d?.name) return '';
+  const color = /^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '#5b7a5b';
+  const fx = TITLE_FX.includes(d.fx) ? d.fx : '';
+  return `<span class="ttl${fx ? ` fx-${fx}` : ''}" style="--tc:${color}"><span>${esc(d.name)}</span></span>`;
+}
+
+// The title a player is wearing, filled in once their look has loaded (the same load as their avatar).
+export function titleTag(uid) {
+  if (!uid) return '';
+  const ready = looks.has(uid);
+  return `<span class="ttl-slot" data-tuid="${esc(uid)}"${ready ? ' data-h' : ''}>${ready ? titleHtml(looks.get(uid)?.t) : ''}</span>`;
 }
 
 function hydrate() {
   if (!source) return;
-  const uids = new Set([...document.querySelectorAll('.av[data-uid]:not([data-h])')].map(el => el.dataset.uid));
+  const uids = new Set([...document.querySelectorAll(UNLOADED)].map(el => el.dataset.uid || el.dataset.tuid));
   for (const uid of uids) {
     if (pending.has(uid)) continue;
     const p = (async () => {

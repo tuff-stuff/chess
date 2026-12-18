@@ -1,12 +1,14 @@
-// Admin page: bug and idea reports, players (ban, remove photo/banner/bio), games, uploaded images,
-// lobby chat and tournaments. Only accounts listed under admins/ in the database can open it,
+// Admin page: bug and idea reports, players (ban, remove photo/banner/bio, give titles), games, uploaded images,
+// lobby chat, tournaments and custom titles. Only accounts listed under admins/ in the database can open it,
 // and the database rules refuse these actions from anyone else.
-import { esc, avatar, toast, timeAgo, bannerBg, confirmClick } from './ui.js';
+import { esc, avatar, toast, timeAgo, bannerBg, confirmClick, titleHtml, getCustomTitles } from './ui.js';
+import { TITLE_FX } from './achievements.js';
 import { START_RATING, CATEGORIES, tc, label, REASONS } from './logic.js';
 import { GITHUB_REPO } from './report-config.js';
 import { watchList, WATCH } from './watch.js';
 
-const TABS = [['reports', 'Reports'], ['players', 'Players'], ['games', 'Games'], ['cheats', 'Cheat watch'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments']];
+const TABS = [['reports', 'Reports'], ['players', 'Players'], ['games', 'Games'], ['cheats', 'Cheat watch'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments'], ['titles', 'Titles']];
+const FX_NAMES = { '': 'Plain colour', shimmer: 'Shimmer', fire: 'Fire flicker', rainbow: 'Rainbow', gold: 'Gold' };
 
 export function adminView(view, { online, cleanups, nav }) {
   if (!online.me.admin) {
@@ -28,7 +30,7 @@ export function adminView(view, { online, cleanups, nav }) {
     pane.onclick = null;
     view.querySelectorAll('.ad-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     pane.innerHTML = '<p class="hint">Loading…</p>';
-    stop = { reports, players, games, cheats, images, chat, tournaments }[tab]() || null;
+    stop = { reports, players, games, cheats, images, chat, tournaments, titles }[tab]() || null;
   };
   view.querySelector('.ad-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; show(); } };
   cleanups.push(() => stop?.());
@@ -84,9 +86,20 @@ export function adminView(view, { online, cleanups, nav }) {
       <div class="card"><h2>Banned players</h2><ul class="people ad-bans"><li class="hint">Loading…</li></ul></div>
       <div class="card"><h2>Retired accounts</h2><ul class="people ad-retired"><li class="hint">Loading…</li></ul></div>`;
     const box = pane.querySelector('.ad-player');
-    let unsubUser = null;
+    let unsubUser = null, unsubGrants = null, grantsNow = {};
+    // Custom titles on the open player's card: give or take back each one.
+    const paintTitles = () => {
+      const el = box.querySelector('.ad-ptitles');
+      if (!el) return;
+      const all = Object.entries(getCustomTitles());
+      el.innerHTML = all.length ? all.map(([id, t]) => `<li>${titleHtml(t)}${grantsNow[id] ? `<button class="btn btn-sm" data-take="${id}">Take away</button>` : `<button class="btn btn-sm btn-primary" data-give="${id}">Give</button>`}</li>`).join('')
+        : '<li class="hint">No custom titles yet. Make one on the Titles tab.</li>';
+    };
     const open = (uid) => {
       unsubUser?.();
+      unsubGrants?.();
+      grantsNow = {};
+      unsubGrants = online.watch(`titleGrants/${uid}`, v => { grantsNow = v || {}; paintTitles(); }, failed);
       unsubUser = online.watch(`users/${uid}`, async u => {
         if (!u) { box.innerHTML = '<p class="hint">Player not found.</p>'; return; }
         const [photo, banner] = await Promise.all([online.getOnce(`photos/${uid}`).catch(() => null), online.getOnce(`banners/${uid}`).catch(() => null)]);
@@ -115,7 +128,11 @@ export function adminView(view, { online, cleanups, nav }) {
             ${uid === online.me.uid ? '' : ret ? '<button class="btn btn-primary" data-unretire>Bring back account</button>' : '<button class="btn btn-danger" data-retire>Retire account</button>'}
           </div>
           ${ret ? `<p class="muted small">Retired ${timeAgo(ret.at)}${ret.by === ret.name ? ' by themselves' : ` by ${esc(ret.by)}`}. It’s hidden from search, leaderboards and friends lists, and they can’t sign in.</p>` : ''}
+          <h3>Custom titles</h3>
+          <p class="muted small">Titles you give show up in their Customize page for them to wear.</p>
+          <ul class="people ad-titles ad-ptitles"></ul>
         </div>`;
+        paintTitles();
       }, failed);
     };
     pane.onsubmit = async e => {
@@ -154,6 +171,8 @@ export function adminView(view, { online, cleanups, nav }) {
       if ('retire' in b.dataset && confirmClick(b, `Retire ${name}?`)) run(online.adminRetire(uid, name), `${name}’s account is retired.`);
       if ('unretire' in b.dataset) run(online.adminUnretire(uid), `${name}’s account is back.`);
       if ('nameWait' in b.dataset) run(online.adminResetNameWait(uid), `${name} can change their username now.`);
+      if (b.dataset.give) run(online.adminGiveTitle(uid, b.dataset.give), `Title given to ${name}.`);
+      if (b.dataset.take && confirmClick(b)) run(online.adminTakeTitle(uid, b.dataset.take), `Title taken back from ${name}.`);
     };
     const stopBans = online.watch('bans', v => {
       bans = v || {};
@@ -169,7 +188,7 @@ export function adminView(view, { online, cleanups, nav }) {
       const open1 = box.querySelector('.ad-pcard');
       if (open1) open(open1.dataset.uid);
     }, failed);
-    return () => { stopBans(); stopRetired(); unsubUser?.(); };
+    return () => { stopBans(); stopRetired(); unsubUser?.(); unsubGrants?.(); };
   }
 
   // ---------- games ----------
@@ -285,6 +304,43 @@ export function adminView(view, { online, cleanups, nav }) {
       if ('del' in b.dataset && confirmClick(b, 'Delete?')) run(online.adminDeleteTournament(tid), 'Tournament deleted.');
     };
     return online.watchQuery('tournaments', 'createdAt', 200, r => { rows = r; paint(); }, failed);
+  }
+
+  // ---------- titles ----------
+  function titles() {
+    pane.innerHTML = `
+      <div class="card"><h2>Make a title</h2>
+        <form class="ad-title-form" novalidate>
+          <input name="name" maxlength="20" placeholder="Title name, e.g. Club captain" aria-label="Title name" autocomplete="off" required>
+          <input type="color" name="color" value="#d4a017" aria-label="Colour">
+          <select name="fx" aria-label="Effect">${TITLE_FX.map(f => `<option value="${f}">${FX_NAMES[f]}</option>`).join('')}</select>
+          <span class="ad-title-prev"></span>
+          <button class="btn btn-primary">Create title</button>
+        </form>
+        <p class="muted small">Then give it to players from their card on the Players tab. They pick it on their Customize page.</p>
+      </div>
+      <div class="card"><h2>Custom titles</h2><ul class="people ad-titles ad-tlist"><li class="hint">Loading…</li></ul></div>`;
+    const form = pane.querySelector('form');
+    const read = () => ({ name: form.name.value.trim().slice(0, 20), color: form.color.value, fx: form.fx.value });
+    const preview = () => { pane.querySelector('.ad-title-prev').innerHTML = titleHtml({ ...read(), name: read().name || 'Preview' }); };
+    form.oninput = preview;
+    preview();
+    form.onsubmit = async e => {
+      e.preventDefault();
+      if (!read().name) { toast('Give the title a name.'); return; }
+      await run(online.adminCreateTitle(read()), `Made the title “${read().name}”.`);
+      form.name.value = '';
+      preview();
+    };
+    pane.onclick = e => {
+      const b = e.target.closest('[data-del-title]');
+      if (b && confirmClick(b, 'Delete it for everyone?')) run(online.adminDeleteTitle(b.dataset.delTitle), 'Title deleted.');
+    };
+    return online.watch('titles', v => {
+      const list = Object.entries(v || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+      pane.querySelector('.ad-tlist').innerHTML = list.length ? list.map(([id, t]) => `<li>${titleHtml(t)}<span class="muted small">${FX_NAMES[t.fx] || ''} · made by ${esc(t.by || '?')} ${timeAgo(t.at)}</span><button class="btn btn-sm btn-ghost" data-del-title="${id}">Delete</button></li>`).join('')
+        : '<li class="hint">No custom titles yet.</li>';
+    }, failed);
   }
 
   function showImage(src) {
