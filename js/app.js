@@ -1,7 +1,7 @@
 // App shell: routing, sign-in, home/lobby, leaderboard, profiles.
 import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS, plyCount } from './logic.js';
 import { sound } from './sound.js';
-import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, bannerBg, bannerStyle, gameHref, playedAs, fourResult } from './ui.js';
+import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, setCustomTitles, titleTag, bannerBg, bannerStyle, gameHref, playedAs, fourResult } from './ui.js';
 import { BOTS, BOT_TCS, BEATABLE, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
 import { GameView, canMateAfter, savedBotGame } from './game.js';
@@ -87,6 +87,7 @@ async function boot() {
       }
       listenChallenges();
       listenLobbyInvites();
+      listenTitles();
       listenTournaments();
       listenFriendRequests();
       listenMessages();
@@ -644,6 +645,13 @@ function listenChallenges() {
   stopSession = () => { unsub(); prev?.(); shown.forEach(c => c()); };
 }
 
+// Admin-made titles, so anyone wearing one shows it.
+function listenTitles() {
+  const unsub = online.watch('titles', setCustomTitles, () => {});
+  const prev = stopSession;
+  stopSession = () => { unsub(); prev?.(); };
+}
+
 // An invite to a Chess960 or 4-player lobby.
 function listenLobbyInvites() {
   const shown = new Map();
@@ -1065,7 +1073,7 @@ async function profile(uid) {
         <div class="prof-row">
           ${avatar(u.name, 104, uid)}
           <div class="prof-id">
-            <h1>${esc(u.name)}${mine ? '<span class="tag">You</span>' : ''}</h1>
+            <h1>${esc(u.name)}${titleTag(uid)}${mine ? '<span class="tag">You</span>' : ''}</h1>
             ${u.custom?.bio ? `<p class="prof-bio">${esc(u.custom.bio)}</p>` : ''}
             <p class="muted">Joined ${u.createdAt ? new Date(u.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'recently'} · ${s.played || 0} games</p>
           </div>

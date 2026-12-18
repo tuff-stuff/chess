@@ -3,7 +3,7 @@ import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 import { Board } from './board.js';
 import { sound } from './sound.js';
 import { tc, label, category, clocks, clockAfterMove, plyCount, formatClock, canMate, REASONS, baseMs, premoveDests } from './logic.js';
-import { esc, avatar, toast, confetti, icon, showCurrent } from './ui.js';
+import { esc, avatar, toast, confetti, icon, showCurrent, titleTag } from './ui.js';
 import { mountChat } from './chat.js';
 import { Engine } from './bots.js';
 import { Stockfish } from './stockfish.js';
@@ -527,8 +527,9 @@ export class GameView {
       const uid = color === 'w' ? g.white : g.black;
       const rating = color === 'w' ? g.wRating : g.bRating;
       const isOpp = !this.local && uid && uid !== this.me && this.myColor;
+      const real = uid && (!this.local || (this.botDef && uid === this.online?.me?.uid)); // a signed-in player, not a bot or pass and play
       el.querySelector('.pb-who').innerHTML = name
-        ? `${avatar(name, 40, this.avSrc(color))}<div><div class="pb-name">${uid && !this.local ? `<a href="#/profile/${uid}">${esc(name)}</a>` : esc(name)}${rating ? `<span class="pb-rating">(${rating})</span>` : ''}${isOpp ? `<i class="dot ${this.oppOnline}" title="${{ on: 'Online', idle: 'AFK' }[this.oppOnline] || 'Offline'}"></i>` : ''}</div><div class="pb-caps">${captured(fen, color)}</div></div>`
+        ? `${avatar(name, 40, this.avSrc(color))}<div><div class="pb-name">${uid && !this.local ? `<a href="#/profile/${uid}">${esc(name)}</a>` : esc(name)}${real ? titleTag(uid) : ''}${rating ? `<span class="pb-rating">(${rating})</span>` : ''}${isOpp ? `<i class="dot ${this.oppOnline}" title="${{ on: 'Online', idle: 'AFK' }[this.oppOnline] || 'Offline'}"></i>` : ''}</div><div class="pb-caps">${captured(fen, color)}</div></div>`
         : `${avatar('?', 40)}<div><div class="pb-name muted">Waiting for opponent…</div><div class="pb-caps"></div></div>`;
     }
   }

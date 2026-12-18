@@ -1145,6 +1145,49 @@ a.mode-card:hover { border-color: var(--accent); }
 .mode-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); font-size: 26px; font-weight: 800; }
 .mode-ic .i { width: 24px; height: 24px; }
 
+/* Titles (achievements.js): a small pill next to a name. The outer span is the pill, the inner span the text effect. */
+.ttl { display: inline-flex; align-items: center; margin-left: 7px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; letter-spacing: .02em; line-height: 1.6; vertical-align: middle; white-space: nowrap; color: var(--tc); background: color-mix(in srgb, var(--tc) 13%, transparent); border: 1.5px solid color-mix(in srgb, var(--tc) 40%, transparent); }
+h1 .ttl { font-size: 14px; padding: 2px 11px; margin-left: 10px; }
+.ttl-slot:empty { display: none; }
+.ttl > span { display: inline-block; }
+.ttl.fx-shimmer > span, .ttl.fx-fire > span, .ttl.fx-rainbow > span, .ttl.fx-gold > span { color: transparent; -webkit-background-clip: text; background-clip: text; }
+.ttl.fx-shimmer > span { background-image: linear-gradient(105deg, var(--tc) 0 36%, color-mix(in srgb, var(--tc) 68%, #fff) 48%, var(--tc) 60% 100%); background-size: 260% 100%; animation: ttl-sweep 2.6s linear infinite; }
+.ttl.fx-fire { border-color: #f08c00; background: linear-gradient(0deg, rgba(240, 62, 0, .2), rgba(255, 190, 0, .12)); animation: ttl-flicker 1.4s ease-in-out infinite; }
+.ttl.fx-fire > span { background-image: linear-gradient(0deg, #c92a2a, #f76707 35%, #fcc419 65%, #f76707); background-size: 100% 220%; animation: ttl-rise 1.1s ease-in-out infinite alternate; }
+.ttl.fx-rainbow { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(90deg, #ff5f6d, #ffc371, #47e891, #3ec9ff, #a66bff, #ff5f6d) border-box; background-size: 100% 100%, 200% 100%; animation: ttl-hue 3s linear infinite; }
+.ttl.fx-rainbow > span { background-image: linear-gradient(90deg, #e8364a, #f59f00, #2fb35c, #1c9ae0, #8a4fff, #e8364a); background-size: 200% 100%; animation: ttl-hue1 3s linear infinite; }
+/* Champion: a dark gold plate with a polished gold rim, gold lettering with a moving shine, a glint that crosses the plate, a glow and two twinkling sparkles. */
+.ttl.fx-gold { position: relative; border: 2px solid transparent; background: linear-gradient(115deg, transparent 38%, rgba(255, 238, 180, .4) 49%, transparent 60%) padding-box, radial-gradient(ellipse at 50% -20%, #7a5710, #2a1d02 72%) padding-box, linear-gradient(120deg, #7a4f00, #ffe58a 22%, #b8860b 40%, #fff6cc 55%, #a0700a 75%, #ffd75e) border-box; background-size: 300% 100%, 100% 100%, 250% 100%; animation: ttl-gold 3.2s linear infinite, ttl-glow 2.4s ease-in-out infinite; }
+.ttl.fx-gold > span { background-image: linear-gradient(100deg, #a87100 0%, #fff1b8 16%, #e0ac2e 30%, #fffbe8 44%, #c8930e 58%, #ffe07a 74%, #9c6b00 100%); background-size: 220% 100%; animation: ttl-sweep 2.8s linear infinite; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .55)) drop-shadow(0 0 4px rgba(255, 205, 70, .55)); }
+.ttl.fx-gold::before, .ttl.fx-gold::after { content: '✦'; position: absolute; color: #ffe58a; font-size: 9px; text-shadow: 0 0 4px #ffd700; pointer-events: none; animation: ttl-twinkle 1.8s ease-in-out infinite; }
+.ttl.fx-gold::before { top: -6px; left: -3px; }
+.ttl.fx-gold::after { bottom: -6px; right: -3px; font-size: 8px; animation-delay: .9s; }
+@keyframes ttl-sweep { from { background-position: 100% 0, 100% 0; } to { background-position: -160% 0, -200% 0; } }
+@keyframes ttl-rise { from { background-position: 0 0; } to { background-position: 0 100%; } }
+@keyframes ttl-hue { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 200% 0; } }
+@keyframes ttl-hue1 { from { background-position: 0 0; } to { background-position: 200% 0; } }
+@keyframes ttl-gold { from { background-position: 130% 0, 0 0, 100% 0; } to { background-position: -130% 0, 0 0, -150% 0; } }
+@keyframes ttl-flicker { 0%, 100% { box-shadow: 0 0 4px rgba(247, 103, 7, .45); } 30% { box-shadow: 0 0 9px rgba(250, 82, 0, .8); } 55% { box-shadow: 0 0 3px rgba(247, 103, 7, .35); } 75% { box-shadow: 0 0 11px rgba(255, 146, 43, .9); } }
+@keyframes ttl-glow { 0%, 100% { box-shadow: 0 0 4px rgba(212, 160, 23, .5); } 50% { box-shadow: 0 0 12px rgba(255, 210, 80, .95), 0 0 2px rgba(255, 240, 180, .9) inset; } }
+@keyframes ttl-twinkle { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 50% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ttl, .ttl > span, .ttl::before, .ttl::after { animation: none !important; }
+  .ttl.fx-gold::before, .ttl.fx-gold::after { opacity: 1; }
+}
+.cz-titles { display: flex; flex-wrap: wrap; gap: 8px; }
+.title-opt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 2px solid transparent; background: var(--surface-2); cursor: pointer; }
+.title-opt .ttl { margin: 0; }
+.title-opt:hover:not(:disabled) { background: var(--surface-3); }
+.title-opt.on { border-color: var(--accent); background: var(--accent-soft); }
+.title-opt:disabled { cursor: not-allowed; }
+.title-opt:disabled .ttl { filter: grayscale(1); opacity: .5; animation-play-state: paused; }
+.title-opt small { font-size: 11px; color: var(--muted); max-width: 130px; text-align: center; }
+.ad-title-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ad-title-form input[name=name] { flex: 1 1 220px; width: auto; }
+.ad-title-form select { width: auto; }
+.ad-title-form input[type=color] { width: 44px; height: 38px; padding: 2px; border-radius: 8px; }
+.ad-titles li { display: flex; align-items: center; gap: 10px; }
+
 /* Chess960 and 4-player chess: menus, lobby, board */
 .variant-grid { display: grid; grid-template-columns: minmax(0, 520px) minmax(280px, 400px); gap: 24px; align-items: start; }
 .variant-side { display: flex; flex-direction: column; gap: 16px; }
