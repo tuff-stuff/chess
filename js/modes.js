@@ -6,6 +6,8 @@ export const MODES = [
   { id: 'classic', name: 'Classic chess', desc: 'Normal chess against other players, with ratings.', players: '2 players', icon: 'blitz', href: '#/' },
   { id: 'bots', name: 'Play the bots', desc: 'Eight medieval bots from the Horse to the Dragon.', players: '1 player', icon: 'bot', href: '#/bots' },
   { id: 'local', name: 'Pass and play', desc: 'Two players on one device.', players: '2 players', icon: 'rapid', href: '#/local/10+0' },
+  { id: '960', name: 'Chess960', desc: 'The back row starts in one of 960 random orders. No openings to memorize.', players: '2 players', icon: 'shuffle', href: '#/960' },
+  { id: 'four', name: '4-player chess', desc: 'Four armies on one big board, everyone for themselves. Last king standing wins.', players: '4 players', icon: 'four', href: '#/four' },
 ];
 
 export function modesView(view) {

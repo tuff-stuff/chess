@@ -198,6 +198,40 @@ await t('practice result marked as counted', update(ref(A), { 'applied/alice/p1'
 await t('turn a rated game into practice mid-game', set(ref(A, 'games/live2/unrated'), true), false);
 await t('turn a practice game back into rated', update(ref(A, 'games/p1'), { practice: null, unrated: null }), false);
 await t('create a practice game', set(ref(A, 'games/p2'), { status: 'open', creator: 'alice', tc: '3+2', moves: '', practice: true, unrated: true }), true);
+// Chess960: always unrated, and the start position can't change mid-game
+await t('create a Chess960 game', set(ref(A, 'games/c1'), { status: 'active', white: 'alice', black: 'bob', tc: '3+2', moves: '', start960: 400, unrated: true }), true);
+await t('create a rated Chess960 game', set(ref(A, 'games/c2'), { status: 'active', white: 'alice', black: 'bob', tc: '3+2', moves: '', start960: 400 }), false);
+await t('change the Chess960 start position', set(ref(A, 'games/c1/start960'), 12), false);
+await t('play a Chess960 move', update(ref(B, 'games/c1'), { moves: 'e2e4' }), true);
+// lobbies: only the host runs a lobby; players add or remove only themselves, while it's open
+await seed();
+const lobby = { mode: 'four', tc: '5+0', host: 'alice', hostName: 'alice', status: 'open', players: { alice: { name: 'alice', at: now } } };
+await t('create a lobby', set(ref(A, 'lobbies/l1'), lobby), true);
+await t('create a lobby for someone else', set(ref(B, 'lobbies/l2'), lobby), false);
+await t('create a lobby for an unknown mode', set(ref(A, 'lobbies/l3'), { ...lobby, mode: 'chaos' }), false);
+await t('join a lobby', set(ref(B, 'lobbies/l1/players/bob'), { name: 'bob', at: now }), true);
+await t('join a lobby under a fake name', set(ref(C, 'lobbies/l1/players/cara'), { name: 'alice', at: now }), false);
+await t('add someone else to a lobby', set(ref(B, 'lobbies/l1/players/cara'), { name: 'cara', at: now }), false);
+await t('player changes the time control', set(ref(B, 'lobbies/l1/tc'), '1+0'), false);
+await t('player takes over the lobby', set(ref(B, 'lobbies/l1/host'), 'bob'), false);
+await t('player invites from the lobby', set(ref(B, 'lobbyInvites/cara/l1'), { from: 'bob', name: 'bob', mode: 'four', tc: '5+0', at: now }), true);
+await t('invite in someone else’s name', set(ref(B, 'lobbyInvites/cara/l1'), { from: 'alice', name: 'alice', mode: 'four', tc: '5+0', at: now }), false);
+await t('outsider sends a lobby invite', set(ref(C, 'lobbyInvites/bob/l1'), { from: 'cara', name: 'cara', mode: 'four', tc: '5+0', at: now }), false);
+await t('read someone else’s invites', get(ref(B, 'lobbyInvites/cara')), false);
+await t('invited player clears the invite', remove(ref(C, 'lobbyInvites/cara/l1')), true);
+await t('host removes a player', remove(ref(A, 'lobbies/l1/players/bob')), true);
+await t('host changes the time control', set(ref(A, 'lobbies/l1/tc'), '3+2'), true);
+await t('host starts the lobby', update(ref(A, 'lobbies/l1'), { status: 'started', gid: 'f1' }), true);
+await t('join a lobby that started', set(ref(C, 'lobbies/l1/players/cara'), { name: 'cara', at: now }), false);
+// 4-player games: only seated players write, and seats can't be changed
+const seats = { r: { uid: 'alice', name: 'alice' }, b: { uid: 'bob', name: 'bob' }, y: { bot: true, name: 'Yellow bot' }, g: { bot: true, name: 'Green bot' } };
+await t('host creates a 4-player game', set(ref(A, 'games4/f1'), { tc: '5+0', status: 'active', host: 'alice', seats, moves: '', clock: { r: 1, b: 1, y: 1, g: 1 }, lastMoveAt: now }), true);
+await t('create a 4-player game that is already over', set(ref(A, 'games4/f2'), { tc: '5+0', status: 'over', host: 'alice', seats, moves: '' }), false);
+await t('seated player moves', update(ref(B, 'games4/f1'), { moves: 'h2-h4' }), true);
+await t('outsider moves in a 4-player game', update(ref(C, 'games4/f1'), { moves: 'h2-h4 b8-d8' }), false);
+await t('player turns a bot seat into theirs', set(ref(B, 'games4/f1/seats/y'), { uid: 'bob', name: 'bob' }), false);
+await t('player turns another player into a bot', set(ref(B, 'games4/f1/seats/r/bot'), true), false);
+await t('player changes the host', set(ref(B, 'games4/f1/host'), 'bob'), false);
 console.log(`\n${pass} passed, ${fail} failed`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

@@ -7,6 +7,7 @@ import { esc, avatar, toast, confetti, icon, showCurrent } from './ui.js';
 import { mountChat } from './chat.js';
 import { Engine } from './bots.js';
 import { Stockfish } from './stockfish.js';
+import { Chess960 } from './chess960.js';
 
 // The top bots play with Stockfish (at their rating, or full strength for Netanyahu); this gives it the bots' Engine shape (ask -> uci) and keeps the last evaluation for his talk.
 class FullStrength {
@@ -51,13 +52,16 @@ const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const START = { p: 8, n: 2, b: 2, r: 2, q: 1 };
 
-export function replayFen(moves) {
-  const c = new Chess();
+// start960: the Chess960 start position number, or null for normal chess.
+const newChess = start960 => (start960 == null ? new Chess() : new Chess960(Chess, start960));
+
+export function replayFen(moves, start960 = null) {
+  const c = newChess(start960);
   for (const u of moves ? moves.split(' ') : []) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
   return c;
 }
 
-export const canMateAfter = (moves, color) => canMate(replayFen(moves).fen().split(' ')[0], color);
+export const canMateAfter = (moves, color, start960) => canMate(replayFen(moves, start960).fen().split(' ')[0], color);
 
 export class GameView {
   // opts: { mode: 'online'|'local'|'bot', gid, tcId, online (module, may be null offline), nav(hash), bot, color }
@@ -71,6 +75,7 @@ export class GameView {
     this.untimed = opts.tcId === 'none';
     this.premoves = []; // at most one queued [from, to, promo], played when your turn comes
     this.viewPly = null; // null = following the live position
+    this.start960 = opts.resume?.g.start960 ?? opts.start960 ?? null; // online games set it when the game loads
     this.resetReplay();
     root.innerHTML = TEMPLATE;
     this.$ = sel => root.querySelector(sel);
@@ -97,6 +102,7 @@ export class GameView {
       const g = {
         tc: opts.tcId, cat: category(t), status: 'active', moves: '', clock: { w: baseMs(t), b: baseMs(t) },
         startedAt: now, lastMoveAt: now, wName: 'White', bName: 'Black', white: 'local', black: 'local',
+        ...(this.start960 == null ? {} : { start960: this.start960 }),
       };
       if (this.botDef) {
         const b = this.botDef, h = this.humanColor, me = this.online?.me;
@@ -155,7 +161,7 @@ export class GameView {
   }
 
   resetReplay() {
-    this.chess = new Chess();
+    this.chess = newChess(this.start960);
     this.uci = [];
     this.sans = [];
     this.fens = [this.chess.fen()];
@@ -219,6 +225,7 @@ export class GameView {
       this.watchOpponent();
     }
     if (prev?.status === 'open' && g.status === 'active') { this.oriented = false; this.onData(g); sound.play('start'); return; }
+    if ((g.start960 ?? null) !== this.start960) { this.start960 = g.start960 ?? null; this.resetReplay(); }
     const added = this.sync(g.moves);
     if (this.live) {
       if (!this.justMoved || added.length) this.board.setPosition(this.fens[this.ply], { lastMove: this.lasts[this.ply], check: this.checks[this.ply], animate: !!prev });
@@ -328,7 +335,7 @@ export class GameView {
     this.thinking = true;
     this.renderSide();
     const started = Date.now();
-    const uci = await this.engine.ask({ ...cfg, fen: START_FEN, moves: this.uci, timeMs });
+    const uci = await this.engine.ask({ ...cfg, ...this.enginePos(), timeMs });
     if (!uci || this.destroyed || this.botSeq !== seq || this.ply !== ply || this.g.status !== 'active') return;
     // Fast bots still "think" a little, less when short on time.
     const minWait = this.untimed || clocks(this.g, Date.now())[this.turn] > 30000 ? 350 + Math.random() * 600 : 80;
@@ -343,6 +350,9 @@ export class GameView {
     this.botTalk(m);
     this.commitLocal(m);
   }
+
+  // The bots' engine only knows normal castling, so in Chess960 it gets the current position (where castling is off).
+  enginePos() { return this.start960 == null ? { fen: START_FEN, moves: this.uci } : { fen: this.chess.fen(), moves: [] }; }
 
   // Bots with lines to say (Netanyahu) comment on the game after their moves.
   botTalk(m) {
@@ -397,7 +407,7 @@ export class GameView {
     if (this.local) {
       if (!this.untimed && this.ply >= 2 && clocks(g, this.now)[this.turn] <= 0) {
         const winner = this.turn === 'w' ? 'b' : 'w';
-        const draw = !canMateAfter(g.moves, winner);
+        const draw = !canMateAfter(g.moves, winner, this.start960);
         this.onData({ ...g, status: 'over', endedAt: Date.now(), clock: clocks(g, this.now), result: draw ? '1/2-1/2' : winner === 'w' ? '1-0' : '0-1', reason: draw ? 'timeoutvsinsufficient' : 'timeout' });
       }
       return;
@@ -473,7 +483,7 @@ export class GameView {
       ${g.tid ? `<div class="oc-actions"><a class="btn btn-primary" href="#/t/${g.tid}">Back to tournament</a>${this.reviewBtn()}</div><button class="oc-x" data-act="review" aria-label="Close">×</button>` : this.botDef ? `<div class="oc-actions"><button class="btn btn-primary" data-act="rematch">Rematch</button><button class="btn" data-act="newgame">Pick another bot</button>${this.reviewBtn()}</div><button class="oc-x" data-act="review" aria-label="Close">×</button>` : `
       <div class="oc-actions">
         ${this.myColor && g.reason !== 'abort' ? '<button class="btn btn-primary" data-act="rematch">Rematch</button>' : ''}
-        <button class="btn ${this.myColor && g.reason !== 'abort' ? '' : 'btn-primary'}" data-act="newgame">New ${label(tc(g.tc))}</button>
+        <button class="btn ${this.myColor && g.reason !== 'abort' ? '' : 'btn-primary'}" data-act="newgame">${this.newLabel()}</button>
         ${this.reviewBtn()}
       </div>
       <button class="oc-x" data-act="review" aria-label="Close">×</button>`}`;
@@ -571,7 +581,7 @@ export class GameView {
     const g = this.g;
     const t = tc(g.tc);
     const tcText = this.untimed ? 'No clock' : label(t);
-    this.$('.side-tc').innerHTML = `${this.untimed ? icon('daily') : icon(category(t))}<span>${tcText}</span><em>${this.botDef ? `vs ${esc(this.botDef.name)} · Bot` : this.local ? 'Pass and play' : this.g?.tid ? `<a href="#/t/${this.g.tid}">🏆 ${esc(this.g.tName || 'Tournament')}</a>${this.g.unrated ? ' · Casual' : ''}` : `${category(t)[0].toUpperCase()}${category(t).slice(1)} · ${this.g?.practice ? 'Practice' : 'Rated'}`}</em>`;
+    this.$('.side-tc').innerHTML = `${this.untimed ? icon('daily') : icon(category(t))}<span>${tcText}</span><em>${this.start960 == null ? '' : 'Chess960 · '}${this.botDef ? `vs ${esc(this.botDef.name)} · Bot` : this.local ? 'Pass and play' : this.g?.tid ? `<a href="#/t/${this.g.tid}">🏆 ${esc(this.g.tName || 'Tournament')}</a>${this.g.unrated ? ' · Casual' : ''}` : `${category(t)[0].toUpperCase()}${category(t).slice(1)} · ${this.g?.practice ? 'Practice' : this.g?.unrated ? 'Casual' : 'Rated'}`}</em>`;
     const body = this.$('.side-status');
     const act = this.$('.actions');
     const mine = this.myColor;
@@ -636,8 +646,8 @@ export class GameView {
         : this.local
         ? `${this.reviewBtn(true)}<button class="btn btn-primary" data-act="newgame">Play again</button><a class="btn" href="#/">Home</a>`
         : mine && g.reason !== 'abort'
-          ? `${this.reviewBtn(true)}<button class="btn ${oppWants ? 'btn-primary pulse' : 'btn-primary'}" data-act="rematch" ${r[this.me] ? 'disabled' : ''}>${r[this.me] ? 'Rematch sent…' : oppWants ? 'Accept rematch' : 'Rematch'}</button><button class="btn" data-act="newgame">New ${label(t)}</button>`
-          : `${this.reviewBtn(true)}<button class="btn btn-primary" data-act="newgame">New ${label(t)}</button>`;
+          ? `${this.reviewBtn(true)}<button class="btn ${oppWants ? 'btn-primary pulse' : 'btn-primary'}" data-act="rematch" ${r[this.me] ? 'disabled' : ''}>${r[this.me] ? 'Rematch sent…' : oppWants ? 'Accept rematch' : 'Rematch'}</button><button class="btn" data-act="newgame">${this.newLabel()}</button>`
+          : `${this.reviewBtn(true)}<button class="btn btn-primary" data-act="newgame">${this.newLabel()}</button>`;
       return;
     }
     if (this.local) {
@@ -707,16 +717,19 @@ export class GameView {
       case 'draw-accept': on.endGame(gid, x => (x.drawOffer && x.drawOffer !== this.me ? { result: '1/2-1/2', reason: 'agreement' } : null)); break;
       case 'draw-decline': on.clearDraw(gid); break;
       case 'rematch':
-        if (this.botDef) { this.opts.nav(`#/bot/${this.botDef.id}?c=${this.humanColor === 'w' ? 'b' : 'w'}&tc=${g.tc}&r=${Date.now()}`); break; }
+        if (this.botDef) { this.opts.nav(`#/bot/${this.botDef.id}?c=${this.humanColor === 'w' ? 'b' : 'w'}&tc=${g.tc}${this.start960 == null ? '' : '&v=960'}&r=${Date.now()}`); break; }
         this.hideOverCard(); await on.rematch(gid, g); break;
-      case 'newgame': this.opts.nav(this.botDef ? '#/bots' : this.local ? `#/local/${g.tc}?r=${Date.now()}` : `#/play?seek=${encodeURIComponent(g.tc)}`); break;
+      case 'newgame':
+        if (this.start960 != null) this.opts.nav(this.local && !this.botDef ? `#/local/${g.tc}?v=960&r=${Date.now()}` : '#/960');
+        else this.opts.nav(this.botDef ? '#/bots' : this.local ? `#/local/${g.tc}?r=${Date.now()}` : `#/play?seek=${encodeURIComponent(g.tc)}`);
+        break;
       case 'hint': {
         if (!this.botDef || g.status !== 'active' || this.turn !== this.humanColor || this.thinking) break;
         if (!this.hints && !this.takebacks && !localStorage.getItem(HINT_WARN) && !(await helpWarning('hint'))) break;
         if (this.destroyed || this.g.status !== 'active' || this.turn !== this.humanColor || this.thinking) break;
         btn.disabled = true;
         const ply = this.ply;
-        const u = await this.engine.ask({ fen: START_FEN, moves: this.uci, timeMs: 700, book: true });
+        const u = await this.engine.ask({ ...this.enginePos(), timeMs: 700, book: true });
         btn.disabled = false;
         if (!u || this.destroyed || this.g.status !== 'active' || this.ply !== ply) break;
         this.hints++;
@@ -760,9 +773,11 @@ export class GameView {
 
   // Game Review with the coach, once there's something to review.
   reviewBtn(full = false) {
-    if (!this.g || this.g.status !== 'over' || this.ply < 2) return '';
+    if (!this.g || this.g.status !== 'over' || this.ply < 2 || this.start960 != null) return ''; // shortcut: Game Review starts every game from the normal position, so Chess960 games skip it
     return `<button class="btn btn-review ${full ? 'full' : ''}" data-act="gamereview"><span class="rv-owl">🦉</span>Game Review</button>`;
   }
+
+  newLabel() { return this.start960 == null ? `New ${label(tc(this.g.tc))}` : 'New Chess960'; }
 
   hideOverCard() {
     const el = this.$('.over-card');

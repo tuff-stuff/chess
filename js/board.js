@@ -171,8 +171,10 @@ export class Board {
     const p = this.pieceAt(sq);
     const own = p && this.canMoveColor(p[0]);
     if (this.marks.size || this.arrows.size) { this.marks.clear(); this.arrows.clear(); this.renderArrows(); }
-    if (this.selected && sq !== this.selected && !own) {
-      if (this.destsFrom(this.selected).moves.some(m => m.to === sq)) { this.tryMove(this.selected, sq); return; }
+    if (this.selected && sq !== this.selected) {
+      const d = this.destsFrom(this.selected);
+      // Clicking your own piece picks it instead, unless it's a real move onto it (Chess960 castling: king onto rook).
+      if ((!own || !d.premove) && d.moves.some(m => m.to === sq)) { this.tryMove(this.selected, sq); return; }
     }
     if (own) {
       const wasSelected = this.selected === sq;

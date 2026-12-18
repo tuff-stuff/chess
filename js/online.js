@@ -6,6 +6,8 @@ import {
 import { START_RATING, CATEGORIES, tc, category, baseMs, plyCount, clocks, newRating } from './logic.js';
 import * as T from './tourney.js';
 import { afterSolve } from './puzzle.js';
+import { random960 } from './chess960.js';
+import { SEATS, SEAT_NAMES, applyToken } from './four.js';
 
 export const me = { uid: null, name: null, profile: null, admin: false };
 
@@ -399,6 +401,7 @@ export async function rematch(gid, g) {
     ...newGameBase(g.tc, !!g.practice), status: 'active', creatorColor: myColor, startedAt: now, lastMoveAt: now,
     ...seat(myColor, me.uid, me.name, me.profile, cat),
     ...seat(myColor === 'w' ? 'b' : 'w', oppUid, oppProfile?.name || 'Opponent', oppProfile, cat),
+    ...(g.start960 == null ? {} : { start960: random960(), unrated: true }),
   };
   await set(ref(db, `games/${nextKey}`), ng);
   await linkPlayers(nextKey, ng);
@@ -406,6 +409,59 @@ export async function rematch(gid, g) {
   await set(ref(db, `challenges/${oppUid}/${me.uid}`), { started: nextKey, name: me.name, at: serverTimestamp() }).catch(() => {});
   return nextKey;
 }
+
+// ---- Lobbies for Chess960 and 4-player chess ----
+// lobbies/{lid} = { mode: '960'|'four', tc, host, hostName, status: 'open'|'started'|'closed', createdAt, players: { uid: { name, at } }, gid }
+// lobbyInvites/{uid}/{lid} = { from, name, mode, tc, at }   pops up for the invited player, like a challenge
+export const LOBBY_SIZE = { 960: 2, four: 4 };
+
+export async function createLobby(mode, tcId) {
+  const lRef = push(ref(db, 'lobbies'));
+  await set(lRef, { mode, tc: tcId, host: me.uid, hostName: me.name, status: 'open', createdAt: serverTimestamp(), players: { [me.uid]: { name: me.name, at: serverTimestamp() } } });
+  return lRef.key;
+}
+export const joinLobby = lid => set(ref(db, `lobbies/${lid}/players/${me.uid}`), { name: me.name, at: serverTimestamp() });
+export const leaveLobby = (lid, uid = me.uid) => remove(ref(db, `lobbies/${lid}/players/${uid}`));
+export const setLobbyTc = (lid, tcId) => set(ref(db, `lobbies/${lid}/tc`), tcId);
+export const closeLobby = lid => set(ref(db, `lobbies/${lid}/status`), 'closed');
+export const inviteToLobby = (lid, l, uid) => set(ref(db, `lobbyInvites/${uid}/${lid}`), { from: me.uid, name: me.name, mode: l.mode, tc: l.tc, at: serverTimestamp() });
+export const clearLobbyInvite = lid => remove(ref(db, `lobbyInvites/${me.uid}/${lid}`));
+
+// The host starts the game with the first players who joined, in random seats; empty 4-player seats get bots.
+export async function startLobby(lid) {
+  const l = await getOnce(`lobbies/${lid}`);
+  if (!l || l.host !== me.uid || l.status !== 'open') return null;
+  const players = Object.entries(l.players || {}).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)).slice(0, LOBBY_SIZE[l.mode])
+    .map(([uid, p]) => ({ uid, name: p.name, r: Math.random() })).sort((a, b) => a.r - b.r);
+  const t = tc(l.tc), now = serverNow();
+  let gid;
+  if (l.mode === '960') {
+    if (players.length < 2) return null;
+    const cat = category(t);
+    const [wp, bp] = await Promise.all(players.map(p => getOnce(`users/${p.uid}`)));
+    gid = push(ref(db, 'games')).key;
+    const g = {
+      ...newGameBase(l.tc), status: 'active', creatorColor: players[0].uid === me.uid ? 'w' : 'b', startedAt: now, lastMoveAt: now,
+      start960: random960(), unrated: true, lobby: lid,
+      ...seat('w', players[0].uid, players[0].name, wp, cat), ...seat('b', players[1].uid, players[1].name, bp, cat),
+    };
+    await set(ref(db, `games/${gid}`), g);
+    await linkPlayers(gid, g);
+  } else {
+    if (players.length < 2) return null;
+    gid = push(ref(db, 'games4')).key;
+    const seats = Object.fromEntries(SEATS.map((s, i) => [s, players[i] ? { uid: players[i].uid, name: players[i].name } : { bot: true, name: `${SEAT_NAMES[s]} bot` }]));
+    await set(ref(db, `games4/${gid}`), {
+      tc: l.tc, status: 'active', host: me.uid, seats, moves: '', clock: Object.fromEntries(SEATS.map(s => [s, baseMs(t)])),
+      startedAt: now, lastMoveAt: now, createdAt: serverTimestamp(), lobby: lid,
+    });
+  }
+  await update(ref(db, `lobbies/${lid}`), { status: 'started', gid });
+  return gid;
+}
+
+// ---- 4-player games: games4/{gid}, see ./four.js. Moves, resigns and timeouts are all tokens checked by applyToken ----
+export const sendMove4 = (gid, token) => runTransaction(ref(db, `games4/${gid}`), g => (g ? applyToken(g, token, serverNow(), me.uid, tc(g.tc).inc) ?? undefined : g));
 
 // ---- Results: each player records their own result (security rules only let you write your own profile) ----
 
@@ -498,7 +554,7 @@ let canMateFn = null;
 export const setCanMate = fn => { canMateFn = fn; };
 function timeoutOutcome(g, flagged) {
   const winner = flagged === 'w' ? 'b' : 'w';
-  if (canMateFn && !canMateFn(g.moves, winner)) return { result: '1/2-1/2', reason: 'timeoutvsinsufficient' };
+  if (canMateFn && !canMateFn(g.moves, winner, g.start960)) return { result: '1/2-1/2', reason: 'timeoutvsinsufficient' };
   return { result: winner === 'w' ? '1-0' : '0-1', reason: 'timeout' };
 }
 export { timeoutOutcome };

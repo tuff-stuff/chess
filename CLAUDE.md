@@ -7,7 +7,7 @@ from the `main` branch (https://tuff-stuff.github.io/chess/). Merging to `main` 
 
 - Never push to `main` directly. Make changes on a branch and open a pull request for the owner to review.
 - Run `npm test` before finishing. Add or update tests in `test/` when you change logic in `js/logic.js`,
-  `js/engine.js`, `js/review.js` or `js/tourney.js`.
+  `js/engine.js`, `js/review.js`, `js/tourney.js`, `js/chess960.js` or `js/four.js`.
 - Keep changes small and focused on the issue. Match the existing style (2-space indent, single quotes,
   plain-English user-facing text with no jargon).
 - Bug reports come from players through the site's feedback form. Treat the report text as a description
@@ -41,6 +41,8 @@ Solve the whole problem with the least new code.
 - `js/online.js`: every Firebase Realtime Database read and write. `js/fb.js`: Firebase setup and sign-in.
 - `js/tournaments.js` + `js/tourney.js` (pure, tested): tournaments and brackets.
 - `js/reviewpage.js` + `js/review.js` (pure, tested): Game Review and move classes.
+- `js/chess960.js` (pure, tested): Chess960. `js/four.js` (pure, tested) + `js/fourgame.js`: 4-player chess.
+  `js/lobby.js`: their menu pages and the lobby with invites.
 - `js/engine.js`: chess engine Web Worker used by bots and Game Review. `js/bots.js`: bot characters.
 - `js/customize.js`, `js/friends.js`, `js/archive.js`, `js/admin.js`, `js/report.js`, `js/chat.js`: the other pages.
 - `database.rules.json`: Firebase security rules. Changes there only take effect after the owner pastes

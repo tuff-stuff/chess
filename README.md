@@ -24,6 +24,9 @@ Live online chess for TGS. Runs on GitHub Pages, with Firebase handling accounts
 - Friends: add people by username, accept or decline requests, see which friends are online or playing, and challenge them in one click. The challenge dialog also takes a username to send a challenge straight to that player
 - Direct messages (`#/messages`): message anyone by username or from the Message button on their profile. Unread conversations show a count on the Messages link and a pop-up elsewhere on the site. Only the two players can read a conversation; banned accounts can't send
 - More games (`#/modes`): a page listing the ways to play. New modes are added as entries in `MODES` in `js/modes.js`
+- Chess960 (`#/960`): the back row starts in one of 960 random orders. Castle by moving the king onto its rook. Play online through a lobby, pass and play, or against any of the eight bots. Online Chess960 games are casual (no rating change, but wins and losses count), and Game Review skips them because it only knows the normal start
+- 4-player chess (`#/four`): Red, Blue, Yellow and Green on a 14x14 board, free-for-all, last king standing wins. Checkmate, stalemate, time and resigning knock a player out; their pieces turn grey and stay as blockers. Play against 3 bots, pass and play with four on one device, or online through a lobby where empty seats are played by bots (run by the host's browser)
+- Lobbies (`#/lobby/<id>`) for Chess960 and 4-player games: the host picks the time control, invites players from their friends list or the "Online now" list (they get a pop-up with Join), or shares the link, then presses Start. Seats and colors are drawn at random (`lobbies/`, `lobbyInvites/` and `games4/` in the database)
 - Admin page (`#/admin`): read bug reports and ideas (with screenshots), find players, remove photos, banners and bios, ban or unban accounts, change a player's username, let them rename again straight away, retire or bring back accounts, delete games (taking back the rating changes), delete lobby chat messages, and cancel or delete tournaments. Admins can also delete any chat message with the × next to it
 - Feedback button (speech bubble, bottom left): players report bugs or share ideas with a screenshot (capture the page, upload, or paste). Reports are saved for the admin page and emailed through Web3Forms (`js/report-config.js`)
 - Puzzle practice (`#/puzzle/practice`): unlimited puzzles at your level with a puzzle rating, a theme picker and a list of missed puzzles to retry. Puzzle Rush (`#/puzzle/rush`): as many as you can in 3 minutes, 3 mistakes and you’re out, with a school top 10. About 3,000 puzzles in `data/practice/`, one file per rating band (see `tools/puzzles/README.md`)
@@ -81,6 +84,9 @@ Any static file server works, e.g. `npx serve .`, then open the printed address.
 - `js/customize.js`, `js/prefs.js`: the Customize page and saved settings
 - `js/review.js`, `js/reviewpage.js`: move classification and the Game Review page (tested in `test/`)
 - `js/tourney.js`: tournament pairings, brackets and standings (tested in `test/`)
+- `js/chess960.js`: Chess960 start positions and castling on top of chess.js (tested in `test/`)
+- `js/four.js`: 4-player chess rules, clocks, the bot and the shared game record (tested in `test/`); `js/fourgame.js`: the 4-player board and game screen
+- `js/lobby.js`: the Chess960 and 4-player menu pages and the lobby page
 - `js/tournaments.js`: the tournament list, create form and tournament page
 - `database.rules.json`: Realtime Database security rules
 
