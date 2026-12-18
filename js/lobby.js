@@ -100,7 +100,7 @@ export function lobbyView(view, lid, { online, cleanups, nav }) {
   const gamePath = () => (l.mode === '960' ? `#/game/${l.gid}` : `#/four/g/${l.gid}`);
 
   const paint = () => {
-    if (!l) { page.innerHTML = '<div class="empty"><h3>Lobby not found</h3><p>The link may be wrong.</p><a class="btn btn-primary" href="#/modes">More games</a></div>'; return; }
+    if (!l) { page.innerHTML = '<div class="empty"><h3>Lobby not found</h3><p>The link may be wrong.</p><a class="btn btn-primary" href="#/modes">Game modes</a></div>'; return; }
     const info = INFO[l.mode], list = players(), mine = !!l.players?.[me], host = l.host === me;
     if (l.status === 'started' && l.gid) {
       if (mine && list.slice(0, info.size).some(([u]) => u === me)) { nav(gamePath()); return; }
