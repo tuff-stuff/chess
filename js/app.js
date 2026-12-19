@@ -389,8 +389,8 @@ function home() {
       <div class="card list-card"><h2>Latest results</h2><ul class="feed" id="feed"><li class="hint">Loading…</li></ul><a class="see-all" href="#/leaderboard">Leaderboard</a></div>
     </div>
     <aside class="home-side">
-      <div class="card list-card"><h2>Friends <span class="count" id="friend-count"></span></h2><ul class="people" id="friend-list"><li class="hint">Loading…</li></ul><a class="see-all" href="#/friends">Add friends</a></div>
       <div class="card list-card"><h2>Online now <span class="count" id="online-count"></span></h2><ul class="people" id="online-list"><li class="hint">Loading…</li></ul></div>
+      <div class="card list-card"><h2>Friends <span class="count" id="friend-count"></span></h2><ul class="people" id="friend-list"><li class="hint">Loading…</li></ul><a class="see-all" href="#/friends">Add friends</a></div>
       <div class="card list-card lobby-card"><h2>Lobby chat</h2><div id="lobby-chat"></div></div>
     </aside>
   </section>`;
