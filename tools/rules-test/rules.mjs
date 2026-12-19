@@ -261,6 +261,20 @@ await t('wear a different custom title you weren’t given', wear(B, 'bob', 'x3'
 await t('admin takes the title off a player', remove(ref(A, 'users/bob/look/t')), true);
 await t('admin takes a title back', remove(ref(A, 'titleGrants/bob/x1')), true);
 await t('admin deletes a title', remove(ref(A, 'titles/x3')), true);
+// custom frames, and the glow and custom-colours effects
+await t('admin makes a glow title', set(ref(A, 'titles/x4'), { name: 'Glowy', color: '#00ccff', fx: 'glow' }), true);
+await t('admin makes a custom-colours title', set(ref(A, 'titles/x5'), { name: 'Team', color: '#000000', fx: 'colors', colors: ['#ff0000', '#ffffff', '#0000ff'] }), true);
+await t('custom colours with a bad colour', set(ref(A, 'titles/x6'), { name: 'Bad', color: '#000000', fx: 'colors', colors: ['#ff0000', 'blue'] }), false);
+await t('custom colours with more than 6', set(ref(A, 'titles/x6'), { name: 'Many', color: '#000000', fx: 'colors', colors: Array(7).fill('#123456') }), false);
+await t('admin makes a custom frame', set(ref(A, 'customFrames/f1'), { name: 'Club colours', color: '#3c78d8', fx: 'colors', colors: ['#3c78d8', '#ffd43b'] }), true);
+await t('player makes a custom frame', set(ref(B, 'customFrames/f2'), { name: 'Mine', color: '#3c78d8', fx: '' }), false);
+await t('player gives themselves a frame', set(ref(B, 'frameGrants/bob/f1'), true), false);
+await t('wear a custom frame nobody gave you', set(ref(B, 'users/bob/look/f'), 'f1'), false);
+await t('admin gives a frame', set(ref(A, 'frameGrants/bob/f1'), true), true);
+await t('wear a custom frame you were given', set(ref(B, 'users/bob/look/f'), 'f1'), true);
+await t('change avatar while wearing it', set(ref(B, 'users/bob/look'), { k: 'emoji', e: '🦉', f: 'f1' }), true);
+await t('wear a frame you haven’t earned', set(ref(B, 'users/bob/look/f'), 'dragon'), false);
+await t('admin takes a frame back', remove(ref(A, 'frameGrants/bob/f1')), true);
 console.log(`\n${pass} passed, ${fail} failed`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

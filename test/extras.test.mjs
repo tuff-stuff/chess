@@ -1,7 +1,7 @@
 // Run: node --test test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { achievements, earnedIds, BADGES, BADGE_TITLES, TITLE_FX, titleChoices } from '../js/achievements.js';
+import { achievements, earnedIds, BADGES, BADGE_TITLES, TITLE_FX, titleChoices, cleanLook } from '../js/achievements.js';
 import { dayKey, dayNumber, puzzleFor, isRight, afterSolve, liveStreak } from '../js/puzzle.js';
 
 const BOT_IDS = ['a', 'b', 'c'];
@@ -98,4 +98,13 @@ test('titles: one per badge, open once earned, plus custom titles an admin gave'
   assert.equal(choices.find(c => c.id === 'champion').fx, 'gold');
   assert.equal(choices.find(c => c.id === 'champion').got, false);
   for (const t of Object.values(BADGE_TITLES)) assert.ok(TITLE_FX.includes(t.fx) && /^#[0-9a-f]{6}$/.test(t.color), t.name);
+});
+
+test('custom title and frame looks are cleaned before they reach the page', () => {
+  assert.deepEqual(cleanLook({ color: '#AA3300', fx: 'glow' }), { fx: 'glow', color: '#AA3300', colors: [] });
+  assert.deepEqual(cleanLook({ color: '#000000', fx: 'colors', colors: ['#ff0000', 'red;}', '#00ff00', '#0000ff'] }), { fx: 'colors', color: '#000000', colors: ['#ff0000', '#00ff00', '#0000ff'] });
+  assert.deepEqual(cleanLook({ color: '#000000', fx: 'colors', colors: { 0: '#ff0000' } }), { fx: '', color: '#000000', colors: [] }, 'one colour is not enough to cycle');
+  assert.equal(cleanLook({ color: 'url(x)', fx: 'sparkles' }).fx, '');
+  assert.equal(cleanLook({ color: 'url(x)' }).color, '#5b7a5b');
+  assert.equal(cleanLook({ fx: 'colors', colors: Array(9).fill('#123456') }).colors.length, 6);
 });

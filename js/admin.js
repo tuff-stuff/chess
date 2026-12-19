@@ -1,14 +1,16 @@
 // Admin page: bug and idea reports, players (ban, remove photo/banner/bio, give titles), games, uploaded images,
 // lobby chat, tournaments and custom titles. Only accounts listed under admins/ in the database can open it,
 // and the database rules refuse these actions from anyone else.
-import { esc, avatar, toast, timeAgo, bannerBg, confirmClick, titleHtml, getCustomTitles } from './ui.js';
+import { esc, avatar, toast, timeAgo, bannerBg, confirmClick, titleHtml, getCustomTitles, getCustomFrames } from './ui.js';
 import { TITLE_FX } from './achievements.js';
 import { START_RATING, CATEGORIES, tc, label, REASONS } from './logic.js';
 import { GITHUB_REPO } from './report-config.js';
 import { watchList, WATCH } from './watch.js';
 
-const TABS = [['reports', 'Reports'], ['players', 'Players'], ['games', 'Games'], ['cheats', 'Cheat watch'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments'], ['titles', 'Titles']];
-const FX_NAMES = { '': 'Plain colour', shimmer: 'Shimmer', fire: 'Fire flicker', rainbow: 'Rainbow', gold: 'Gold' };
+const TABS = [['reports', 'Reports'], ['players', 'Players'], ['games', 'Games'], ['cheats', 'Cheat watch'], ['images', 'Photos and banners'], ['chat', 'Lobby chat'], ['tournaments', 'Tournaments'], ['titles', 'Titles & frames']];
+const FX_NAMES = { '': 'Plain colour', shimmer: 'Shimmer', fire: 'Fire flicker', glow: 'Glow flicker (your colour)', rainbow: 'Rainbow', colors: 'Custom colours (in order)', gold: 'Gold' };
+// How a custom title or frame looks in a list, from its definition.
+const showCustom = (kind, d) => (kind === 'titles' ? titleHtml(d) : `${avatar(d.name, 40, { k: 'letter', c: 'forest', f: 'x', fd: d })}<b>${esc(d.name)}</b>`);
 
 export function adminView(view, { online, cleanups, nav }) {
   if (!online.me.admin) {
@@ -86,20 +88,22 @@ export function adminView(view, { online, cleanups, nav }) {
       <div class="card"><h2>Banned players</h2><ul class="people ad-bans"><li class="hint">Loading…</li></ul></div>
       <div class="card"><h2>Retired accounts</h2><ul class="people ad-retired"><li class="hint">Loading…</li></ul></div>`;
     const box = pane.querySelector('.ad-player');
-    let unsubUser = null, unsubGrants = null, grantsNow = {};
-    // Custom titles on the open player's card: give or take back each one.
+    let unsubUser = null, unsubGrants = [], grantsNow = { titles: {}, frames: {} };
+    // Custom titles and frames on the open player's card: give or take back each one.
     const paintTitles = () => {
-      const el = box.querySelector('.ad-ptitles');
-      if (!el) return;
-      const all = Object.entries(getCustomTitles());
-      el.innerHTML = all.length ? all.map(([id, t]) => `<li>${titleHtml(t)}${grantsNow[id] ? `<button class="btn btn-sm" data-take="${id}">Take away</button>` : `<button class="btn btn-sm btn-primary" data-give="${id}">Give</button>`}</li>`).join('')
-        : '<li class="hint">No custom titles yet. Make one on the Titles tab.</li>';
+      for (const kind of ['titles', 'frames']) {
+        const el = box.querySelector(`.ad-p${kind}`);
+        if (!el) continue;
+        const all = Object.entries(kind === 'titles' ? getCustomTitles() : getCustomFrames());
+        el.innerHTML = all.length ? all.map(([id, d]) => `<li>${showCustom(kind, d)}${grantsNow[kind][id] ? `<button class="btn btn-sm" data-take="${id}" data-kind="${kind}">Take away</button>` : `<button class="btn btn-sm btn-primary" data-give="${id}" data-kind="${kind}">Give</button>`}</li>`).join('')
+          : `<li class="hint">No custom ${kind} yet. Make one on the Titles & frames tab.</li>`;
+      }
     };
     const open = (uid) => {
       unsubUser?.();
-      unsubGrants?.();
-      grantsNow = {};
-      unsubGrants = online.watch(`titleGrants/${uid}`, v => { grantsNow = v || {}; paintTitles(); }, failed);
+      unsubGrants.forEach(f => f());
+      grantsNow = { titles: {}, frames: {} };
+      unsubGrants = ['titles', 'frames'].map(kind => online.watch(`${kind === 'titles' ? 'titleGrants' : 'frameGrants'}/${uid}`, v => { grantsNow[kind] = v || {}; paintTitles(); }, failed));
       unsubUser = online.watch(`users/${uid}`, async u => {
         if (!u) { box.innerHTML = '<p class="hint">Player not found.</p>'; return; }
         const [photo, banner] = await Promise.all([online.getOnce(`photos/${uid}`).catch(() => null), online.getOnce(`banners/${uid}`).catch(() => null)]);
@@ -129,8 +133,10 @@ export function adminView(view, { online, cleanups, nav }) {
           </div>
           ${ret ? `<p class="muted small">Retired ${timeAgo(ret.at)}${ret.by === ret.name ? ' by themselves' : ` by ${esc(ret.by)}`}. It’s hidden from search, leaderboards and friends lists, and they can’t sign in.</p>` : ''}
           <h3>Custom titles</h3>
-          <p class="muted small">Titles you give show up in their Customize page for them to wear.</p>
+          <p class="muted small">Titles and frames you give show up on their Settings page for them to wear.</p>
           <ul class="people ad-titles ad-ptitles"></ul>
+          <h3>Custom frames</h3>
+          <ul class="people ad-titles ad-pframes"></ul>
         </div>`;
         paintTitles();
       }, failed);
@@ -171,8 +177,9 @@ export function adminView(view, { online, cleanups, nav }) {
       if ('retire' in b.dataset && confirmClick(b, `Retire ${name}?`)) run(online.adminRetire(uid, name), `${name}’s account is retired.`);
       if ('unretire' in b.dataset) run(online.adminUnretire(uid), `${name}’s account is back.`);
       if ('nameWait' in b.dataset) run(online.adminResetNameWait(uid), `${name} can change their username now.`);
-      if (b.dataset.give) run(online.adminGiveTitle(uid, b.dataset.give), `Title given to ${name}.`);
-      if (b.dataset.take && confirmClick(b)) run(online.adminTakeTitle(uid, b.dataset.take), `Title taken back from ${name}.`);
+      const thing = b.dataset.kind === 'frames' ? 'Frame' : 'Title';
+      if (b.dataset.give) run(online.adminGiveCustom(b.dataset.kind, uid, b.dataset.give), `${thing} given to ${name}.`);
+      if (b.dataset.take && confirmClick(b)) run(online.adminTakeCustom(b.dataset.kind, uid, b.dataset.take), `${thing} taken back from ${name}.`);
     };
     const stopBans = online.watch('bans', v => {
       bans = v || {};
@@ -188,7 +195,7 @@ export function adminView(view, { online, cleanups, nav }) {
       const open1 = box.querySelector('.ad-pcard');
       if (open1) open(open1.dataset.uid);
     }, failed);
-    return () => { stopBans(); stopRetired(); unsubUser?.(); unsubGrants?.(); };
+    return () => { stopBans(); stopRetired(); unsubUser?.(); unsubGrants.forEach(f => f()); };
   }
 
   // ---------- games ----------
@@ -306,41 +313,82 @@ export function adminView(view, { online, cleanups, nav }) {
     return online.watchQuery('tournaments', 'createdAt', 200, r => { rows = r; paint(); }, failed);
   }
 
-  // ---------- titles ----------
+  // ---------- custom titles and frames ----------
   function titles() {
+    let kind = 'titles', colors = ['#ff5f6d', '#ffc371', '#3ec9ff'];
     pane.innerHTML = `
-      <div class="card"><h2>Make a title</h2>
+      <div class="card"><h2>Make a title or frame</h2>
+        <div class="seg ad-kind">${[['titles', 'Title'], ['frames', 'Frame']].map(([k, n]) => `<button type="button" data-kind="${k}">${n}</button>`).join('')}</div>
         <form class="ad-title-form" novalidate>
-          <input name="name" maxlength="20" placeholder="Title name, e.g. Club captain" aria-label="Title name" autocomplete="off" required>
+          <input name="name" maxlength="20" aria-label="Name" autocomplete="off" required>
           <input type="color" name="color" value="#d4a017" aria-label="Colour">
           <select name="fx" aria-label="Effect">${TITLE_FX.map(f => `<option value="${f}">${FX_NAMES[f]}</option>`).join('')}</select>
           <span class="ad-title-prev"></span>
-          <button class="btn btn-primary">Create title</button>
+          <button class="btn btn-primary ad-make"></button>
         </form>
-        <p class="muted small">Then give it to players from their card on the Players tab. They pick it on their Customize page.</p>
+        <div class="ad-colors" hidden>
+          <p class="muted small">The colours it cycles through, in order (2 to 6). Use the arrows to change the order.</p>
+          <div class="ad-color-row"></div>
+        </div>
+        <p class="muted small">Then give it to players from their card on the Players tab. They wear it from their Settings page.</p>
       </div>
-      <div class="card"><h2>Custom titles</h2><ul class="people ad-titles ad-tlist"><li class="hint">Loading…</li></ul></div>`;
-    const form = pane.querySelector('form');
-    const read = () => ({ name: form.name.value.trim().slice(0, 20), color: form.color.value, fx: form.fx.value });
-    const preview = () => { pane.querySelector('.ad-title-prev').innerHTML = titleHtml({ ...read(), name: read().name || 'Preview' }); };
-    form.oninput = preview;
-    preview();
+      <div class="card"><h2>Custom titles</h2><ul class="people ad-titles ad-list-titles"><li class="hint">Loading…</li></ul></div>
+      <div class="card"><h2>Custom frames</h2><ul class="people ad-titles ad-list-frames"><li class="hint">Loading…</li></ul></div>`;
+    const form = pane.querySelector('form'), $ = q => pane.querySelector(q);
+    const read = () => ({ name: form.name.value.trim().slice(0, 20), color: form.color.value, fx: form.fx.value, ...(form.fx.value === 'colors' ? { colors } : {}) });
+    const paintColors = () => {
+      $('.ad-colors').hidden = form.fx.value !== 'colors';
+      $('.ad-color-row').innerHTML = colors.map((c, i) => `<span class="ad-color">
+        <button type="button" class="btn btn-sm btn-ghost" data-move="${i}" data-by="-1" ${i ? '' : 'disabled'} aria-label="Move earlier">‹</button>
+        <input type="color" value="${c}" data-ci="${i}" aria-label="Colour ${i + 1}">
+        <button type="button" class="btn btn-sm btn-ghost" data-move="${i}" data-by="1" ${i < colors.length - 1 ? '' : 'disabled'} aria-label="Move later">›</button>
+        <button type="button" class="btn btn-sm btn-ghost" data-drop="${i}" ${colors.length > 2 ? '' : 'disabled'} aria-label="Remove colour ${i + 1}">×</button></span>`).join('')
+        + (colors.length < 6 ? '<button type="button" class="btn btn-sm" data-add-color>+ Add colour</button>' : '');
+    };
+    const preview = () => {
+      const d = { ...read(), name: read().name || (kind === 'titles' ? 'Preview' : 'P') };
+      $('.ad-title-prev').innerHTML = kind === 'titles' ? titleHtml(d) : avatar(d.name, 48, { k: 'letter', c: 'forest', f: 'x', fd: d });
+      $('.ad-colors').hidden = form.fx.value !== 'colors';
+    };
+    const paintKind = () => {
+      pane.querySelectorAll('.ad-kind button').forEach(b => b.classList.toggle('on', b.dataset.kind === kind));
+      form.name.placeholder = kind === 'titles' ? 'Title name, e.g. Club captain' : 'Frame name, e.g. Club colours';
+      $('.ad-make').textContent = kind === 'titles' ? 'Create title' : 'Create frame';
+      preview();
+    };
+    form.oninput = e => {
+      if (e.target.dataset.ci != null) colors[+e.target.dataset.ci] = e.target.value;
+      if (e.target.name === 'fx') paintColors();
+      preview();
+    };
+    form.onchange = form.oninput;
+    $('.ad-colors').oninput = form.oninput;
+    paintColors();
+    paintKind();
     form.onsubmit = async e => {
       e.preventDefault();
-      if (!read().name) { toast('Give the title a name.'); return; }
-      await run(online.adminCreateTitle(read()), `Made the title “${read().name}”.`);
+      const d = read();
+      if (!d.name) { toast(`Give the ${kind === 'titles' ? 'title' : 'frame'} a name.`); return; }
+      await run(online.adminCreateCustom(kind, d), `Made the ${kind === 'titles' ? 'title' : 'frame'} “${d.name}”.`);
       form.name.value = '';
       preview();
     };
     pane.onclick = e => {
-      const b = e.target.closest('[data-del-title]');
-      if (b && confirmClick(b, 'Delete it for everyone?')) run(online.adminDeleteTitle(b.dataset.delTitle), 'Title deleted.');
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.parentElement.classList.contains('ad-kind')) { kind = b.dataset.kind; paintKind(); }
+      if (b.dataset.move != null) { const i = +b.dataset.move, j = i + +b.dataset.by; [colors[i], colors[j]] = [colors[j], colors[i]]; paintColors(); preview(); }
+      if (b.dataset.drop != null) { colors.splice(+b.dataset.drop, 1); paintColors(); preview(); }
+      if ('addColor' in b.dataset) { colors.push('#ffffff'); paintColors(); preview(); }
+      if (b.dataset.del && confirmClick(b, 'Delete it for everyone?')) run(online.adminDeleteCustom(b.dataset.list, b.dataset.del), 'Deleted.');
     };
-    return online.watch('titles', v => {
-      const list = Object.entries(v || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
-      pane.querySelector('.ad-tlist').innerHTML = list.length ? list.map(([id, t]) => `<li>${titleHtml(t)}<span class="muted small">${FX_NAMES[t.fx] || ''} · made by ${esc(t.by || '?')} ${timeAgo(t.at)}</span><button class="btn btn-sm btn-ghost" data-del-title="${id}">Delete</button></li>`).join('')
-        : '<li class="hint">No custom titles yet.</li>';
-    }, failed);
+    const list = k => v => {
+      const rows = Object.entries(v || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+      $(`.ad-list-${k}`).innerHTML = rows.length ? rows.map(([id, d]) => `<li>${showCustom(k, d)}<span class="muted small">${FX_NAMES[d.fx] || ''} · made by ${esc(d.by || '?')} ${timeAgo(d.at)}</span><button class="btn btn-sm btn-ghost" data-del="${id}" data-list="${k}">Delete</button></li>`).join('')
+        : `<li class="hint">No custom ${k} yet.</li>`;
+    };
+    const stops = [online.watch('titles', list('titles'), failed), online.watch('customFrames', list('frames'), failed)];
+    return () => stops.forEach(f => f());
   }
 
   function showImage(src) {

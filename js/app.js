@@ -1,7 +1,7 @@
 // App shell: routing, sign-in, home/lobby, leaderboard, profiles.
 import { TIME_CONTROLS, CATEGORIES, tc, label, category, START_RATING, REASONS, plyCount } from './logic.js';
 import { sound } from './sound.js';
-import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, setCustomTitles, titleTag, bannerBg, bannerStyle, gameHref, playedAs, fourResult } from './ui.js';
+import { esc, avatar, toast, icon, timeAgo, SITE, setAvatarSource, primeLook, setCustomTitles, setCustomFrames, titleTag, bannerBg, bannerStyle, gameHref, playedAs, fourResult } from './ui.js';
 import { BOTS, BOT_TCS, BEATABLE, bot as botById } from './bots.js';
 import { syncPrefs, stopSync } from './prefs.js';
 import { GameView, canMateAfter, savedBotGame } from './game.js';
@@ -645,11 +645,11 @@ function listenChallenges() {
   stopSession = () => { unsub(); prev?.(); shown.forEach(c => c()); };
 }
 
-// Admin-made titles, so anyone wearing one shows it.
+// Admin-made titles and frames, so anyone wearing one shows it.
 function listenTitles() {
-  const unsub = online.watch('titles', setCustomTitles, () => {});
+  const stops = [online.watch('titles', setCustomTitles, () => {}), online.watch('customFrames', setCustomFrames, () => {})];
   const prev = stopSession;
-  stopSession = () => { unsub(); prev?.(); };
+  stopSession = () => { stops.forEach(f => f()); prev?.(); };
 }
 
 // An invite to a Chess960 or 4-player lobby.
