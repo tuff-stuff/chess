@@ -39,9 +39,21 @@ export function achievements(u, botIds = []) {
 export const earnedIds = (u, botIds) => achievements(u, botIds).filter(a => a.got).map(a => a.id);
 
 // ---------- titles: each badge gives a title of the same name, worn next to your name (look.t) ----------
-// fx: '' plain colour, 'shimmer' a shine sweeping across, 'fire' a flickering glow, 'rainbow' cycling colours,
-// 'gold' Champion's metallic gold. Admins can also make custom titles (titles/{id}) and give them out (titleGrants).
-export const TITLE_FX = ['', 'shimmer', 'fire', 'rainbow', 'gold'];
+// fx: '' plain colour, 'shimmer' a shine sweeping across, 'fire' a flickering orange glow, 'glow' the same flicker in
+// its own colour, 'rainbow' cycling colours, 'colors' cycling through its own colours in order, 'gold' Champion's gold.
+// Admins can also make custom titles (titles/{id}) and frames (customFrames/{id}) and give them out (titleGrants, frameGrants).
+export const TITLE_FX = ['', 'shimmer', 'fire', 'glow', 'rainbow', 'colors', 'gold'];
+const HEX = /^#[0-9a-f]{6}$/i;
+
+// A title's or custom frame's look, made safe to put in a style attribute: a known effect, a #rrggbb colour, and for
+// 'colors' its 2-6 colours in order (falls back to plain if there aren't 2 good ones).
+export function cleanLook(d) {
+  const color = HEX.test(d?.color || '') ? d.color : '#5b7a5b';
+  const colors = Object.values(d?.colors || {}).filter(c => HEX.test(c)).slice(0, 6);
+  let fx = TITLE_FX.includes(d?.fx) ? d.fx : '';
+  if (fx === 'colors' && colors.length < 2) fx = '';
+  return { fx, color, colors: fx === 'colors' ? colors : [] };
+}
 const LOOKS = {
   'first-win': ['#c99a06', ''], 'wins-10': ['#e8740c', ''], 'wins-50': ['#d64541', 'shimmer'], 'games-100': ['#3c78d8', ''],
   'streak-5': ['#e8590c', 'fire'], 'streak-10': ['#d6336c', 'fire'], 'all-rounder': ['#0c8599', ''], 'rating-1000': ['#2f9e44', ''],

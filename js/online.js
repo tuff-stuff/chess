@@ -712,14 +712,17 @@ export const adminRemoveBanner = async uid => {
   await remove(ref(db, `banners/${uid}`));
   await update(ref(db, `users/${uid}/custom`), { banner: 'meadow', bv: null });
 };
-// ---- Custom titles (admins): titles/{id} = { name, color, fx, by, at }; titleGrants/{uid}/{id} = true ----
-export const adminCreateTitle = t => set(push(ref(db, 'titles')), { ...t, by: me.name, at: serverTimestamp() });
-export const adminDeleteTitle = id => remove(ref(db, `titles/${id}`));
-export const adminGiveTitle = (uid, id) => set(ref(db, `titleGrants/${uid}/${id}`), true);
-// Taking a title back also takes it off the player if they're wearing it.
-export async function adminTakeTitle(uid, id) {
-  await remove(ref(db, `titleGrants/${uid}/${id}`));
-  if ((await getOnce(`users/${uid}/look/t`)) === id) await remove(ref(db, `users/${uid}/look/t`));
+// ---- Custom titles and frames (admins). kind 'titles': defined at titles/{id}, given at titleGrants/{uid}/{id}, worn as
+// look.t. kind 'frames': customFrames/{id}, frameGrants/{uid}/{id}, look.f. A definition is { name, color, fx, colors?, by, at }.
+const CUSTOM = { titles: ['titles', 'titleGrants', 't'], frames: ['customFrames', 'frameGrants', 'f'] };
+export const adminCreateCustom = (kind, d) => set(push(ref(db, CUSTOM[kind][0])), { ...d, by: me.name, at: serverTimestamp() });
+export const adminDeleteCustom = (kind, id) => remove(ref(db, `${CUSTOM[kind][0]}/${id}`));
+export const adminGiveCustom = (kind, uid, id) => set(ref(db, `${CUSTOM[kind][1]}/${uid}/${id}`), true);
+// Taking one back also takes it off the player if they're wearing it.
+export async function adminTakeCustom(kind, uid, id) {
+  const [, grants, key] = CUSTOM[kind];
+  await remove(ref(db, `${grants}/${uid}/${id}`));
+  if ((await getOnce(`users/${uid}/look/${key}`)) === id) await remove(ref(db, `users/${uid}/look/${key}`));
 }
 export const adminClearBio = uid => set(ref(db, `users/${uid}/custom/bio`), '');
 export const adminCancelTournament = tid => set(ref(db, `tournaments/${tid}/status`), 'cancelled');

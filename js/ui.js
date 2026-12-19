@@ -1,5 +1,5 @@
 // Small shared UI helpers.
-import { BADGE_TITLES, TITLE_FX } from './achievements.js';
+import { BADGE_TITLES, cleanLook } from './achievements.js';
 export const SITE = 'TGS Chess';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -56,9 +56,17 @@ function avHtml(n, size, look, uid) {
     else if (uid) ready = false;
   }
   const bg = colorBg(look?.c || hashColor(n));
-  const frame = look?.f && look.f !== 'none' ? ` data-frame="${esc(look.f)}"` : '';
+  let frame = '', vars = '';
+  if (look?.f && look.f !== 'none') {
+    if (FRAMES.some(f => f.id === look.f)) frame = ` data-frame="${esc(look.f)}"`;
+    else if (look.fd || customFrames[look.f]) { // an admin-made frame (fd: one being previewed): colour and effect go in as CSS variables
+      const c = cleanLook(look.fd || customFrames[look.f]);
+      frame = ` data-frame="custom" data-fx="${c.fx || 'plain'}"`;
+      vars = `;--fc:${c.color}${c.colors.length ? `;--fg:${[...c.colors, c.colors[0]].join(',')}` : ''}`;
+    }
+  }
   const data = uid ? ` data-uid="${esc(uid)}" data-n="${esc(n)}" data-s="${size}"${ready ? ' data-h' : ''}` : '';
-  return `<span class="av" style="--s:${size}px;--av:${bg}"${frame}${data} aria-hidden="true">${inner}</span>`;
+  return `<span class="av" style="--s:${size}px;--av:${bg}${vars}"${frame}${data} aria-hidden="true">${inner}</span>`;
 }
 
 const UNLOADED = '.av[data-uid]:not([data-h]), .ttl-slot:not([data-h])';
@@ -102,6 +110,13 @@ function repaint(uid) {
 
 // ---------- titles (see achievements.js): worn as look.t, shown next to names ----------
 let customTitles = {}; // titles/ from the database: admin-made titles
+let customFrames = {}; // customFrames/ from the database: admin-made frames
+
+export function setCustomFrames(map) {
+  customFrames = map || {};
+  for (const [uid, look] of looks) if (look?.f && customFrames[look.f]) repaint(uid);
+}
+export const getCustomFrames = () => customFrames;
 
 export function setCustomTitles(map) {
   customTitles = map || {};
@@ -113,9 +128,9 @@ export const getCustomTitles = () => customTitles;
 export function titleHtml(t) {
   const d = typeof t === 'string' ? BADGE_TITLES[t] || customTitles[t] : t;
   if (!d?.name) return '';
-  const color = /^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '#5b7a5b';
-  const fx = TITLE_FX.includes(d.fx) ? d.fx : '';
-  return `<span class="ttl${fx ? ` fx-${fx}` : ''}" style="--tc:${color}"><span>${esc(d.name)}</span></span>`;
+  const { fx, color, colors } = cleanLook(d);
+  const tg = colors.length ? `;--tg:${[...colors, colors[0]].join(',')}` : '';
+  return `<span class="ttl${fx ? ` fx-${fx}` : ''}" style="--tc:${color}${tg}"><span>${esc(d.name)}</span></span>`;
 }
 
 // The title a player is wearing, filled in once their look has loaded (the same load as their avatar).

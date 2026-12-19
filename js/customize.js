@@ -1,7 +1,7 @@
 // The Customize page, in three tabs (#/customize?tab=profile|board|account): your profile look (avatar, frame,
 // title, bio, banner) with a live preview, the board and site settings, and your account. Everything saves as it changes.
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
-import { esc, avatar, toast, confirmClick, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg, bannerStyle, titleHtml, getCustomTitles } from './ui.js';
+import { esc, avatar, toast, confirmClick, primeLook, primePhoto, AV_COLORS, AV_EMOJI, AV_PIECES, FRAMES, BANNERS, bannerBg, bannerStyle, titleHtml, getCustomTitles, getCustomFrames } from './ui.js';
 import { titleChoices } from './achievements.js';
 import { BEATABLE } from './bots.js';
 import { BOARDS, PIECE_SETS, ACCENTS, SPEEDS, prefs, setPref } from './prefs.js';
@@ -205,7 +205,7 @@ export function customizeView(view, { online, cleanups }) {
       <div class="${cls}">${locked.join('')}</div></details>` : ''}`;
   view.addEventListener('toggle', e => { if (e.target.matches?.('.cz-locked')) lockedOpen[e.target.dataset.key] = e.target.open; }, true);
 
-  let grants = {}; // custom titles an admin gave you
+  let grants = {}, frameGrants = {}; // custom titles and frames an admin gave you
   const paintTitles = () => {
     const list = titleChoices(me.profile || u, BEATABLE, getCustomTitles(), grants);
     const opt = t => `<button class="title-opt ${look.t === t.id ? 'on' : ''}" data-title="${esc(t.id)}" ${t.got ? '' : 'disabled'} title="${t.got ? esc(t.how) : `Locked: ${esc(t.how)}`}">
@@ -221,7 +221,10 @@ export function customizeView(view, { online, cleanups }) {
       return `<button class="frame-opt ${look.f === f.id ? 'on' : ''}" data-frame="${f.id}" ${open ? '' : 'disabled'} title="${open ? f.name : `Locked: ${f.hint}`}">
         ${avatar(u.name, 44, { ...look, f: f.id, url: photoUrl || undefined })}<span>${f.name}</span>${open ? '' : `<small>${esc(f.hint)}</small>`}</button>`;
     };
-    $('.cz-frames').innerHTML = withLocked('frames', FRAMES.filter(f => f.test(prof)).map(opt).join(''), FRAMES.filter(f => !f.test(prof)).map(opt), 'cz-frame-grid');
+    // Frames an admin gave you come first, after None.
+    const given = Object.entries(getCustomFrames()).filter(([id]) => frameGrants[id]).map(([id, d]) => ({ id, name: d.name, test: () => true, hint: '' }));
+    const open = FRAMES.filter(f => f.test(prof));
+    $('.cz-frames').innerHTML = withLocked('frames', [open[0], ...given, ...open.slice(1)].map(opt).join(''), FRAMES.filter(f => !f.test(prof)).map(opt), 'cz-frame-grid');
   };
 
   let kindPainted = null;
@@ -441,6 +444,7 @@ export function customizeView(view, { online, cleanups }) {
   paint();
   cleanups.push(() => clearTimeout(savedTimer));
   cleanups.push(online.watch(`titleGrants/${me.uid}`, v => { grants = v || {}; paintTitles(); }, () => {}));
+  cleanups.push(online.watch(`frameGrants/${me.uid}`, v => { frameGrants = v || {}; paintFrames(); }, () => {}));
 }
 
 // Says why an upload failed: almost always the database rules on Firebase are out of date.
