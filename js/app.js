@@ -1078,7 +1078,7 @@ async function profile(uid) {
             <p class="muted">Joined ${u.createdAt ? new Date(u.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'recently'} · ${s.played || 0} games</p>
           </div>
           <div class="prof-streak">${icon('flame')}<b>${s.streak || 0}</b><span>streak<br>best ${s.bestStreak || 0}</span></div>
-          ${mine ? `<a class="btn" href="#/customize">${icon('brush')}Customize</a>` : `<span class="prof-btns"><span class="fr-slot"></span><a class="btn" href="#/messages/${uid}">Message</a><button class="btn btn-primary" data-challenge>Challenge</button></span>`}
+          ${mine ? `<a class="btn" href="#/customize">${icon('gear')}Settings</a>` : `<span class="prof-btns"><span class="fr-slot"></span><a class="btn" href="#/messages/${uid}">Message</a><button class="btn btn-primary" data-challenge>Challenge</button></span>`}
         </div>
       </header>
       <div class="rating-cards">
